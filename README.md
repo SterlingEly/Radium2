@@ -38,9 +38,10 @@ The face works on two levels. With the overlay on, it reads like a normal watchf
 
 ## In development (v2.4)
 
-Not yet released; not yet device-tested.
+Not released. Sterling visually reviewed earlier overlay/ring iterations on Pebble Round 2; the current development build still needs complete device and phone validation.
 
 - **Three overlay sizes** (Pebble Time 2 and Pebble Round 2) — Small, Medium (the old "large") and a new Large with the biggest system time font
+- **Compact-layout polish** — 144×168 rectangular watches use the Small overlay in the current code. Wider info lines can switch to shorter text or a smaller font to fit without changing the clock size.
 - **Overlay polish** — 60 / 70 / 90 px circles (Small / Medium / Large), TallBoy's icon set and spacing, and a bold time font on Small only (Medium and Large use the regular cuts)
 - **New info lines** — UV index, air quality (US AQI), step pace %, typical steps, light left (daylight remaining / time to sunrise), sleep
 - **Pace on the outer ring** — optionally color the steps arc by how you are pacing against a typical day (red → orange → yellow → green → blue → violet → magenta), and optionally show a marker where a typical day would have put you, in a color you choose (Colors → Lit → Outer Ring). The ring still fills by your step goal
@@ -67,8 +68,8 @@ Air-quality data is CAMS ENSEMBLE data via Open-Meteo.
          6
 ```
 
-- **Right half (3→12 o'clock):** minutes, filling clockwise — each group of 5 ticks = one 5-minute block
-- **Left half (9→12 o'clock):** hours, filling counter-clockwise — each block = 1 hour
+- **Right half:** minutes, filling clockwise from the top toward the bottom — each group of 5 ticks = one 5-minute block
+- **Left half:** hours, filling clockwise from the bottom toward the top — each block = 1 hour
 - **Outer ring right:** battery, filling up from 6 toward 12
 - **Outer ring left:** steps toward daily goal, filling up from 6 toward 12
 - **Center:** configurable info lines and time, with optional overlay circle
@@ -108,7 +109,8 @@ The concept was designed for the Pebble Time Round: a radial bar graph where fil
 **December 2015 — Prototype (MathewReiss)**
 GitHub: [MathewReiss/radium](https://github.com/MathewReiss/radium)
 
-**December 2016 — v1.0 release (MicroByte)**
+**December 2016 — v1.0 release (MicroByte)**  
+Original Radium: [Repebble](https://apps.repebble.com/en_US/application/584b212dce45dc907d00008f) · [Rebble](https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f)
 
 **March 2026 — Radium 2 (Sterling Ely and Claude)**
 Full rebuild for all modern Pebble platforms. Adds color customization, 40 presets, 24h mode, 4 configurable info lines, live weather, solar ring, and health metrics.
@@ -124,11 +126,13 @@ Full rebuild for all modern Pebble platforms. Adds color customization, 40 prese
 
 ## Building
 
-Built with the Pebble SDK via CloudPebble. No external dependencies.
+Build with the [Pebble SDK](https://developer.repebble.com/sdk/) or CloudPebble. There are no third-party code dependencies; weather, solar and air-quality readings need a paired phone with location and network access.
 
 ```
 pebble build
-pebble install --emulator basalt
+pebble install --emulator basalt  # compact rectangular layout
+pebble install --emulator gabbro  # large round layout
+node tests/pkjs.js                # phone-side settings/data regression fixtures
 ```
 
 Source files:

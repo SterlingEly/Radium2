@@ -29,8 +29,10 @@ The design originated around 2015 (Sterling Ely). First implemented by MathewRei
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
 
-### v2.4 (unreleased) — on master, NOT yet compiled or device-tested
-Written 2026-10-13 and 2026-10-14 without a build; treat each item as unverified until Sterling has run it on a watch. (Sterling began testing the Round 2 / Time 2 builds on the evening of 2026-10-13; results not yet recorded here, except where noted.)
+### v2.4 (unreleased) — source and partial visual history
+October material includes earlier Round 2 visual checks; it is not an all-platform verdict for the current source. Record build, emulator, phone, and watch evidence separately.
+
+**November source changes:** compact 144×168 rectangular watches now force Small (chalk remains round); four info lines use fit-or-shrink sizing ([commit `10b3ebd`](https://github.com/SterlingEly/Radium2/commit/10b3ebd2a9d5343d14ee864c9e3e9e14ca6c32ae)). Long labels have short substitutes where defined, and the icon and its gap count against the line budget; do not shrink the time typography to solve a data-line problem. Font-measurement samples and layout overlays remain diagnostics, not shipping defaults.
 
 **Fixes**
 - Large-overlay option now appears on gabbro: `index.js` was passing `'chalk'` through and never `'gabbro'` (the v2.3.1 fix only changed `config.js`, so only emery was actually fixed). chalk now correctly gets the plain `'color'` UI. Saves made while the option was hidden stored "Small", so on first opening settings it may show Small — pick the size you want and save.
@@ -53,7 +55,7 @@ Written 2026-10-13 and 2026-10-14 without a build; treat each item as unverified
 
 **Ring and gap (gabbro):** `RING_THICK` is **8** and `RING_GAP` is **6** on gabbro (Sterling, 2026-10-17; it was 6 / 4 after 2026-10-14, and 6 / 2 before). Everywhere else they stay 6 / 2. On gabbro the ring spans radius 122..130 and the ticks end at 130 − 8 − 6 = 116. Both are per-platform `#define`s; making thickness/gap user-configurable is still only a candidate. `MARKER_EXTRA` (gabbro 3, others 2) sets how far the pace notch reaches past the ring: ring + 3 = halfway across gabbro's 6px gap (Sterling, 2026-10-17).
 
-**Data fetch**: `index.js` does one location lookup, then forecast (now with `uv_index`) then air-quality (`us_aqi`), and sends everything in a **single** AppMessage. If one request fails the other's data is still sent.
+**Data fetch**: `index.js` does one location lookup, then forecast (now with `uv_index`) then air-quality (`us_aqi`), and sends everything in a **single** AppMessage. Each request gets a 15-second timeout; non-2xx, unparseable, or invalid bodies are treated as failures. Preserve independent valid weather/UV/solar/AQI fields and send one combined update; UV/AQI zero are valid. Solar values are sent only as a positive ordered int32-safe triple. The parser still assumes the phone time zone matches the API location; validate travel/time-zone transitions separately.
 
 **Overlay alignment pass (2026-10-14, labeled "v2.5" in the `main.c` comments; unreleased, uncompiled — fold into whichever public number Sterling picks, per the versioning rule):**
 - **Icons are now TallBoy's** — same pixel art, and the same icon-to-text relation: small tier = 12px icon, 3px gap, Gothic 18 Bold, 20px text box, icon top 4px below the box top; large tier = 16px icon, 4px gap, Gothic 24 Bold, 28px text box, icon top 9px below the box top (`SMALL_/LARGE_ICON_W`, `_ICON_GAP`, `_ICON_DY`, `_BOX_H`). Replaces the old 11px/14px set. The BT disconnected rune is centered and no longer has the "!" dot. `draw_weather_icon` (type 0–5) is kept as the dispatcher.
@@ -400,7 +402,7 @@ Radium+ (slot 39): green hours/battery, cyan minutes/steps, white tips.
 - **Battery override scope:** ring only. Do not recolor the info-line battery text — Sterling rejected that
 - **Light-theme colors:** fixed bright hues (red/yellow/green) wash out on light backgrounds; any new level-based color needs a light-theme variant (see `prv_is_light`)
 - `package.json` `version` lags the live release; it is only a manifest value — bump it deliberately at release time
-- Aplite memory: v2.4 added ~14KB of C source; aplite's app-size limit has not been checked against it — watch the CloudPebble build output for aplite
+- Aplite memory: separate source size from device RAM. SDK 4.44 reported a 14,354-byte footprint out of 24 KiB and 10,222 bytes of remaining heap for the review build. Still verify actual device behavior under settings/weather traffic.
 - Sterling edits files directly too; always fetch the current SHA (and re-read the file if the commit log shows a newer commit) before pushing
 
 ---
@@ -409,7 +411,7 @@ Radium+ (slot 39): green hours/battery, cyan minutes/steps, white tips.
 
 **LIVE** — Update as work progresses.
 
-1. **Build v2.4 in CloudPebble and device-test** (nothing in v2.4 has been compiled yet). Priorities: gabbro overlay size selector; Quick View on gabbro; gabbro ring 8 / gap 6 and the Large default; UV/AQI lines populate; pace color + marker + marker color; battery ring override on dark and light themes; new info lines; aplite config page and aplite binary size
+1. **Build v2.4 in CloudPebble or the official SDK and device-test a pinned revision.** Earlier round visuals, clean compilation and confirmed watch behavior must not be conflated. Priorities: gabbro overlay size selector; Quick View on gabbro; gabbro ring 8 / gap 6 and the Large default; UV/AQI lines populate; pace color + marker + marker color; battery ring override on dark and light themes; new info lines; aplite config page and aplite binary size
 2. **Tune the overlays** on emery (gabbro Large has had a first pass): time box height and the info-line nudges in the Large block; check the LECO_60 time fits the 90px circle at 24h and with long date strings, and that emery's Large 90 is acceptable (consider a per-platform radius)
 2b. ~~Large bold vs regular~~ resolved 2026-10-16 (regular). Still open only if Sterling wants Medium on `LECO_38_BOLD_NUMBERS`
 2c. ~~**Config page default:** make the `config.js` overlay-size radio default to Large on gabbro~~ — done 2026-10-24 (`eb63576`); confirm on a gabbro with no saved settings
@@ -424,6 +426,8 @@ Radium+ (slot 39): green hours/battery, cyan minutes/steps, white tips.
 ---
 
 ## Verification Plan
+
+Run `node tests/pkjs.js` for malformed cached settings, cancelled/invalid configuration, and partial environment updates. Confirm the actual phone webview and AppMessage path separately. Compare both regular and compact strings (long weekday, sunrise AM/PM, 3-digit AQI, large step totals); on round screens also check top/bottom line clipping and test Quick View separately from rectangular platforms. Keep the signed sunrise/sunset ordering and UV/AQI stale behavior visible in failures rather than accepting a plausible false zero.
 
 Before shipping any new version:
 
@@ -475,6 +479,12 @@ Before shipping any new version:
 (Resolved 2026-10-13: gabbro has a touchscreen, per Sterling; the earlier "touch: emery only" note was wrong.)
 
 ---
+
+## December 2 reproducibility audit
+
+- Clean baseline `10b3ebd` compiled watch sources but never produced a bundle: legacy Waf concatenation omitted `js_entry_file` and failed in the SDK 4.44 PebbleKit JS step. The replacement uses SDK-native module bundling and leaves the manifest UUID/version and watch drawing code unchanged.
+- Clean SDK 4.44 review build produced a PBW with C binaries/manifests for aplite, basalt, chalk, diorite, emery, flint, and gabbro, plus bundled PebbleKit JavaScript and its configuration module. Host regression fixtures reproduce the baseline malformed-settings failure and pass the review implementation. Nonfatal SDK linker and C format-range warnings remain.
+- No visual emulator or phone/watch test implied. Remaining gate: full hardware matrix, app launch/config/save and restart, weather/AQI separately available, airplane mode and time-zone travel, plus relay and resource use on aplite.
 
 ## Last Updated
 

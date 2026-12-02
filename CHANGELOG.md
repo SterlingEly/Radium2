@@ -5,6 +5,12 @@
 
 ---
 
+## Review branch (unreleased)
+
+- Ignore malformed cached settings and invalid/cancelled configuration responses.
+- Preserve valid individual weather/UV/solar/AQI fields if a request fails or returns bad data, without manufacturing zeros.
+- Bundle PebbleKit’s main module and configuration via the official SDK build path; add host lifecycle regression fixtures.
+
 ## v2.4 (unreleased)
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.

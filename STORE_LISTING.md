@@ -91,7 +91,7 @@ Solar Ring, new Info Fields, and a Bluetooth Disconnect Indicator, oh my!
 
 ## NEXT RELEASE (DRAFT) — v2.4, public number TBD. NOT LIVE.
 
-Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Not compiled against the real SDK; only the overlay and ring on a Pebble Round 2 have been looked at on a device. Do not publish until it has been built and tested.
+Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). An SDK 4.44 review build passed all seven targets; only earlier overlay and ring iterations on a Pebble Round 2 were visually checked. Do not publish until the release candidate has been built and tested on the intended platforms.
 
 ### Changes to the live copy when v2.4 ships
 - FEATURES: replace "Two info overlay sizes for new Pebbles: Small and Large (Large default on Pebble Time 2 and Round 2)" with "Three info overlay sizes on Pebble Time 2 and Round 2: Small, Medium and Large (Large is the default on Round 2, Medium on Time 2)"
@@ -107,7 +107,7 @@ Bigger overlay, more info, and a pace-aware ring.
 - Pace on the outer ring: the steps arc can take a color that shows how today compares with your typical day, and an optional notch marks where a typical day would have put you
 - Optional battery level colors (red / yellow / green) on the battery ring, on color watches
 - Thicker outer ring on Pebble Round 2
-- Info icons redrawn to match the TallBoy watchface
+- Info icons redrawn to match TallBoy; long lines fit or use compact labels/font sizes without changing the clock
 - Weather, UV and air quality now arrive in a single update, so one failed request no longer blocks the others
 
 ### Attribution (required before release)
@@ -115,5 +115,5 @@ Air quality data is CAMS ENSEMBLE (Copernicus Atmosphere Monitoring Service), se
 
 ### Other pre-release items
 - `package.json` still says 2.3.0; set it to the release number
-- Create the release tag (not possible through the GitHub bridge; web UI step)
+- Create the public release tag only after hardware verification and Sterling’s release decision
 - Check whether the Pebble Plugins preview (announced 2026-10-23) changes anything about location or URL permissions for existing faces before shipping

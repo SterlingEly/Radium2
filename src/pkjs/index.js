@@ -17,13 +17,32 @@ var Settings = require('./config');
 function getJSON(url, onOk, onFail) {
   var xhr = new XMLHttpRequest();
   xhr.onload = function() {
+    if (this.status < 200 || this.status >= 300) { onFail('HTTP ' + this.status); return; }
     var data;
     try { data = JSON.parse(this.responseText); } catch (e) { onFail('parse: ' + e); return; }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) { onFail('invalid response'); return; }
     onOk(data);
   };
   xhr.onerror = function() { onFail('network error'); };
+  xhr.ontimeout = function() { onFail('timeout'); };
   xhr.open('GET', url);
+  xhr.timeout = 15000;
   xhr.send();
+}
+
+function isReading(x) { return typeof x === 'number' && isFinite(x); }
+
+function parseSettings(raw, uriEncoded) {
+  if (!raw) return null;
+  try {
+    var value = JSON.parse(uriEncoded ? decodeURIComponent(raw) : raw);
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch (e) { return null; }
+}
+
+function loadSettings() {
+  try { return parseSettings(localStorage.getItem('radium2_settings'), false); }
+  catch (e) { return null; }
 }
 
 function fetchEnvironment() {
@@ -60,7 +79,7 @@ function fetchEnvironment() {
 
       function fetchAqi() {
         getJSON(aqiUrl, function(d) {
-          if (d.current && d.current.us_aqi !== undefined && d.current.us_aqi !== null) {
+          if (d.current && isReading(d.current.us_aqi) && d.current.us_aqi >= 0) {
             msg.AqiIndex = Math.round(d.current.us_aqi);
             haveData = true;
           }
@@ -74,15 +93,20 @@ function fetchEnvironment() {
       getJSON(forecastUrl, function(data) {
         try {
           // Current weather
-          var tempC = Math.round(data.current.temperature_2m);
-          msg.WeatherTempC = tempC;
-          msg.WeatherTempF = Math.round(tempC * 9 / 5 + 32);
-          msg.WeatherCode  = data.current.weather_code;
-          haveData = true;
+          var current = data.current || {};
+          if (isReading(current.temperature_2m) && isReading(current.weather_code)) {
+            var tempC = Math.round(current.temperature_2m);
+            msg.WeatherTempC = tempC;
+            msg.WeatherTempF = Math.round(current.temperature_2m * 9 / 5 + 32);
+            msg.WeatherCode = current.weather_code;
+            haveData = true;
+          }
 
-          // UV index (0 is a real reading; omit only when the API gave nothing)
-          var uv = data.current.uv_index;
-          if (uv !== undefined && uv !== null) msg.UvIndex = Math.round(uv);
+          // UV index 0 is a real reading, even if weather is unavailable.
+          if (isReading(current.uv_index) && current.uv_index >= 0) {
+            msg.UvIndex = Math.round(current.uv_index);
+            haveData = true;
+          }
 
           // Solar times -- Open-Meteo returns ISO strings like "2026-04-07T06:23".
           // JS Date parses these as local time, which matches timezone=auto.
@@ -91,10 +115,12 @@ function fetchEnvironment() {
             var sunriseTime     = Math.round(new Date(daily.sunrise[0]).getTime() / 1000);
             var sunsetTime      = Math.round(new Date(daily.sunset[0]).getTime()  / 1000);
             var sunriseTomorrow = Math.round(new Date(daily.sunrise[1]).getTime() / 1000);
-            if (sunriseTime > 0) {
+            if (sunriseTime > 0 && sunriseTime < sunsetTime && sunsetTime < sunriseTomorrow
+                && sunriseTomorrow <= 2147483647) {
               msg.SunriseTime     = sunriseTime;
               msg.SunsetTime      = sunsetTime;
               msg.SunriseTomorrow = sunriseTomorrow;
+              haveData = true;
             }
           }
         } catch (err) {
@@ -142,14 +168,13 @@ Pebble.addEventListener('showConfiguration', function() {
       }
     }
   } catch(e) {}
-  var saved = localStorage.getItem('radium2_settings');
-  Pebble.openURL(Settings.buildUrl(platform, saved ? JSON.parse(saved) : null));
+  Pebble.openURL(Settings.buildUrl(platform, loadSettings()));
 });
 
 Pebble.addEventListener('webviewclosed', function(e) {
-  if (e.response && e.response !== 'CANCELLED') {
-    var settings = JSON.parse(decodeURIComponent(e.response));
-    localStorage.setItem('radium2_settings', JSON.stringify(settings));
+  var settings = e && parseSettings(e.response, true);
+  if (settings && Object.keys(settings).length) {
+    try { localStorage.setItem('radium2_settings', JSON.stringify(settings)); } catch (err) {}
     Pebble.sendAppMessage(settings, function() {
       console.log('Settings sent successfully');
     }, function(err) {
