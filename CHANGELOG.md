@@ -9,7 +9,12 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
-### Code pass (2026-12-03; no behavior change, not built)
+### Fixes after the portfolio review (2026-12-03)
+- **Settings page:** damaged saved settings on the phone no longer stop the settings page from opening, and an odd reply from the page is ignored instead of throwing (`81071fc`). Test: `node tests/pkjs.test.js`.
+- **Docs:** comments, README and PROJECT_CONTEXT now say minutes fill the right half and hours the left half, as the face draws them (`b60adf2`); PROJECT_CONTEXT ring constants corrected to the per-platform values; build status updated.
+- Built for all seven platforms with SDK 4.47.3.
+
+### Code pass (2026-12-03; no behavior change; built 7/7 later the same day)
 - Comments: file headers for `main.c`, `index.js` and `config.js`; the tick angle rhythm, ring paths and overlay metrics are explained; stale comments fixed (Large radius 90, 16 px icons on Medium/Large, Large nudges tuned on device).
 - Cleanup: removed a rect-only `tick_thick` assignment that nothing read.
 - No bug fixes; the risks found are listed in `PROJECT_CONTEXT.md` ("Current state and next steps").

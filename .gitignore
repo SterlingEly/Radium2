@@ -1,0 +1,3 @@
+# Build output and waf lock files
+build/
+.lock-waf_*

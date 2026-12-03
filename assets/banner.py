@@ -1,5 +1,6 @@
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import math
+import os
 
 W, H = 720, 320
 cx, cy = W // 2, H // 2
@@ -260,5 +261,7 @@ td.text((tag_x, tag_y), tagline, font=font_tag, fill=(*TEXT_MINT, 240))
 
 # ── save ──────────────────────────────────────────────────────────────────────
 out_rgb = out.convert("RGB")
-out_rgb.save("/mnt/user-data/outputs/radium2_banner.png", "PNG")
-print("done")
+# Written next to this script; run with: python3 assets/banner.py
+out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "radium2_banner.png")
+out_rgb.save(out_path, "PNG")
+print("wrote " + out_path)

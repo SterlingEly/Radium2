@@ -29,8 +29,8 @@ The design originated around 2015 (Sterling Ely). First implemented by MathewRei
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
 
-### v2.4 (unreleased) — on master, NOT yet compiled or device-tested
-Written 2026-10-13 and 2026-10-14 without a build; treat each item as unverified until Sterling has run it on a watch. (Sterling began testing the Round 2 / Time 2 builds on the evening of 2026-10-13; results not yet recorded here, except where noted.)
+### v2.4 (unreleased) — on master; built, not fully device-tested
+`master` builds for all seven platforms with SDK 4.47.3 and renders correctly in the emulator, with and without Timeline Quick View (2026-12-03). The items below were written 2026-10-13 and 2026-10-14 without a build; treat each item as unverified until Sterling has run it on a watch. (Sterling began testing the Round 2 / Time 2 builds on the evening of 2026-10-13; results not yet recorded here, except where noted.)
 
 **Fixes**
 - Large-overlay option now appears on gabbro: `index.js` was passing `'chalk'` through and never `'gabbro'` (the v2.3.1 fix only changed `config.js`, so only emery was actually fixed). chalk now correctly gets the plain `'color'` UI. Saves made while the option was hidden stored "Small", so on first opening settings it may show Small — pick the size you want and save.
@@ -123,6 +123,8 @@ SterlingEly/Radium2 (branch: master)
     └── pkjs/
         ├── config.js    ← config page (data URL, ~48KB HTML/JS)
         └── index.js     ← PebbleKit JS: weather/UV/AQI/solar fetch, settings relay
+tests/
+└── pkjs.test.js         ← phone-side settings tests: node tests/pkjs.test.js
 ```
 
 
@@ -131,7 +133,7 @@ SterlingEly/Radium2 (branch: master)
 | File | What it does |
 |---|---|
 | `src/c/main.c` | The whole watchface. In order: per-platform geometry and constants; field IDs; persisted structs (`RadiumSettings` at key 8, `PaceSettings` at 10, `SolarCache` at 9) with load/save; state and text buffers; buffer formatters (`update_solar_buffers`, `update_env_buffers`, `update_pace_buffers`); `draw_wedge` (rect tick primitive); pixel-drawn icons (12 px and 16 px sets); compile-time debug rulers; fit-or-shrink (`prv_slot_budget`, `prv_fit`); `draw_info_line`; `draw_layer` (ticks, overlay circle, ring, pace notch, time and info lines); health polling; tick, battery, Bluetooth, AppMessage and shake handlers; init/deinit. |
-| `src/pkjs/index.js` | Phone side. Every 30 min: location, then Open-Meteo forecast (temp, weather code, UV, sunrise/sunset today and tomorrow) and air-quality (US AQI), sent as one AppMessage. Opens the config page and relays its result to the watch; keeps a copy in localStorage. |
+| `src/pkjs/index.js` | Phone side. Every 30 min: location, then Open-Meteo forecast (temp, weather code, UV, sunrise/sunset today and tomorrow) and air-quality (US AQI), sent as one AppMessage. Opens the config page and relays its result to the watch; keeps a copy in localStorage. Damaged saved settings or an odd page reply fall back safely (tested by `tests/pkjs.test.js`). |
 | `src/pkjs/config.js` | Builds the config page as a `data:` URL: 40 presets in five rows, a 64-color picker with cascading group swatches, info-line dropdowns (outer slots omit Day and Day+Date), overlay mode/size, ring mode, pace and battery options, step goal. Sections shown depend on the platform string from index.js. |
 | `package.json` | Manifest: UUID, 39 message keys, 7 target platforms, Health/Location/Internet permissions. `version` lags the store (2.3.0 vs live 2.3.1). |
 | `wscript` | Standard SDK build script (CloudPebble generates its own). |
@@ -203,11 +205,11 @@ SterlingEly/Radium2 (branch: master)
 
 - **Minutes:** 12 groups × 5 ticks; 15° pitch (9° tick + 6° gap); starts at 3°. Color platforms: 1° sub-ticks with background cuts. B&W: 2° solid blocks.
 - **Hours:** 12 slots; 15° pitch; starts at 183°. 12h mode: solid 9° per slot. 24h mode: two 3° sub-ticks with 3° gap (exact thirds).
-- Tick thickness: `inner_short * 19/164` when overlay visible; full `inner_short` in Always Off mode.
+- Rect ticks are triangles from the screen centre, cut long enough to run off the edge; the overlay and the ring are drawn over them.
 
 ### Tick geometry — round
 
-`graphics_fill_radial()` on inset tick_rect. 60 × 1° minute arcs; 12 × 9° hour arcs. The inset is `RING_THICK + RING_GAP` when the ring is shown.
+`graphics_fill_radial()` on inset tick_rect, with band thickness `tick_thick` = the full inner radius, so round ticks run from the centre to the ring. 60 × 1° minute arcs; 12 × 9° hour arcs. The inset is `RING_THICK + RING_GAP` when the ring is shown.
 
 ### Quick View
 
@@ -216,15 +218,15 @@ SterlingEly/Radium2 (branch: master)
 
 ### Outer ring — rect
 
-- Constants: `RING_GAP=2`, `RING_THICK=6` (rect is never gabbro), `half_w=cx-gap`, `total=half_w+h+half_w`
+- Constants: `RING_THICK` and `RING_GAP` per platform (emery 6 / 4; 144x168 4 / 3; see "Ring and gap, per platform"), a fixed 5 px split gap at 12 and 6 o'clock (`gap`), `half_w=cx-gap`, `total=half_w+h+half_w`
 - Battery / day (right): left-anchored at `(cx+gap, h-t)`, fills CW — bottom → right → top
 - Steps (left): right-anchored, fills CCW — bottom → left → top
 - Solar night (left): anchored at 12-end, fills toward 6 — opposite of steps
-- Pace marker: a 3px notch along the steps path at `total * (typical ÷ goal)`, protruding `MARKER_EXTRA` (2) px inward (into the ring gap strip), drawn in the marker color (`TimeColor` unless a custom marker color has been set)
+- Pace marker: a 3px notch along the steps path at `total * (typical ÷ goal)`, protruding `MARKER_EXTRA` (`RING_GAP / 2`: emery 2, 144x168 1) px inward (into the ring gap strip), drawn in the marker color (`TimeColor` unless a custom marker color has been set)
 
 ### Outer ring — round
 
-`graphics_fill_radial` on the full bounds. Steps arc spans 183°→357°; battery 3°→177°. Pace marker is a ~3° arc at `183 + 174 * (typical ÷ goal)`, thickness `RING_THICK + MARKER_EXTRA`, in the marker color. On gabbro `RING_THICK` is 8, `RING_GAP` 6 and `MARKER_EXTRA` 3 (ring radius 122..130, notch to 119, ticks end at 116); other round/rect platforms use 6 / 2 / 2.
+`graphics_fill_radial` on the full bounds. Steps arc spans 183°→357°; battery 3°→177°. Pace marker is a ~3° arc at `183 + 174 * (typical ÷ goal)`, thickness `RING_THICK + MARKER_EXTRA`, in the marker color. On gabbro `RING_THICK` is 8, `RING_GAP` 6 and `MARKER_EXTRA` 3 (ring radius 122..130, notch to 119, ticks end at 116); on chalk 4 / 3 / 1.
 
 ### Overlay sizes and fonts
 
@@ -314,9 +316,8 @@ Fields were appended, so an older 2-byte blob loads fine and the new fields keep
 #define SOLAR_KEY            9    // solar cache, separate from settings
 #define PACE_KEY             10   // pace options, separate from settings (v2.4)
 #define DEFAULT_STEP_GOAL    10000
-#define RING_GAP             2    // 6 on gabbro (2026-10-17)
-#define RING_THICK           6    // 8 on gabbro (2026-10-17)
-#define MARKER_EXTRA         2    // pace notch reach past the ring; 3 on gabbro
+// RING_THICK, RING_GAP, MARKER_W and the overlay radii are set per platform at the top of main.c
+// (see "Ring and gap, per platform"); MARKER_EXTRA is RING_GAP / 2.
 #define ENV_MAX_AGE          (3*3600)   // UV/AQI age-out
 #define PACE_MIN_EXPECTED    300        // below this, pace is hidden
 
@@ -458,7 +459,8 @@ Start here when continuing the face.
 **Latest work and how far it got.**
 - 2026-11-08: fit-or-shrink info lines (`10b3ebd`) were pushed to `master`. They were built for all seven platforms on 2026-12-03 (SDK 4.47.3, with the build fix `60f5fbb`). The device test started the night they were written has no recorded result, so on-watch behavior is unverified.
 - 2026-11-07: decided but not built: Radium gets the same info-line options as TallBoy, including TallBoy's combo lines; the pickers are grouped by topic (Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device last); unusable options are hidden everywhere.
-- 2026-12-03: comment and cleanup pass on the code (no behavior change, not built; see CHANGELOG).
+- 2026-12-03: comment and cleanup pass on the code (no behavior change; built 7/7 with SDK 4.47.3 the same day; see CHANGELOG).
+- 2026-12-03: settings-path fix on the phone side with `tests/pkjs.test.js`, and the orientation in the comments and docs corrected (minutes right, hours left).
 
 **Open questions.**
 1. Which of the extra combo ideas to add beyond TallBoy's set (steps · distance, heart · steps or calories · heart, daylight left · sunset, temp · AQI). Proposed, not answered.
@@ -473,7 +475,7 @@ Start here when continuing the face.
 - The heart-rate field is offered on every platform, including those without a sensor (it shows "--"). Covered by the planned "hide unusable options" work.
 - `DRAW_ICON_TEXT` measures text in a 200 × 20 box even for 28 px Gothic 24 lines, while `prv_fit` measures in 400 × 40. It works on device; noted as an inconsistency to watch if an icon line ever measures 0 wide.
 - Every AppMessage (including the 30-minute weather update) re-saves the settings blob. Harmless, but it is a flash write every 30 minutes.
-- `index.js` parses the config page result without a try/catch; a malformed response would throw. A fix exists on the `lumen/pebble-audit-2026-12-02` review branch, not merged.
+- ~~`index.js` parses the config page result without a try/catch~~ fixed 2026-12-03 (`81071fc`), written fresh on `master` with `tests/pkjs.test.js`. The `lumen/pebble-audit-2026-12-02` review branch predates the Dec 3 work and is probably stale; check anything else in it against `master` before using it.
 - `package.json` version is 2.3.0 while the store shows 2.3.1; set at release time.
 
 **Pending device checks.** Fit-or-shrink switch points (Wednesday in an outer slot, a two-digit sunrise hour, 5-digit typical steps); Medium outer lines within 1–3 px of the edge (calories, heart rate, daylight, sleep); Quick View on rect watches; ring/gap 4/3 and marker widths on chalk and the 144 × 168 watches; emery marker width 5.
@@ -531,7 +533,7 @@ Start here when continuing the face.
 - **Settings blob:** do not append fields to `RadiumSettings` casually — it is read/written whole at `SETTINGS_KEY`. Put new options in their own small persist blob (as `PACE_KEY` does; `PaceSettings` has already grown by appending fields)
 - **Battery override scope:** ring only. Do not recolor the info-line battery text — Sterling rejected that
 - **Light-theme colors:** fixed bright hues (red/yellow/green) wash out on light backgrounds; any new level-based color needs a light-theme variant (see `prv_is_light`)
-- **Stale constants in older sections of this file:** the "Outer ring - rect/round" paragraphs and the constants block quote `RING_GAP=2`, `RING_THICK=6`, `MARKER_EXTRA=2` (the pre-2026-11-04 global values). The truth is the per-platform block in `main.c` and the table under "Ring and gap, per platform" above.
+- **Ring constants are per platform:** `RING_THICK`, `RING_GAP` and `MARKER_W` are defined once per platform at the top of `main.c` (since 2026-11-04). Older notes and commits that quote global values (`RING_GAP=2`, `RING_THICK=6`, `MARKER_EXTRA=2`) are history; this file's ring sections were corrected on 2026-12-03.
 - **Fill-mode alignment trap:** `GTextOverflowModeFill` ignores right and center alignment when the text is wider than its box and runs off the right edge from the left. Anything right-aligned or centered must be measured and shortened first (this is what `prv_fit` is for).
 - **CloudPebble build errors seen during development (spring 2026, from the build logs):** builds use `-Wall -Werror`, so a variable that is set but never used fails the build; `i18n_get_locale()` does not exist (use `i18n_get_system_locale()`); `measurement_system_get_units()` / `MeasurementSystemDistance` are not in the SDK; `INT_MIN` needs `#include <limits.h>`; `"%d\xB0F"` fails because the hex escape swallows the `F` (another reason weather strings are plain ASCII); static helpers and globals must be declared before first use (e.g. `prv_overlay_auto_hide`, `s_sunrise`). A gabbro linker warning about a LOAD segment with RWX permissions is harmless.
 - **`prv_isqrt`** must stay outside the `#ifdef DEBUG_FIELDS` block; `prv_slot_budget` uses it in release builds.
@@ -545,7 +547,7 @@ Start here when continuing the face.
 
 **LIVE** — Update as work progresses.
 
-1. **Build v2.4 in CloudPebble and device-test** (nothing in v2.4 has been compiled yet). Priorities: gabbro overlay size selector; Quick View on gabbro; gabbro ring 8 / gap 6 and the Large default; UV/AQI lines populate; pace color + marker + marker color; battery ring override on dark and light themes; new info lines; aplite config page and aplite binary size
+1. **Device-test v2.4** (it builds for all seven platforms with SDK 4.47.3 and was emulator-checked on 2026-12-03; CloudPebble and the aplite binary size are not re-checked). Priorities: gabbro overlay size selector; Quick View on gabbro; gabbro ring 8 / gap 6 and the Large default; UV/AQI lines populate; pace color + marker + marker color; battery ring override on dark and light themes; new info lines; aplite config page and aplite binary size
 2. **Tune the overlays** on emery (gabbro Large has had a first pass): time box height and the info-line nudges in the Large block; check the LECO_60 time fits the 90px circle at 24h and with long date strings, and that emery's Large 90 is acceptable (consider a per-platform radius)
 2b. ~~Large bold vs regular~~ resolved 2026-10-16 (regular). Still open only if Sterling wants Medium on `LECO_38_BOLD_NUMBERS`
 2c. ~~**Config page default:** make the `config.js` overlay-size radio default to Large on gabbro~~ — done 2026-10-24 (`eb63576`); confirm on a gabbro with no saved settings
@@ -616,7 +618,7 @@ Before shipping any new version:
 
 ## Last Updated
 
-2026-12-03 (code pass, Claude) - comments-only commit (`b822e67`) and one cleanup commit (`48f2e26`, an unused rect-only `tick_thick` assignment); added Code map, "Current state and next steps", and earlier rejected approaches. Not built.
+2026-12-03 (code pass, Claude) - comments-only commit (`b822e67`) and one cleanup commit (`48f2e26`, an unused rect-only `tick_thick` assignment); added Code map, "Current state and next steps", and earlier rejected approaches. Not built in that pass; built 7/7 with SDK 4.47.3 later that day.
 
 2026-12-03 (second export pass, Claude) - added `docs/images/` (banner, promo lineup, mockups, config screenshots, BT-rune photos, debug-ruler screenshots) and the CloudPebble build-error list under Active traps. Docs only.
 

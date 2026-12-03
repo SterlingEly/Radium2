@@ -93,7 +93,7 @@ Solar Ring, new Info Fields, and a Bluetooth Disconnect Indicator, oh my!
 
 ## NEXT RELEASE (DRAFT) — v2.4, public number TBD. NOT LIVE.
 
-Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Not compiled against the real SDK; only the overlay and ring on a Pebble Round 2 have been looked at on a device. Do not publish until it has been built and tested.
+Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Built for all seven platforms with SDK 4.47.3 and emulator-checked on 2026-12-03; only the overlay and ring on a Pebble Round 2 have been looked at on a device. Do not publish until it has been tested on watches.
 
 ### Changes to the live copy when v2.4 ships
 - FEATURES: replace "Two info overlay sizes for new Pebbles: Small and Large (Large default on Pebble Time 2 and Round 2)" with "Three info overlay sizes on Pebble Time 2 and Round 2: Small, Medium and Large (Large is the default on Round 2, Medium on Time 2)"

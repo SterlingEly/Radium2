@@ -1,6 +1,6 @@
 # Radium 2 — design and test images
 
-Images shared during development (2026-03 to 2026-11), added to the repo on 2026-12-03 so they survive outside the chat they were posted in. Dates are the upload dates. JPEG metadata was stripped. Nothing here is used by the build.
+Images shared during development (2026-03 to 2026-11), added to the repo on 2026-12-03 so they are kept with the code. Dates are the upload dates. JPEG metadata was stripped. Nothing here is used by the build.
 
 | File | What it shows |
 |---|---|
