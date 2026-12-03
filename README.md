@@ -144,4 +144,11 @@ Source files:
 
 ## License
 
-MIT
+Copyright © 2026 Sterling Ely.
+
+- **Code** (the C and JavaScript source and the build files) is licensed under the GNU General Public License, version 3 or (at your option) any later version. The full text is in [`LICENSE`](LICENSE).
+- **Images and written material** (icons, screenshots and the Markdown documents) are licensed under [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) (CC BY-SA 4.0).
+
+Both licenses let anyone share and adapt the work, as long as they credit the author and release their version under the same terms.
+
+Radium 2 grew out of Mathew Reiss's 2015 Radium prototype (see "History and credits"), which was published without a license. Radium 2 is a full rewrite: none of the prototype's code, beyond a few standard Pebble boilerplate lines, or its bundled fonts are in this repository.

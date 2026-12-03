@@ -9,6 +9,9 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### License (2026-12-03)
+- Added `LICENSE`: the code is GPL-3.0-or-later. Images and written material are CC BY-SA 4.0. Details in the README's "License" section. This replaces the README's earlier one-word "MIT" line, which had no license file behind it.
+
 ### Fixes after the portfolio review (2026-12-03)
 - **Settings page:** damaged saved settings on the phone no longer stop the settings page from opening, and an odd reply from the page is ignored instead of throwing (`81071fc`). Test: `node tests/pkjs.test.js`.
 - **Docs:** comments, README and PROJECT_CONTEXT now say minutes fill the right half and hours the left half, as the face draws them (`b60adf2`); PROJECT_CONTEXT ring constants corrected to the per-platform values; build status updated.
