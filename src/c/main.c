@@ -1145,13 +1145,8 @@ static void draw_layer(Layer *layer, GContext *ctx) {
                     ? tick_rect.size.w : tick_rect.size.h;
 
   // Round tick band thickness: the full inner radius, so round ticks run from the center to the ring.
-  // (Rect draws center wedges instead and never reads this; see the rect-only block below.)
+  // (Rect draws center wedges instead and never reads this.)
   int tick_thick = inner_short;
-#if !defined(PBL_ROUND)
-  if (s_settings.OverlayMode != OVERLAY_OFF) {
-    tick_thick = inner_short * 19 / 164;
-  }
-#endif
 
   // Rect wedge length: longer than the screen diagonal reach so every wedge runs off the edge (then gets clipped).
   int radius = ((w > h) ? w : h) - RING_THICK - 1;
