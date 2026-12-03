@@ -2,10 +2,11 @@
 // Radium 2 -- radial bar graph watchface for every Pebble (aplite, basalt, chalk, diorite, emery, flint, gabbro)
 //
 // What it draws (all in one canvas layer, draw_layer):
-//   * Minutes: 12 groups of 5 thin ticks fanning clockwise across the TOP half of the screen (0..180 degrees).
+//   * Minutes: 12 groups of 5 thin ticks fanning clockwise across the RIGHT half of the screen (0..180 degrees,
+//     from 12 o'clock down to 6; Pebble angles start at 12 o'clock and run clockwise).
 //     Each group spans 9 degrees with a 3 degree pad on each side (15 degrees per group).
-//   * Hours: 12 thick wedges across the BOTTOM half (180..360 degrees), same 9 + 3 + 3 rhythm. In 24h mode each
-//     wedge is split into two 3 degree halves, one per hour.
+//   * Hours: 12 thick wedges across the LEFT half (180..360 degrees, from 6 o'clock clockwise up to 12), same
+//     9 + 3 + 3 rhythm. In 24h mode each wedge is split into two 3 degree halves, one per hour.
 //   * Lit (filled) vs dim (unlit) colors show elapsed time; color platforms add a brighter "tip" on the leading tick.
 //   * Optional outer ring: steps (left half, fills from 6 o'clock up) and battery (right half), or in solar mode
 //     daylight remaining (right) and night remaining (left). Steps can be colored by pace and carry a pace notch.
@@ -1256,7 +1257,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     }
 #endif
 
-    // Dim hour slots. Hour slot h spans 183+15h .. 183+15h+9 degrees (the minute rhythm mirrored onto the bottom
+    // Dim hour slots. Hour slot h spans 183+15h .. 183+15h+9 degrees (the minute rhythm mirrored onto the left
     // half). 12h mode: one slot per hour, 12 at the top. 24h mode: each slot is two hours, drawn as two 3-degree
     // halves with a 3-degree gap.
     graphics_context_set_fill_color(ctx, col_dhour);

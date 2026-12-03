@@ -68,8 +68,8 @@ Air-quality data is CAMS ENSEMBLE data via Open-Meteo.
          6
 ```
 
-- **Right half (3→12 o'clock):** minutes, filling clockwise — each group of 5 ticks = one 5-minute block
-- **Left half (9→12 o'clock):** hours, filling counter-clockwise — each block = 1 hour
+- **Right half (12→6 o'clock):** minutes, filling clockwise from the top — each group of 5 ticks = one 5-minute block
+- **Left half (6→12 o'clock):** hours, filling clockwise from the bottom — each block = 1 hour
 - **Outer ring right:** battery, filling up from 6 toward 12
 - **Outer ring left:** steps toward daily goal, filling up from 6 toward 12
 - **Center:** configurable info lines and time, with optional overlay circle

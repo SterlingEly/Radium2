@@ -7,7 +7,7 @@ Read this before making any code changes.
 
 ## Purpose
 
-Radium 2 is a Pebble watchface built around a radial bar graph concept. The entire screen is a starburst of wedge-shaped tick marks radiating from center — hours on the bottom half, minutes on the top half. An optional center overlay shows digital time and up to four configurable info lines. A Solar Ring mode tracks daylight instead of steps and battery.
+Radium 2 is a Pebble watchface built around a radial bar graph concept. The entire screen is a starburst of wedge-shaped tick marks radiating from center — minutes on the right half (filling clockwise from 12 o'clock), hours on the left half (filling clockwise from 6 o'clock). An optional center overlay shows digital time and up to four configurable info lines. A Solar Ring mode tracks daylight instead of steps and battery.
 
 The design originated around 2015 (Sterling Ely). First implemented by MathewReiss and MicroByte. Radium 2 is a from-scratch rebuild by Sterling Ely and Claude (2026), targeting all seven Pebble platforms.
 
@@ -193,7 +193,7 @@ SterlingEly/Radium2 (branch: master)
 ### Layer stack (bottom to top)
 
 1. Background fill
-2. Tick wedges / radial arcs — minutes top half from 3°, hours bottom half from 183°
+2. Tick wedges / radial arcs — minutes on the right half from 3°, hours on the left half from 183° (Pebble angles: 0° is 12 o'clock, clockwise)
 3. Inner gap strip (rect only) — prevents tick bleed into ring area
 4. Outer ring — right = battery or day, left = steps or night (+ optional pace marker notch)
 5. Center overlay circle
