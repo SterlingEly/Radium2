@@ -1,5 +1,33 @@
+// ============================================================
+// Radium 2 -- radial bar graph watchface for every Pebble (aplite, basalt, chalk, diorite, emery, flint, gabbro)
+//
+// What it draws (all in one canvas layer, draw_layer):
+//   * Minutes: 12 groups of 5 thin ticks fanning clockwise across the TOP half of the screen (0..180 degrees).
+//     Each group spans 9 degrees with a 3 degree pad on each side (15 degrees per group).
+//   * Hours: 12 thick wedges across the BOTTOM half (180..360 degrees), same 9 + 3 + 3 rhythm. In 24h mode each
+//     wedge is split into two 3 degree halves, one per hour.
+//   * Lit (filled) vs dim (unlit) colors show elapsed time; color platforms add a brighter "tip" on the leading tick.
+//   * Optional outer ring: steps (left half, fills from 6 o'clock up) and battery (right half), or in solar mode
+//     daylight remaining (right) and night remaining (left). Steps can be colored by pace and carry a pace notch.
+//   * Optional center overlay: a filled circle with the digital time and up to four info lines (two above and two
+//     below the time). Shown always, never, on shake (toggle), or on shake for 60 s.
+//
+// Data sources: Pebble Health (steps, distance, calories, typical steps, sleep, heart rate) on the watch; weather,
+// UV, AQI and sunrise/sunset from the phone (src/pkjs/index.js, Open-Meteo) over AppMessage. Settings come from the
+// config page (src/pkjs/config.js) over AppMessage and are persisted on the watch.
+//
+// Key ideas for a reader:
+//   * Geometry is per platform (the block below), not scaled from one screen. Overlay constants are RADII.
+//   * Persisted structs (RadiumSettings, PaceSettings, SolarCache) live under separate keys so new options never
+//     reset existing saved settings. Never reorder or renumber their fields, the FIELD_* IDs or the persist keys.
+//   * Stale data is hidden rather than shown as current ("hide > mislead"): UV/AQI age out after 3 h, missing data
+//     draws "--".
+//   * Info lines that would not fit the overlay circle switch to a shorter form (prv_slot_budget / prv_fit).
+//   * Compile-time debug tooling (DEBUG_FIELDS, DEBUG_MEASURE, DEBUG_ALIGN) is off in release builds.
+// See PROJECT_CONTEXT.md for the full design and history.
+// ============================================================
 #include <pebble.h>
-#include <limits.h>
+#include <limits.h>   // INT_MIN marks "no weather received yet"
 
 // ============================================================
 // CONSTANTS
@@ -68,7 +96,7 @@
 
 // Overlay sizes. The stored value 1 was called "large" through v2.3.1; it is now "medium" and
 // looks exactly the same, so existing saved settings keep working. The new Large is value 2.
-// v2.5: circles standardized to 60 / 70 / 80 on every platform; icons are TallBoy's (12px / 16px).
+// Circle radii are 60 / 70 / 90 (Large moved from 80 to 90 on 2026-10-17); icons are TallBoy's (12px / 16px).
 // Medium and Large use the regular LECO_42 / LECO_60 cuts; Small keeps LECO_36 Bold because there is no
 // regular LECO_36 (Sterling found the bold LECO_60 too heavy on device and had it reverted 2026-10-16).
 #define OVERLAY_SMALL   0   // LECO_36 Bold time (only cut at that size), GOTHIC_18_BOLD lines, 12px icons, 60px circle
@@ -1059,8 +1087,9 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   const bool is_round = false;
 #endif
 
-  // Overlay size. Medium and Large both use the 14px icon set and GOTHIC_24_BOLD lines ("large"
+  // Overlay size. Medium and Large both use the 16px icon set and GOTHIC_24_BOLD lines ("large"
   // here means that tier); Large additionally uses the LECO_60 time font and a bigger circle.
+  // `large` = Medium or Large (font/icon tier); `xl` = Large only (time font and circle).
   int osize = s_settings.OverlaySize;
 #if !defined(HAS_LARGE_OVERLAY)
   if (osize > OVERLAY_MEDIUM) osize = OVERLAY_MEDIUM;   // the largest LECO font only exists on emery/gabbro
@@ -1115,6 +1144,8 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   int inner_short = (tick_rect.size.w < tick_rect.size.h)
                     ? tick_rect.size.w : tick_rect.size.h;
 
+  // Round tick band thickness: the full inner radius, so round ticks run from the center to the ring.
+  // (Rect draws center wedges instead and never reads this; see the rect-only block below.)
   int tick_thick = inner_short;
 #if !defined(PBL_ROUND)
   if (s_settings.OverlayMode != OVERLAY_OFF) {
@@ -1122,6 +1153,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   }
 #endif
 
+  // Rect wedge length: longer than the screen diagonal reach so every wedge runs off the edge (then gets clipped).
   int radius = ((w > h) ? w : h) - RING_THICK - 1;
 
   graphics_context_set_stroke_width(ctx, 0);
@@ -1130,6 +1162,10 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 
   if (!is_round) {
     // ---- RECT ----
+    // Ticks are triangles from the screen center (draw_wedge) cut long enough to reach the corners; the overlay,
+    // the ring strips and the screen edge clip them. Minute group g spans degrees 3+15g .. 3+15g+9 (0 = 12 o'clock,
+    // clockwise). On color screens each group is split into five 1-degree minute ticks by drawing 1-degree
+    // background-colored cuts between them; B&W screens draw 2-degree ticks with no cuts.
     int filled_groups = s_minute / 5;
     int partial_min   = s_minute % 5;
     int first_empty   = filled_groups + (partial_min > 0 ? 1 : 0);
@@ -1225,7 +1261,9 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     }
 #endif
 
-    // Dim hour slots
+    // Dim hour slots. Hour slot h spans 183+15h .. 183+15h+9 degrees (the minute rhythm mirrored onto the bottom
+    // half). 12h mode: one slot per hour, 12 at the top. 24h mode: each slot is two hours, drawn as two 3-degree
+    // halves with a 3-degree gap.
     graphics_context_set_fill_color(ctx, col_dhour);
     for (int h2 = 0; h2 < 12; h2++) {
       int a = 183 + 15*h2;
@@ -1307,6 +1345,9 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 
   } else {
     // ---- ROUND ----
+    // Same angles as rect, drawn with graphics_fill_radial into tick_rect (inset by the ring), so ticks are true
+    // radial bands of thickness tick_thick. Minute i sits at 3 + 2i + 5*(i/5) degrees: 1-degree ticks 2 degrees
+    // apart, with the 5-degree pad between groups.
     graphics_context_set_fill_color(ctx, col_dmin);
     for (int i = 0; i < 60; i++) {
       int a = 3 + 2*i + 5*(i/5);
@@ -1505,6 +1546,8 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     }
 
     if (is_round) {
+      // Round ring: right half 3..177 degrees (battery / day), left half 183..357 (steps / night); 174 degrees of
+      // travel each, with 3-degree gaps at 12 and 6 o'clock.
       graphics_context_set_fill_color(ctx, col_dbatt);
       graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_THICK,
                            DEG_TO_TRIGANGLE(3),   DEG_TO_TRIGANGLE(177));
@@ -1539,6 +1582,9 @@ static void draw_layer(Layer *layer, GContext *ctx) {
                              DEG_TO_TRIGANGLE(a0), DEG_TO_TRIGANGLE(a1));
       }
     } else {
+      // Rect ring: a rectangular track around the screen edge split at 12 and 6 o'clock with a 5px gap each side
+      // of center (gap). Each half is a path of length total = bottom half + side + top half; a percentage fills
+      // that path as straight segments.
       int t      = RING_THICK;
       int gap    = 5;
       int half_w = cx - gap;
@@ -1640,9 +1686,15 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   }
 
   if (prv_overlay_visible()) {
-    // Per-size overlay metrics. The nudges are hand-tuned vertical corrections for how each LECO
-    // font sits in its text box. Small and Medium are tuned on device; Large is a first estimate
-    // (Medium's values scaled by the font size) and the first thing to adjust if it looks off.
+    // Per-size overlay metrics (all px). The nudges are hand-tuned vertical corrections for how each LECO
+    // font sits in its text box. Small and Medium were tuned on device; Large was tuned on a gabbro watch
+    // on 2026-10-16/17 (see the notes inside the Large block).
+    //   time_h        : height of the time text box
+    //   cap_h         : ink height of the info line font (11 for Gothic 18 Bold, 14 for Gothic 24 Bold)
+    //   line_gap      : space between two stacked info lines; stride = cap_h + line_gap
+    //   single_offset : distance from the time to a lone info line (only one line above or below)
+    //   time_dy       : vertical correction for the time digits
+    //   top/bot*_nudge: per-slot corrections (1 = lone or inner line, 2 = the pair)
     int time_h, cap_h, line_gap, single_offset;
     int time_dy, top1_nudge, top2_nudge, bot1_nudge, bot2_nudge;
     GFont time_font;
@@ -1866,12 +1918,15 @@ static void battery_handler(BatteryChargeState state) {
   layer_mark_dirty(s_canvas_layer);
 }
 
+// Bluetooth (phone connection) changes: double vibe on disconnect; the BT info line shows a rune while disconnected.
 static void bt_handler(bool connected) {
   s_bt_connected = connected;
   if (!connected) vibes_double_pulse();
   layer_mark_dirty(s_canvas_layer);
 }
 
+// One handler for both message sources: the config page (all settings keys) and the phone's environment fetch
+// (weather, solar, UV, AQI). Any key may be absent; only keys present are applied. Settings are re-saved every time.
 static void inbox_received(DictionaryIterator *iter, void *context) {
   Tuple *t;
   t = dict_find(iter, MESSAGE_KEY_BackgroundColor);
@@ -1984,6 +2039,7 @@ static void prv_overlay_auto_hide(void *context) {
   layer_mark_dirty(s_canvas_layer);
 }
 
+// Shake (wrist flick): toggles the overlay in Shake mode, or shows it for OVERLAY_AUTO_HIDE_MS in the 1-minute mode.
 static void accel_tap_handler(AccelAxisType axis, int32_t direction) {
   if (s_settings.OverlayMode == OVERLAY_SHAKE) {
     s_show_overlay = !s_show_overlay;
@@ -2110,7 +2166,7 @@ static void init(void) {
   });
   s_bt_connected = connection_service_peek_pebble_app_connection();
   app_message_register_inbox_received(inbox_received);
-  app_message_open(768, 64);
+  app_message_open(768, 64);   // inbox fits a full settings dict (31 keys) plus margin; outbox is unused
 #ifdef DEBUG_MEASURE
   prv_debug_measure();
 #endif

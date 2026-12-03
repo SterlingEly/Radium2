@@ -1,3 +1,14 @@
+// ============================================================
+// Radium 2 -- configuration page (built on the phone, shown as a data: URL)
+//
+// buildUrl(platform, currentSettings) returns the whole page (HTML, CSS and script) as one string.
+//   platform: 'aplite' (B&W, no health), 'bw' (diorite, flint), 'emery', 'gabbro', or 'color' (basalt, chalk);
+//             decides which sections appear (color pickers vs invert, overlay size choice, pace and battery options).
+//   currentSettings: the last saved settings object (or null), used to pre-fill the form.
+// On Save the page returns a JSON object whose keys are the AppMessage keys in package.json; index.js forwards it to
+// the watch unchanged. Field values in the info-line dropdowns must match the FIELD_* IDs in src/c/main.c, and the
+// overlay size values must match OVERLAY_* there. Never renumber either.
+// ============================================================
 module.exports = {
   buildUrl: function(platform, currentSettings) {
 

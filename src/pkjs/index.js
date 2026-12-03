@@ -1,3 +1,14 @@
+// ============================================================
+// Radium 2 -- PebbleKit JS (runs on the phone)
+//
+// Two jobs:
+//   1. Environment data: every 30 minutes, look up the phone's location and fetch weather, UV, sunrise/sunset
+//      (Open-Meteo forecast API) and US AQI (Open-Meteo air-quality API), then send it all to the watch in ONE
+//      AppMessage. Keys must match messageKeys in package.json and MESSAGE_KEY_* in src/c/main.c.
+//   2. Settings: open the config page (src/pkjs/config.js, a data: URL, so no hosting) with the saved settings and
+//      the platform type, then forward what the page returns to the watch and keep a copy in localStorage
+//      ('radium2_settings') so the page opens pre-filled next time.
+// ============================================================
 var Settings = require('./config');
 
 // ============================================================
