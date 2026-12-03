@@ -115,6 +115,7 @@ SterlingEly/Radium2 (branch: master)
 ├── docs/
 │   ├── info-line-audit.md          ← measured glyph widths, slot budgets, per-field slack (2026-11)
 │   ├── info-line-curation-plan.md  ← fit-cascade principle, forms table, decisions, stages
+│   ├── images/                     ← mockups, banner, promo, config and debug screenshots (see its README)
 │   └── wip/                        ← unfinished code lives here, never in src/ (currently empty)
 └── src/
     ├── c/
@@ -483,6 +484,7 @@ Sterling's taste and reactions, dated:
 - **Light-theme colors:** fixed bright hues (red/yellow/green) wash out on light backgrounds; any new level-based color needs a light-theme variant (see `prv_is_light`)
 - **Stale constants in older sections of this file:** the "Outer ring - rect/round" paragraphs and the constants block quote `RING_GAP=2`, `RING_THICK=6`, `MARKER_EXTRA=2` (the pre-2026-11-04 global values). The truth is the per-platform block in `main.c` and the table under "Ring and gap, per platform" above.
 - **Fill-mode alignment trap:** `GTextOverflowModeFill` ignores right and center alignment when the text is wider than its box and runs off the right edge from the left. Anything right-aligned or centered must be measured and shortened first (this is what `prv_fit` is for).
+- **CloudPebble build errors seen during development (spring 2026, from the build logs):** builds use `-Wall -Werror`, so a variable that is set but never used fails the build; `i18n_get_locale()` does not exist (use `i18n_get_system_locale()`); `measurement_system_get_units()` / `MeasurementSystemDistance` are not in the SDK; `INT_MIN` needs `#include <limits.h>`; `"%d\xB0F"` fails because the hex escape swallows the `F` (another reason weather strings are plain ASCII); static helpers and globals must be declared before first use (e.g. `prv_overlay_auto_hide`, `s_sunrise`). A gabbro linker warning about a LOAD segment with RWX permissions is harmless.
 - **`prv_isqrt`** must stay outside the `#ifdef DEBUG_FIELDS` block; `prv_slot_budget` uses it in release builds.
 - `package.json` `version` lags the live release; it is only a manifest value — bump it deliberately at release time
 - Aplite memory: v2.4 added ~14KB of C source; aplite's app-size limit has not been checked against it — watch the CloudPebble build output for aplite
@@ -564,6 +566,8 @@ Before shipping any new version:
 ---
 
 ## Last Updated
+
+2026-12-03 (second export pass, Claude) - added `docs/images/` (banner, promo lineup, mockups, config screenshots, BT-rune photos, debug-ruler screenshots) and the CloudPebble build-error list under Active traps. Docs only.
 
 2026-12-03 - Export pass (Claude): documented the 2026-11-04 per-platform geometry (explicit ring/gap/marker/radii per platform; emery 8/6 rejected; 144x168 Small only), the debug tooling, the 2026-11-08 fit-or-shrink info lines (`10b3ebd`), the info-line audit and curation plan (now in `docs/`), design intent and rejected approaches, and the open decisions (combo fields, grouped/filtered pickers). No code change. Build fix `60f5fbb` (wscript, `usesPermissions`) is already on `master`; Lumen's JS robustness and test changes remain only on `origin/lumen/pebble-audit-2026-12-02`.
 
