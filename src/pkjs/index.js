@@ -134,6 +134,21 @@ Pebble.addEventListener('ready', function() {
   setInterval(fetchEnvironment, 30 * 60 * 1000);
 });
 
+// True for a plain settings object. JSON.parse also returns null, numbers,
+// strings and arrays, none of which the page or the watch can use.
+function isSettingsObject(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+// The settings saved by the last Save, or null when there are none or they
+// cannot be read. The page treats null as "use the defaults". Before this
+// guard, a damaged saved value threw here and the settings page never opened.
+function loadSaved() {
+  var saved;
+  try { saved = JSON.parse(localStorage.getItem('radium2_settings') || 'null'); } catch (e) { return null; }
+  return isSettingsObject(saved) ? saved : null;
+}
+
 Pebble.addEventListener('showConfiguration', function() {
   // Detect platform to show the appropriate config UI.
   // 'aplite' -- B&W, no health
@@ -153,13 +168,18 @@ Pebble.addEventListener('showConfiguration', function() {
       }
     }
   } catch(e) {}
-  var saved = localStorage.getItem('radium2_settings');
-  Pebble.openURL(Settings.buildUrl(platform, saved ? JSON.parse(saved) : null));
+  Pebble.openURL(Settings.buildUrl(platform, loadSaved()));
 });
 
+// The page closes with pebblejs://close#<URI-encoded JSON>. 'CANCELLED', an
+// empty reply, a reply that cannot be decoded or parsed, or JSON that is not a
+// settings object changes nothing (before, a bad reply threw inside the
+// handler, and a non-object would have been saved and sent).
 Pebble.addEventListener('webviewclosed', function(e) {
-  if (e.response && e.response !== 'CANCELLED') {
-    var settings = JSON.parse(decodeURIComponent(e.response));
+  if (e && e.response && e.response !== 'CANCELLED') {
+    var settings;
+    try { settings = JSON.parse(decodeURIComponent(e.response)); } catch (err) { return; }
+    if (!isSettingsObject(settings)) return;
     localStorage.setItem('radium2_settings', JSON.stringify(settings));
     Pebble.sendAppMessage(settings, function() {
       console.log('Settings sent successfully');
