@@ -103,16 +103,19 @@ Air-quality data is CAMS ENSEMBLE data via Open-Meteo.
 
 ## History and credits
 
-**~2015 — Original design (Sterling Ely)**
-The concept was designed for the Pebble Time Round: a radial bar graph where filled wedge segments encode time, battery, and steps — readable as pure geometry without a digital readout.
+Radium has a long lineage: Sterling Ely designed it in 2015, other Pebble developers built and released the original, and in 2026 Sterling and Claude rebuilt, updated and improved it.
 
-**December 2015 — Prototype (MathewReiss)**
-GitHub: [MathewReiss/radium](https://github.com/MathewReiss/radium)
+**December 2015 — Original design (Sterling Ely)**
+The concept was designed for the Pebble Time Round: a radial bar graph where filled wedge segments encode time, battery, and steps — readable as pure geometry without a digital readout. Sterling posted it on the Pebble Forums in December 2015.
 
-**December 2016 — v1.0 release (MicroByte)**
+**December 2015 — Prototype (Mathew Reiss)**
+Mathew Reiss built the first prototype the day the concept was posted. GitHub: [MathewReiss/radium](https://github.com/MathewReiss/radium). This repository is a fork of it, and the prototype's commits are kept in its history.
+
+**2015–2016 — Implementation and v1.0 release (MicroByte)**
+MicroByte carried the implementation forward, and Radium v1.0 was released in December 2016.
 
 **March 2026 — Radium 2 (Sterling Ely and Claude)**
-Full rebuild for all modern Pebble platforms. Adds color customization, 40 presets, 24h mode, 4 configurable info lines, live weather, solar ring, and health metrics.
+Rebuilt, updated and improved: a full rebuild for all modern Pebble platforms. Adds color customization, 40 presets, 24h mode, 4 configurable info lines, live weather, solar ring, and health metrics.
 
 ---
 
