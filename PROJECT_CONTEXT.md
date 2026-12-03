@@ -125,6 +125,18 @@ SterlingEly/Radium2 (branch: master)
         └── index.js     ← PebbleKit JS: weather/UV/AQI/solar fetch, settings relay
 ```
 
+
+## Code map
+
+| File | What it does |
+|---|---|
+| `src/c/main.c` | The whole watchface. In order: per-platform geometry and constants; field IDs; persisted structs (`RadiumSettings` at key 8, `PaceSettings` at 10, `SolarCache` at 9) with load/save; state and text buffers; buffer formatters (`update_solar_buffers`, `update_env_buffers`, `update_pace_buffers`); `draw_wedge` (rect tick primitive); pixel-drawn icons (12 px and 16 px sets); compile-time debug rulers; fit-or-shrink (`prv_slot_budget`, `prv_fit`); `draw_info_line`; `draw_layer` (ticks, overlay circle, ring, pace notch, time and info lines); health polling; tick, battery, Bluetooth, AppMessage and shake handlers; init/deinit. |
+| `src/pkjs/index.js` | Phone side. Every 30 min: location, then Open-Meteo forecast (temp, weather code, UV, sunrise/sunset today and tomorrow) and air-quality (US AQI), sent as one AppMessage. Opens the config page and relays its result to the watch; keeps a copy in localStorage. |
+| `src/pkjs/config.js` | Builds the config page as a `data:` URL: 40 presets in five rows, a 64-color picker with cascading group swatches, info-line dropdowns (outer slots omit Day and Day+Date), overlay mode/size, ring mode, pace and battery options, step goal. Sections shown depend on the platform string from index.js. |
+| `package.json` | Manifest: UUID, 39 message keys, 7 target platforms, Health/Location/Internet permissions. `version` lags the store (2.3.0 vs live 2.3.1). |
+| `wscript` | Standard SDK build script (CloudPebble generates its own). |
+| `assets/banner.py`, `assets/banner_mockup.py` | Scripts that render the store banner and mockup images (not part of the build). |
+
 ---
 
 ## Build / Deployment Rules
@@ -421,10 +433,15 @@ Sterling's taste and reactions, dated:
 - 2026-11-07: wants maximum flexibility, many options and every platform supported, but the info-line system is getting confusing, so streamline carefully (lots already works), keep overlapping options (two-line "Wednesday"/"March 10" and one-line "Wed Mar 10"), keep or add combo lines, shorthand is fine, hide unusable options everywhere ("no needless noise. unusable options should always be hidden, across the board. only as complex as needed, no more").
 - 2026-11-07 picker order approved: Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device last.
 
-## Rejected approaches (November 2026)
+## Rejected approaches
 
 | Approach | Why rejected | When |
 |---|---|---|
+| Bold LECO 60 for the Large time | Too heavy on device; back to the regular cut | 2026-10-16 |
+| Faking a bold Medium (LECO 42) with a 3×3 overstrike | A hack; removed at Sterling's request before he judged the look. No bold LECO 42 exists | 2026-10-14 |
+| Battery color override also recoloring the battery info-line text | Rejected by Sterling; the override colors the ring only | 2026-10-14 |
+| Large circle radius 86, 91, 85 | 86 and 91 came from misreading "+6 px" / "+10 px" (diameter, not radius); 85 looked the same as 80 on the watch; settled on 90 | 2026-10-16/17 |
+| Gabbro ring gap 4 | Superseded by ring 8 / gap 6 after device review | 2026-10-17 |
 | Emery ring 8 / gap 6 (matching gabbro) | Large overlay (181 px drawn) is wider than the 172 px interior at that inset and clips the side ticks; Sterling asked to step back on high res. Restored 6/4 (`8d825a9`) | 2026-11-04 |
 | Medium overlay on 144x168 rects | 141 px circle on a 144 px screen; Small only (`3acc740`) | 2026-11-04 |
 | Global ring/gap constants with per-platform modifiers | Hard to reason about; replaced by one explicit block per platform (`cc286a8`) | 2026-11-04 |
@@ -433,6 +450,38 @@ Sterling's taste and reactions, dated:
 | Using ellipsis or hard cuts for overflow in Radium | Radium never uses ellipsis; Fill overflow preferred by Sterling | 2026-11-06 |
 | Plain ellipsis-to-Fill swap in TallBoy | Fill ignores right/center alignment on overflow; planned replacement is measure-and-truncate (not built) | 2026-11-07 |
 | Shrinking the time font to make data lines fit | Time typography is the face's identity | standing |
+
+## Current state and next steps (2026-12-03)
+
+Start here when continuing the face.
+
+**Latest work and how far it got.**
+- 2026-11-08: fit-or-shrink info lines (`10b3ebd`) were pushed to `master`. They were built for all seven platforms on 2026-12-03 (SDK 4.47.3, with the build fix `60f5fbb`). The device test started the night they were written has no recorded result, so on-watch behavior is unverified.
+- 2026-11-07: decided but not built: Radium gets the same info-line options as TallBoy, including TallBoy's combo lines; the pickers are grouped by topic (Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device last); unusable options are hidden everywhere.
+- 2026-12-03: comment and cleanup pass on the code (no behavior change, not built; see CHANGELOG).
+
+**Open questions.**
+1. Which of the extra combo ideas to add beyond TallBoy's set (steps · distance, heart · steps or calories · heart, daylight left · sunset, temp · AQI). Proposed, not answered.
+2. When a saved choice becomes hidden at a size, keep it selected with "(unavailable at this size)" or drop it? Proposed: keep it; not confirmed.
+3. Chalk (Time Round): the watch code supports a Medium overlay there, but the config page only offers sizes on emery and gabbro, so chalk always saves Small. Offer Medium on chalk, or leave it? Design call.
+4. Is `INFO_FIT_MARGIN` = 0 right, or should lines keep a few px from the circle edge? Settle on device.
+5. Older open items: whether Medium should move to `LECO_38_BOLD_NUMBERS`; whether emery should also ignore Quick View; whether emery's Large at radius 90 is acceptable.
+
+**Work in progress.** No unfinished code; `docs/wip/` is empty. Plans: `docs/info-line-curation-plan.md`.
+
+**Bugs and risks found in the 2026-12-03 code pass (not fixed; none is a clear, small, safe fix).**
+- The heart-rate field is offered on every platform, including those without a sensor (it shows "--"). Covered by the planned "hide unusable options" work.
+- `DRAW_ICON_TEXT` measures text in a 200 × 20 box even for 28 px Gothic 24 lines, while `prv_fit` measures in 400 × 40. It works on device; noted as an inconsistency to watch if an icon line ever measures 0 wide.
+- Every AppMessage (including the 30-minute weather update) re-saves the settings blob. Harmless, but it is a flash write every 30 minutes.
+- `index.js` parses the config page result without a try/catch; a malformed response would throw. A fix exists on the `lumen/pebble-audit-2026-12-02` review branch, not merged.
+- `package.json` version is 2.3.0 while the store shows 2.3.1; set at release time.
+
+**Pending device checks.** Fit-or-shrink switch points (Wednesday in an outer slot, a two-digit sunrise hour, 5-digit typical steps); Medium outer lines within 1–3 px of the edge (calories, heart rate, daylight, sleep); Quick View on rect watches; ring/gap 4/3 and marker widths on chalk and the 144 × 168 watches; emery marker width 5.
+
+**Next step, in order.**
+1. Build and run the current `master` on emulators for all seven platforms, then on a watch, and check the switch points above.
+2. Build the combo fields (new IDs from 22, inner or Large slots only, dropping trailing parts rather than overflowing) and the grouped, filtered pickers.
+3. Release prep for v2.4: CAMS/Open-Meteo attribution in the listing, release notes, version number.
 
 ## Open items and decisions (info lines, as of 2026-12-03)
 
@@ -566,6 +615,8 @@ Before shipping any new version:
 ---
 
 ## Last Updated
+
+2026-12-03 (code pass, Claude) - comments-only commit (`b822e67`) and one cleanup commit (`48f2e26`, an unused rect-only `tick_thick` assignment); added Code map, "Current state and next steps", and earlier rejected approaches. Not built.
 
 2026-12-03 (second export pass, Claude) - added `docs/images/` (banner, promo lineup, mockups, config screenshots, BT-rune photos, debug-ruler screenshots) and the CloudPebble build-error list under Active traps. Docs only.
 

@@ -16,4 +16,4 @@ Images shared during development (2026-03 to 2026-11), added to the repo on 2026
 | `2026-11-06-debug-rulers-*.png` | `DEBUG_FIELDS` ruler builds on gabbro, emery, chalk and 144×168: digit rulers in all four info slots with the overlay circle outlined; used to measure slot widths (see `docs/info-line-audit.md`) |
 | `2026-11-08-debug-align-gabbro.png`, `-emery.png` | `DEBUG_ALIGN` builds: rows 0-1 right-aligned, rows 2-3 centered; shows that Fill mode ignores alignment when text overflows |
 
-Not added (kept out of the public repo): screenshots of social-media posts, photos of other people's watches, and a Pebble app screenshot of the plugins list. They are described in the private project record.
+Not added (kept out of the public repo): screenshots of social-media posts, photos of other people's watches, and a Pebble app screenshot of the plugins list.

@@ -1,5 +1,7 @@
 # Radium 2 — Store Listing
 
+**Live listing:** https://apps.repebble.com/radium-2_69a6531826cc4f0009c65926 (also on Rebble: https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926)
+
 > The sections down to "Release Notes" are the **live v2.3.1 listing**. The "NEXT RELEASE (DRAFT)" block at the end is unreleased v2.4 material and is not live.
 
 ## Name

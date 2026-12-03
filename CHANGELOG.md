@@ -9,6 +9,11 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Code pass (2026-12-03; no behavior change, not built)
+- Comments: file headers for `main.c`, `index.js` and `config.js`; the tick angle rhythm, ring paths and overlay metrics are explained; stale comments fixed (Large radius 90, 16 px icons on Medium/Large, Large nudges tuned on device).
+- Cleanup: removed a rect-only `tick_thick` assignment that nothing read.
+- No bug fixes; the risks found are listed in `PROJECT_CONTEXT.md` ("Current state and next steps").
+
 ### November 2026 additions (unreleased; internal label "v2.6" in `main.c`)
 - **Per-platform geometry** (2026-11-04): ring thickness, gap, pace-marker width and overlay radii are defined explicitly per platform. Emery ring 6 / gap 4 and marker 5 px wide; chalk and the 144x168 watches ring 4 / gap 3; gabbro unchanged at 8 / 6. The pace notch is ring + half the gap long. Emery ring 8 / gap 6 was tried the same day and rejected (the Large circle would clip the side ticks). Chalk and 144x168 values are not yet device-tested.
 - **144x168 watches (aplite, basalt, diorite, flint) offer the Small overlay only** (2026-11-04): Medium's 141 px circle is too big for a 144 px screen. A saved Medium value now draws as Small there.
