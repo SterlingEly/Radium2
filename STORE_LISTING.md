@@ -109,6 +109,8 @@ Bigger overlay, more info, and a pace-aware ring.
 - Thicker outer ring on Pebble Round 2
 - Info icons redrawn to match the TallBoy watchface
 - Weather, UV and air quality now arrive in a single update, so one failed request no longer blocks the others
+- *(Proposed by Claude 2026-12-03 from the November work; not reviewed by Sterling.)* Long info lines (weekday name, day + date, typical steps, 12-hour sunrise/sunset) now shorten themselves only when they would not fit the overlay circle
+- *(Proposed, same note.)* The smaller 144×168 Pebbles use the Small overlay
 
 ### Attribution (required before release)
 Air quality data is CAMS ENSEMBLE (Copernicus Atmosphere Monitoring Service), served by Open-Meteo. Add an acknowledgement of both to the store listing and README. Tracked as a release TODO in `PROJECT_CONTEXT.md`.

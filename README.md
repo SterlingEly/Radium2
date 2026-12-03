@@ -45,7 +45,8 @@ Not yet released; not yet device-tested.
 - **New info lines** — UV index, air quality (US AQI), step pace %, typical steps, light left (daylight remaining / time to sunrise), sleep
 - **Pace on the outer ring** — optionally color the steps arc by how you are pacing against a typical day (red → orange → yellow → green → blue → violet → magenta), and optionally show a marker where a typical day would have put you, in a color you choose (Colors → Lit → Outer Ring). The ring still fills by your step goal
 - **Battery ring colors** (color watches, off by default) — optionally color the battery ring red / yellow / green by charge level (≤20% / ≤50% / above), with darker colors and a pale track on light themes. Affects the ring only
-- **Bolder ring on the Pebble Round 2** — 8 px ring with a 6 px gap before the ticks (other watches keep 6 px / 2 px), and the Large overlay is the default there
+- **Per-platform ring and gap** — Pebble Round 2 8 px ring / 6 px gap (Large overlay is the default there); Pebble Time 2 6 / 4; Pebble Time Round and the 144×168 watches 4 / 3. The 144×168 watches offer the Small overlay only
+- **Info lines that fit** — a few long lines (day name, day + date, typical steps, 12-hour sunrise/sunset) switch to a shorter form (WED, MON 01, typ 4.2k, 10:00a) only when the normal text would not fit the overlay circle
 - **Round-screen Quick View** — on round watches the face stays put and Quick View simply covers it
 - **Fixes** — large-overlay option on the Pebble Round 2, aplite settings page, solar ring fallback
 
@@ -124,7 +125,9 @@ Full rebuild for all modern Pebble platforms. Adds color customization, 40 prese
 
 ## Building
 
-Built with the Pebble SDK via CloudPebble. No external dependencies.
+Built with the Pebble SDK or CloudPebble. No external dependencies. The December 2026 build fix (`wscript`, manifest permissions) was checked on SDK 4.47.3 (source-built) for all seven platforms; see `PROJECT_CONTEXT.md` for what has and has not been run on a device.
+
+For how the info lines are measured and fitted, see `docs/info-line-audit.md` and `docs/info-line-curation-plan.md`. `PROJECT_CONTEXT.md` is the rebuild-grade technical record.
 
 ```
 pebble build

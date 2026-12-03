@@ -53,6 +53,19 @@ Written 2026-10-13 and 2026-10-14 without a build; treat each item as unverified
 
 **Ring and gap (gabbro):** `RING_THICK` is **8** and `RING_GAP` is **6** on gabbro (Sterling, 2026-10-17; it was 6 / 4 after 2026-10-14, and 6 / 2 before). Everywhere else they stay 6 / 2. On gabbro the ring spans radius 122..130 and the ticks end at 130 − 8 − 6 = 116. Both are per-platform `#define`s; making thickness/gap user-configurable is still only a candidate. `MARKER_EXTRA` (gabbro 3, others 2) sets how far the pace notch reaches past the ring: ring + 3 = halfway across gabbro's 6px gap (Sterling, 2026-10-17).
 
+**Ring and gap, per platform (current, 2026-11-04):** these replace the 2026-10-17 statement above ("everywhere else 6 / 2"). The top of `main.c` has one explicit block per platform (Sterling, 2026-11-04: define ring, gap, marker width and overlay radii per platform, "aim for parity, tweak as needed", instead of global constants with modifiers):
+
+| Platform | `RING_THICK` | `RING_GAP` | `MARKER_W` | Overlay radii S / M / L | Notes |
+|---|---|---|---|---|---|
+| gabbro (260x260 round) | 8 | 6 | 3 | 60 / 70 / 90 | ticks end at 130-8-6 = 116 |
+| emery (200x228) | 6 | 4 | 5 | 60 / 70 / 90 | inset 10/side leaves a 180 px interior against the 181 px Large circle; 8/6 was tried and rejected (below) |
+| chalk (180x180 round) | 4 | 3 | 3 | 60 / 70 (Large unused) | |
+| aplite, basalt, diorite, flint (144x168) | 4 | 3 | 3 | 60 only | Small overlay only, see below |
+
+`MARKER_EXTRA = RING_GAP / 2` everywhere (integer division), so the pace notch reaches ring + half the gap: gabbro 3, emery 2, chalk and 144x168 1. `MARKER_W` is the notch width in px on rectangular screens (round screens draw a ~3 degree arc). **Not device-tested as a set**: Sterling reviewed emery's final 6/4 and gabbro's 8/6 on watches; the 4/3 values for chalk and the 144x168 watches are unverified (commit `3c4b664`: "Not yet device-tested").
+
+**144x168 watches get the Small overlay only (2026-11-04, `3acc740`):** Sterling: Medium "is too big on the 144x168 screens (141px circle on 144px)". The draw code forces Small on non-round platforms without LECO_60, so an already-saved Medium value cannot render; chalk keeps Small and Medium; emery and gabbro are unchanged. The config page for these platforms should not offer Medium (verify in `config.js`; not re-checked in this pass).
+
 **Data fetch**: `index.js` does one location lookup, then forecast (now with `uv_index`) then air-quality (`us_aqi`), and sends everything in a **single** AppMessage. If one request fails the other's data is still sent.
 
 **Overlay alignment pass (2026-10-14, labeled "v2.5" in the `main.c` comments; unreleased, uncompiled — fold into whichever public number Sterling picks, per the versioning rule):**
@@ -98,6 +111,11 @@ SterlingEly/Radium2 (branch: master)
 ├── STORE_LISTING.md     ← store copy and release notes
 ├── CHANGELOG.md         ← developer changelog
 ├── package.json         ← manifest: message keys, platforms, version (lags live release)
+├── wscript              ← build script (standard pbl_program/pbl_bundle form since 2026-12-03)
+├── docs/
+│   ├── info-line-audit.md          ← measured glyph widths, slot budgets, per-field slack (2026-11)
+│   ├── info-line-curation-plan.md  ← fit-cascade principle, forms table, decisions, stages
+│   └── wip/                        ← unfinished code lives here, never in src/ (currently empty)
 └── src/
     ├── c/
     │   └── main.c       ← ~84KB, entire watchface C implementation
@@ -361,6 +379,70 @@ Radium+ (slot 39): green hours/battery, cyan minutes/steps, white tips.
 
 ---
 
+## Info-line fit-or-shrink (2026-11-08, commit `10b3ebd`; labeled "v2.6" in `main.c` comments)
+
+Status: written without an SDK; compiled later on SDK 4.47.3 (7/7 platforms, 2026-12-03, commit `60f5fbb`). Sterling went to build and test it on 2026-11-07 23:12 ET; **the result of that test is not recorded** anywhere this export could see, so treat the behavior as unverified on a watch.
+
+**What it does.** Four fields keep their existing text as form 1 and gain a shorter form 2, used only when the unit (icon + gap + text) is wider than the overlay circle at that line:
+
+| Field | Form 1 | Form 2 | Buffer |
+|---|---|---|---|
+| `FIELD_DAY_LONG` | `WEDNESDAY` | `WED` | `s_day_short_buffer` |
+| `FIELD_DAY_DATE` | `MON MAR 01` | `MON 01` | `s_day_date_short_buffer` |
+| `FIELD_SUNRISE` / `FIELD_SUNSET` | `10:00am` | `10:00a` | `s_sunrise_short_buffer` / `s_sunset_short_buffer` |
+| `FIELD_TYPICAL` | `typ 4,200` | `typ 4.2k` (below 10,000), `typ 12k` (10,000 and up) | `s_typical_short_buffer` |
+
+**How.** `prv_slot_budget(cy, r, y, large)` returns the chord width available for a line whose text box top is `y`: `2*isqrt(r*r - d*d) + 1 - INFO_FIT_MARGIN`, with `d` the larger distance from the circle centre to the top and bottom ink rows (rows 7..17 of a 20 px box for Gothic 18, rows 10..23 of a 28 px box for Gothic 24). `prv_fit(font, extra, budget, full, shorter)` measures `full` with `graphics_text_layout_get_content_size(..., GTextOverflowModeFill, GTextAlignmentLeft)` and returns `full` if `extra + width <= budget`, else `shorter` (`extra` = icon width + gap for icon lines, 0 for plain text). No backup text or a zero budget means `full`. `draw_info_line` gained a `budget` parameter; the six call sites in `draw_layer` pass `prv_slot_budget(cy, overlay_r, y, large)` for each slot. `prv_isqrt` was moved out of the debug block to ordinary scope. `INFO_FIT_MARGIN` is 0 (text may touch the circle edge); raise it if lines crowd the ticks.
+
+**Guarantees and limits.** Cases that fit today render exactly as before (form 1). If neither form fits, form 2 is drawn anyway and overflows (Fill mode: no ellipsis, no wrap). Field IDs and persisted settings are unchanged. Fields not listed (calories, heart rate, daylight, light-left, sleep at Medium outer) are within 1-3 px of the edge and were deliberately left alone pending a device look. Math and tables: [`docs/info-line-audit.md`](docs/info-line-audit.md); plan, remaining stages and decisions: [`docs/info-line-curation-plan.md`](docs/info-line-curation-plan.md).
+
+**Revert point.** Branch `revert-pre-infoline-fit` points at `e02a1e3` (the last commit before the cascade, debug rulers on). `13d4303` is the same code with debug off.
+
+## Debug tooling (compile-time; off in `master`)
+
+Added 2026-11-05/08 to measure what fits. All three are commented-out defines near the field IDs in `main.c`; **release builds leave them off**.
+
+- `DEBUG_FIELDS` (`FIELD_DEBUG` = 21, `draw_debug_line`): a ruler line in every info slot, drawn with the real fonts and slot positions; also outlines the overlay circle (normally invisible because it matches the background) and logs per-slot chords (`DBG` lines). Alternate rows use a spaced ruler to test Fill's behavior at spaces.
+- `DEBUG_MEASURE`: logs the pixel width of every glyph and of worst-case strings in Gothic 18 Bold and Gothic 24 Bold at startup (`MEAS` lines), including the middle dot, the short forms and the planned combo strings.
+- `DEBUG_ALIGN` (needs `DEBUG_FIELDS`): rows 0-1 right-aligned, rows 2-3 centered, logging `align=`; used to find out which end Fill clips.
+- Method that worked: build in CloudPebble, run, copy the app log, compute widths offline (per-glyph advance sums reproduced every measured string exactly). Glyph widths are identical on all platforms. Logs and screenshots were taken from gabbro and emery (CloudPebble; whether emulator or watch is not recorded for each).
+- Lesson: screenshot ink measurement is easily contaminated by overlapping boxes; only the clean bands (emery, basalt) were used to fix the ink rows.
+
+## Design intent (Radium 2)
+
+Where it sits on Sterling's pretty/functional balance (Claude's characterization from the work history, not a Sterling statement): the face is mostly the *artful* end. The starburst of ticks is the time encoding and the ambient channel (battery, steps, pace colour, daylight on the outer ring); the center overlay is the *precision path*, shown on demand (shake, always on, or art mode with no overlay at all). The info lines are where function has to win, so their text must be readable and must fit; they are not allowed to shrink the time typography ("do not shrink the time typography to solve a data-line problem" is the standing rule from the review work).
+
+Sterling's taste and reactions, dated:
+- 2026-10-17 on gabbro's 8/6 ring and Large overlay: "damn near perfect". He likes to tune "by math and even numbers as well as by eye" and expects several device rounds; a change too small to see (85 vs 80) is a cue to take a bigger step.
+- 2026-11-04: emery ring 8/6 looked wrong; "step back on high res" (6/4 restored). Medium on 144x168 is "too big" (141 px circle on 144 px), so only Small there. He wants explicit per-platform values, "aim for parity, tweak as needed".
+- 2026-11-06 (10:07 ET) on overflowing text: "the lines didn't break or get truncated: just overflowed... which I think is preferable. we want to design to fit, but if it's a bit large, may be better than '...' or cutoff. we just don't want anything huge that will really break the look."
+- 2026-11-06 (16:15 ET) on slot geometry: the font glyphs "sit towards the bottom of the text boxes", so space is budgeted on the actual glyph volume; the two outer lines should match each other and the two inner lines should match each other; "math meets a bit of eyeballing and checking on device". Radium needs only two slot classes, inner and outer (Small and Medium similar, Large roomier), aligned to the lowest common denominator; "large" is not worth extra options of its own.
+- 2026-11-07: wants maximum flexibility, many options and every platform supported, but the info-line system is getting confusing, so streamline carefully (lots already works), keep overlapping options (two-line "Wednesday"/"March 10" and one-line "Wed Mar 10"), keep or add combo lines, shorthand is fine, hide unusable options everywhere ("no needless noise. unusable options should always be hidden, across the board. only as complex as needed, no more").
+- 2026-11-07 picker order approved: Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device last.
+
+## Rejected approaches (November 2026)
+
+| Approach | Why rejected | When |
+|---|---|---|
+| Emery ring 8 / gap 6 (matching gabbro) | Large overlay (181 px drawn) is wider than the 172 px interior at that inset and clips the side ticks; Sterling asked to step back on high res. Restored 6/4 (`8d825a9`) | 2026-11-04 |
+| Medium overlay on 144x168 rects | 141 px circle on a 144 px screen; Small only (`3acc740`) | 2026-11-04 |
+| Global ring/gap constants with per-platform modifiers | Hard to reason about; replaced by one explicit block per platform (`cc286a8`) | 2026-11-04 |
+| Box-edge chords for budgeting info lines | Too pessimistic because glyphs sit low in the box; replaced by ink-row chords | 2026-11-07 |
+| Hand-curating per-platform text variants | Combinatorial and fragile; replaced by the measure-and-choose cascade | 2026-11-07/08 |
+| Using ellipsis or hard cuts for overflow in Radium | Radium never uses ellipsis; Fill overflow preferred by Sterling | 2026-11-06 |
+| Plain ellipsis-to-Fill swap in TallBoy | Fill ignores right/center alignment on overflow; planned replacement is measure-and-truncate (not built) | 2026-11-07 |
+| Shrinking the time font to make data lines fit | Time typography is the face's identity | standing |
+
+## Open items and decisions (info lines, as of 2026-12-03)
+
+1. Device-check `10b3ebd`: switch points (Wednesday in an outer slot, two-digit sunrise hour, 5-digit typical steps); Medium outer lines within 1-3 px (calories, heart rate, daylight, sleep); Quick View on rects. Sterling's 2026-11-07 test result was not recorded.
+2. Radium combo fields: not built. Sterling asked for TallBoy's combo lines to be pulled in first (so both faces offer the same options), then Claude's suggestions; likely Large and/or inner slots only. New IDs start at 22. Each combo needs measuring (the audit has widths) and its own fit rule: drop trailing fields rather than overflow.
+3. Config page: group the field pickers by topic (order above), hide options that cannot show in a slot or platform (combos in small slots, heart rate without the sensor, Day and Day+Date in outer slots), keep a saved-but-hidden choice selected with an "(unavailable at this size)" note (Claude's proposal, unconfirmed). Presentation only; IDs unchanged.
+4. TallBoy parity and its overflow fix are tracked in TallBoy's repo.
+5. Chalk and 144x168 ring/gap 4/3 and marker values still need a device look.
+
+---
+
 ## Known Bugs / Known Traps
 
 **LIVE** — Update as issues are found and fixed.
@@ -399,6 +481,9 @@ Radium+ (slot 39): green hours/battery, cyan minutes/steps, white tips.
 - **Settings blob:** do not append fields to `RadiumSettings` casually — it is read/written whole at `SETTINGS_KEY`. Put new options in their own small persist blob (as `PACE_KEY` does; `PaceSettings` has already grown by appending fields)
 - **Battery override scope:** ring only. Do not recolor the info-line battery text — Sterling rejected that
 - **Light-theme colors:** fixed bright hues (red/yellow/green) wash out on light backgrounds; any new level-based color needs a light-theme variant (see `prv_is_light`)
+- **Stale constants in older sections of this file:** the "Outer ring - rect/round" paragraphs and the constants block quote `RING_GAP=2`, `RING_THICK=6`, `MARKER_EXTRA=2` (the pre-2026-11-04 global values). The truth is the per-platform block in `main.c` and the table under "Ring and gap, per platform" above.
+- **Fill-mode alignment trap:** `GTextOverflowModeFill` ignores right and center alignment when the text is wider than its box and runs off the right edge from the left. Anything right-aligned or centered must be measured and shortened first (this is what `prv_fit` is for).
+- **`prv_isqrt`** must stay outside the `#ifdef DEBUG_FIELDS` block; `prv_slot_budget` uses it in release builds.
 - `package.json` `version` lags the live release; it is only a manifest value — bump it deliberately at release time
 - Aplite memory: v2.4 added ~14KB of C source; aplite's app-size limit has not been checked against it — watch the CloudPebble build output for aplite
 - Sterling edits files directly too; always fetch the current SHA (and re-read the file if the commit log shows a newer commit) before pushing
@@ -419,6 +504,8 @@ Radium+ (slot 39): green hours/battery, cyan minutes/steps, white tips.
 6. Possibly make ring thickness and gap user-configurable (gabbro is now 8 / 6, chosen by Sterling on device 2026-10-17)
 7. Before release: add the CAMS ENSEMBLE / Open-Meteo attribution to `STORE_LISTING.md` and README; fold the "NEXT RELEASE (DRAFT)" block in `STORE_LISTING.md` into the live copy and add the final v2.4 release notes; set `package.json` version (currently the stale `2.3.0`); create the GitHub release tag via the web UI
 8. Candidate lines not yet added: typical full-day step total, total (active + resting) calories
+10. **Info lines (2026-11 work):** device-check the fit-or-shrink forms; build the combo fields and the grouped, filtered pickers; see the open-items list above and [`docs/info-line-curation-plan.md`](docs/info-line-curation-plan.md).
+11. **Per-platform geometry check on device:** chalk and 144x168 ring/gap 4/3, marker widths, emery MARKER_W 5.
 9. **Pebble plugins (preview, announced 2026-10-23) — future-only, decided by Sterling 2026-10-24:** do **not** move existing weather/UV/AQI fetching from `index.js` to plugins. Replicating current capabilities adds little, and backward compatibility with already-installed faces must be maintained. Consider plugins only for future faces or upgrades that truly gain new opportunities. Never publish a plugin-using build while the API is in preview (guide linked below). Open, low priority: how plugin permissions would show to users who already have the face installed.
 
 ---
@@ -477,6 +564,8 @@ Before shipping any new version:
 ---
 
 ## Last Updated
+
+2026-12-03 - Export pass (Claude): documented the 2026-11-04 per-platform geometry (explicit ring/gap/marker/radii per platform; emery 8/6 rejected; 144x168 Small only), the debug tooling, the 2026-11-08 fit-or-shrink info lines (`10b3ebd`), the info-line audit and curation plan (now in `docs/`), design intent and rejected approaches, and the open decisions (combo fields, grouped/filtered pickers). No code change. Build fix `60f5fbb` (wscript, `usesPermissions`) is already on `master`; Lumen's JS robustness and test changes remain only on `origin/lumen/pebble-audit-2026-12-02`.
 
 2026-10-24 (latest) — Monogram status term standardized to **deferred**; plugins decision recorded (TODO 9: future-only, backward compatibility); store-listing convention: while a face is unpublished its repo listing is the listing, once published the repo copy holds update drafts, and new listings/updates start from the live Radium 2 repebble listing (https://apps.repebble.com/radium-2_69a6531826cc4f0009c65926). The `NEXT RELEASE (DRAFT)` v2.4 block in `STORE_LISTING.md` stays because Radium 2 is published.
 

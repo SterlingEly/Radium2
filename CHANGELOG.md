@@ -9,6 +9,13 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### November 2026 additions (unreleased; internal label "v2.6" in `main.c`)
+- **Per-platform geometry** (2026-11-04): ring thickness, gap, pace-marker width and overlay radii are defined explicitly per platform. Emery ring 6 / gap 4 and marker 5 px wide; chalk and the 144x168 watches ring 4 / gap 3; gabbro unchanged at 8 / 6. The pace notch is ring + half the gap long. Emery ring 8 / gap 6 was tried the same day and rejected (the Large circle would clip the side ticks). Chalk and 144x168 values are not yet device-tested.
+- **144x168 watches (aplite, basalt, diorite, flint) offer the Small overlay only** (2026-11-04): Medium's 141 px circle is too big for a 144 px screen. A saved Medium value now draws as Small there.
+- **Fit-or-shrink info lines** (2026-11-08): the long day name, day+date, typical steps and 12-hour sunrise/sunset lines switch to a shorter form (`WED`, `MON 01`, `typ 4.2k` / `typ 12k`, `10:00a`) only when the normal text would not fit the overlay circle at that line. Everything that fits today looks the same. Debug tooling used to measure text widths (`DEBUG_FIELDS`, `DEBUG_MEASURE`, `DEBUG_ALIGN`) was added and left switched off.
+- **Build**: `wscript` and manifest `usesPermissions` updated for current SDKs (2026-12-03).
+- Details, measurements and plan: `docs/info-line-audit.md`, `docs/info-line-curation-plan.md`.
+
 ### Three overlay sizes (emery and gabbro)
 - New **Large** overlay: LECO_60 time (the biggest system font, SDK 4.9.148+, emery/gabbro only), same info lines and icons as Medium, circle radius `OVERLAY_LARGE_R` (one value on every platform; history: 84 emery / 100 gabbro, trimmed to 80 / 94, standardized to 80 on 2026-10-14, then 86, 91, 85 and finally **90** on 2026-10-16/17 — see the final state below)
 - The settings page now has a Small / Medium / Large selector instead of a single "Large overlay" toggle
