@@ -163,6 +163,7 @@ The conversation ported TallBoy's pace idea to Radium (2026-10-13). It did not d
 - **Saved settings.** The stored value 1 for overlay size means Medium today; it was "Large" through v2.3.1, same look. Pace and solar settings live under their own persist keys so new options never reset old ones. Never reorder `RadiumSettings`.
 - **Public version vs internal labels.** The store shows v2.3.1 and `package.json` says 2.3.0. "v2.5" and "v2.6" in `main.c` comments are internal labels. Sterling bumps the public number only on store releases; everything since v2.3.1 is "v2.4 (unreleased)".
 - **Hours and minutes.** Hours are on the left half and minutes on the right, both filling clockwise, as in 2015. Some older comments said top and bottom; a later commit corrected them.
+- **Shake is the only switcher.** A wrist shake (flick) toggles or reveals the overlay. Touch does nothing in this face, including on the touchscreen watches (emery, gabbro). The code listens with `accel_tap_service`, which is Pebble's name for the shake/flick event, not a screen tap.
 - **Shake / overlay modes.**
   - Stored values: 0 Always On, 1 Always Off, 2 Shake (toggle), 3 "1 min" (shake shows the overlay for 60 s, then back to art).
   - The code and the config page currently default to **Shake (2)**, and the overlay starts visible.
