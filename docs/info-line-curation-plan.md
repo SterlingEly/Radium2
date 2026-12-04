@@ -57,3 +57,19 @@ The middle dot is 4 px per dot (measured 2026-11-08).
 - Cascade switch points: a day that triggers the shorter form (Wednesday) in an outer slot, 2-digit sunrise hour, 5-digit typical steps.
 - Radium Quick View on rects (the overlay layout shifts).
 - Round bezel: TallBoy wide lines at the top and bottom rows on chalk and gabbro.
+
+## Emulator measurement, 2026-12-04
+Built on all 7 platforms with worst-case fake data and logged each line's drawn width against `prv_slot_budget`.
+
+Slot budgets in px (outer top, inner top, inner bottom, outer bottom):
+| Size | Platforms | Budgets |
+|---|---|---|
+| Small | all 7 | 77 / 105 / 105 / 77 |
+| Medium | chalk, emery, gabbro | 85 / 121 / 121 / 85 |
+| Large | emery, gabbro | 121 / 157 / 155 / 115 |
+
+Result: no line is over budget after fit-or-shrink. The shorter form triggers only in outer slots (Day, Day+Date and Typical everywhere; Sunrise and Sunset at Medium).
+- Outer slots could now offer Day and Day+Date, since they shrink to `WED` and `WED 30`.
+- Steps, distance, pace and typical all draw the same footprints icon.
+- The fit-or-shrink comment in `main.c` says v2.6; the version in progress is v2.4.
+- Inner slots at Small (105 px) and Large (155 px) have room for most of TallBoy's combos, often without the icon. Medium inner (121 px) fits the shorter combos.
