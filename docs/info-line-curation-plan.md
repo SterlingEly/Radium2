@@ -1,4 +1,6 @@
-# Info line curation plan (2026-11-08, status updated 2026-12-03)
+# Info line curation plan (2026-11-08, status updated 2026-12-04)
+
+> **2026-12-04: superseded by the v2.4 implementation.** Radium and TallBoy now share one option list (IDs 0–33) and every option has up to four forms, drawn by fit. The current design is in `PROJECT_CONTEXT.md` ("Info lines: forms and fit"); this page is kept as the record of how it was planned and measured. The old field IDs below are the pre-v2.4 numbers.
 
 Companion to [`info-line-audit.md`](info-line-audit.md) (widths, budgets, per-slot slack). This is a plan plus a record of what was done; the Radium part of stage 2 is implemented, everything else is not.
 

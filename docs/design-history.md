@@ -140,10 +140,10 @@ These rules are written in the header of `config.js`; the presets follow them.
     - Group the info-line pickers by topic: Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device (battery, Bluetooth) last. Sterling said Device is "there because some people use it. I think it's irrelevant".
     - Alphabetical order inside a group is the fallback.
     - Hide unusable options everywhere: "no needless noise. unusable options should always be hidden, across the board. only as complex as needed, no more".
-- **AppMessage keys:** 31 settings keys from the page plus 8 environment keys from `index.js`, 39 in `package.json`. Never rename or renumber them.
-- **Known gaps:**
-  - The page offers overlay sizes only on emery and gabbro. Chalk always saves Small, although the watch code can draw Medium there.
-  - Heart rate is offered on watches without a sensor.
+- **AppMessage keys:** 31 settings keys from the page plus 8 environment keys from `index.js`, 39 in `package.json` (v2.4 appends `TempUnit` and `DistUnit`, 41). New keys go on the end; existing ones are not renamed or renumbered. (Sterling, 2026-12-04, allows breaking them when a reorganization needs it: "like 2 people use my faces".)
+- **Known gaps, closed in v2.4 (2026-12-04):**
+  - Chalk now offers Small (the default) and Medium overlays; before, it always saved Small, although the watch code could draw Medium there.
+  - Heart rate is offered only on watches with the sensor (emery and diorite).
 
 ## 5. TallBoy pace background (what this conversation touched)
 

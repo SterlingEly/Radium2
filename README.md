@@ -46,7 +46,11 @@ Not yet released; not yet device-tested.
 - **Pace on the outer ring** — optionally color the steps arc by how you are pacing against a typical day (red → orange → yellow → green → blue → violet → magenta), and optionally show a marker where a typical day would have put you, in a color you choose (Colors → Lit → Outer Ring). The ring still fills by your step goal
 - **Battery ring colors** (color watches, off by default) — optionally color the battery ring red / yellow / green by charge level (≤20% / ≤50% / above), with darker colors and a pale track on light themes. Affects the ring only
 - **Per-platform ring and gap** — Pebble Round 2 8 px ring / 6 px gap (Large overlay is the default there); Pebble Time 2 6 / 4; Pebble Time Round and the 144×168 watches 4 / 3. The 144×168 watches offer the Small overlay only
-- **Info lines that fit** — a few long lines (day name, day + date, typical steps, 12-hour sunrise/sunset) switch to a shorter form (WED, MON 01, typ 4.2k, 10:00a) only when the normal text would not fit the overlay circle
+- **Info lines that fit** — every info line has up to four forms, longest first, and the face draws the longest one that fits the overlay circle at that line (WEDNESDAY, then WED; 100F · UV 11 · AQI 42, then 100F · UV 11, then 100F). Lines that already fit look the same
+- **Same info options as TallBoy** — one grouped list with the same names (Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device), including combos such as Temp · UV · AQI and Steps · distance on the inner lines, Weather, Typical day and Total calories. Options a watch can't show (heart rate without a sensor, health on the original Pebble) are left out
+- **Units** — °F or °C and miles or km are settings of their own; the old Temp (C) choice carries over
+- **Settings page** — laid out like TallBoy's, from a shared kit, in a radium-dial theme; Show reads On / Off / Shake / 1 min
+- **"1 min" by default** — the full starburst at rest, the time and info lines for a minute after a shake
 - **Round-screen Quick View** — on round watches the face stays put and Quick View simply covers it
 - **Fixes** — large-overlay option on the Pebble Round 2, aplite settings page, solar ring fallback
 
@@ -78,12 +82,14 @@ Air-quality data is CAMS ENSEMBLE data via Open-Meteo.
 
 ## Overlay modes
 
+The settings page calls these On, Off, Shake and 1 min (before v2.4: Always On, Always Off, Shake, 1 min auto-hide).
+
 | Mode | Behavior |
 |---|---|
-| Always On | Overlay always visible |
+| On | Overlay always visible |
 | Shake | Starts visible; shake toggles. Resets to visible on reboot |
-| 1 min | Shake to show; auto-hides after 60 seconds |
-| Always Off | Pure art mode — full starburst, no center hole |
+| 1 min | Shake to show; auto-hides after 60 seconds. The default from v2.4 |
+| Off | Pure art mode — full starburst, no center hole |
 
 ---
 

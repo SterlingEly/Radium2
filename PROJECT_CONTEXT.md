@@ -32,6 +32,14 @@ Sterling increments the version number **only on official store releases.** Ever
 ### v2.4 (unreleased) — on master; built, not fully device-tested
 `master` builds for all seven platforms with SDK 4.47.3 and renders correctly in the emulator, with and without Timeline Quick View (2026-12-03). The items below were written 2026-10-13 and 2026-10-14 without a build; treat each item as unverified until Sterling has run it on a watch. (Sterling began testing the Round 2 / Time 2 builds on the evening of 2026-10-13; results not yet recorded here, except where noted.)
 
+**Settings page and default (2026-12-04, at Sterling's request).** Sterling (2026-12-04): the faces' settings pages should share layout and options "like the siblings they are", themed per face ("radium's settings pages echo the namesake of old school radium watches"); the default for all faces is "the '1 min' setting that defaults to the art/full time at rest and then pulls up the detailed info line views for 1 min upon a shake".
+- `config.js` is built on `src/pkjs/settings_kit.js` (shared with TallBoy; identical copies, kit version in its header). The kit holds the info-line catalog and picker, the page building blocks and the color picker with its cascading group swatches; `config.js` keeps the presets, the color tree and the Radium sections. Section order: Info Display, Info Lines (+ units), Presets, Colors (Display on black & white), Outer Ring, Health. Theme: dark dial, pale green lume (#aaffaa), aged-lume headings.
+- Show labels: On / Off / Shake / 1 min (values unchanged: 0 on, 1 off, 2 shake, 3 one minute).
+- Default `OverlayMode` is `OVERLAY_AUTO` ("1 min") in `prv_default_settings` and pre-checked on the page (it was `OVERLAY_SHAKE`). Saved settings keep their value.
+- Overlay size on the page: emery and gabbro offer Small / Medium / Large; chalk offers Small (default) / Medium, keyed on the SDK platform name (`watchPlatform`), since `index.js` passes chalk as `'color'`. The 144x168 rects offer none (the watch draws Small only).
+- Values a page doesn't show are sent back as saved (InvertBW on color watches; the pace marker color and battery override are left out on black & white).
+- Checked with a page-regression harness (jsdom): 96 cases of saved settings × platform, old page against new; the only difference is the new default when nothing was saved. `node tests/pkjs.test.js` passes.
+
 **Fixes**
 - Large-overlay option now appears on gabbro: `index.js` was passing `'chalk'` through and never `'gabbro'` (the v2.3.1 fix only changed `config.js`, so only emery was actually fixed). chalk now correctly gets the plain `'color'` UI. Saves made while the option was hidden stored "Small", so on first opening settings it may show Small — pick the size you want and save.
 - Round platforms (gabbro, chalk) ignore Quick View: `draw_layer` uses `layer_get_bounds` instead of `layer_get_unobstructed_bounds`, so Quick View just covers the face instead of shrinking/moving it. Rect platforms (emery) still fit to the unobstructed area (Sterling is reviewing whether he likes that — see TODO).
@@ -41,7 +49,9 @@ Sterling increments the version number **only on official store releases.** Ever
 
 **Three overlay sizes** (emery and gabbro): Small / Medium / **Large**. Stored `OverlaySize` value 1 used to be "large" and is now **Medium** with an identical look, so no saved setting changes meaning; Medium remains the default on emery. The new **Large** (value 2) uses `FONT_KEY_LECO_60_NUMBERS_AM_PM` (biggest system LECO, regular cut; emery/gabbro only, SDK 4.9.148+), the same GOTHIC_24_BOLD lines and 16px icons as Medium, and a **90px-radius** circle (`OVERLAY_LARGE_R`; history 84 emery / 100 gabbro → 80 / 94 → 80 → 86 → 91 → 85 → 90 — see the final-state section below). The Large line spacing and nudges were a first estimate scaled from Medium and have been tuned on device since (top lines +4 on 2026-10-16); expect further tweaks. **Gabbro now defaults to Large** (emery stays on Medium). Elsewhere Large is clamped to Medium. The settings page has a three-way selector in place of the old checkbox.
 
-**New info-line fields** (IDs 15–20): UV index, Air quality (US AQI), Step pace %, Typical steps, Light left, Sleep. See Constants.
+**New info-line fields** (2026-10, old IDs 15–20): UV index, Air quality (US AQI), Step pace %, Typical steps, Light left, Sleep.
+
+**Info lines shared with TallBoy, fit to their space** (2026-12-04, built 7/7, emulator only). Radium now offers TallBoy v3.71's option list, with the same names and IDs (0–33), including its combos (Temp · UV · AQI, Steps · distance and so on, offered on the inner lines). Each option writes up to four forms, longest first, and the watch draws the first that fits the overlay circle at that line, dropping the icon before falling back to the shortest form (see "Info lines: forms and fit" below). The old IDs were renumbered, and "Temp (F)" / "Temp (C)" became one Temperature option plus a °F / °C setting; saved settings are converted on the watch and on the phone. New: a Distance unit setting (miles or km; before, the watch picked from its language), Day and Day & date on the outer lines (they shrink to `WED` and `WED 30`), Weather, Typical day, Total calories, a moon for Light left at night. Apart from these, every line that fit before draws exactly as before.
 
 **Pace** (steps vs. a typical day: same-weekday average, last 4 weeks, via the SDK):
 - *Color steps by pace* (color platforms): the lit steps arc takes the pace color; fill length is still steps ÷ goal. Medium palette, brightest/boldest hue per step (≤30% red, ≤60% orange, ≤90% yellow, ≤200% green, ≤400% blue, ≤700% violet, beyond magenta — same thresholds as TallBoy).
@@ -121,7 +131,8 @@ SterlingEly/Radium2 (branch: master)
     ├── c/
     │   └── main.c       ← ~84KB, entire watchface C implementation
     └── pkjs/
-        ├── config.js    ← config page (data URL, ~48KB HTML/JS)
+        ├── config.js    ← config page: presets, color tree, Radium sections and theme
+        ├── settings_kit.js ← shared with TallBoy: info-line picker, controls, color picker, page shell
         └── index.js     ← PebbleKit JS: weather/UV/AQI/solar fetch, settings relay
 tests/
 └── pkjs.test.js         ← phone-side settings tests: node tests/pkjs.test.js
@@ -132,9 +143,10 @@ tests/
 
 | File | What it does |
 |---|---|
-| `src/c/main.c` | The whole watchface. In order: per-platform geometry and constants; field IDs; persisted structs (`RadiumSettings` at key 8, `PaceSettings` at 10, `SolarCache` at 9) with load/save; state and text buffers; buffer formatters (`update_solar_buffers`, `update_env_buffers`, `update_pace_buffers`); `draw_wedge` (rect tick primitive); pixel-drawn icons (12 px and 16 px sets); compile-time debug rulers; fit-or-shrink (`prv_slot_budget`, `prv_fit`); `draw_info_line`; `draw_layer` (ticks, overlay circle, ring, pace notch, time and info lines); health polling; tick, battery, Bluetooth, AppMessage and shake handlers; init/deinit. |
+| `src/c/main.c` | The whole watchface. In order: per-platform geometry and constants; field IDs; persisted structs (`RadiumSettings` at key 8, `SolarCache` at 9, `PaceSettings` at 10, `InfoSettings` at 11, with the pre-v2.4 field conversion) with load/save; state; light-left and UV/AQI freshness helpers; `draw_wedge` (rect tick primitive); pixel-drawn icons (12 px and 16 px sets); compile-time debug rulers; info line forms (`prv_field_forms`) and `draw_info_line` (picks the form that fits `prv_slot_budget`); `draw_layer` (ticks, overlay circle, ring, pace notch, time and info lines); health polling; tick, battery, Bluetooth, AppMessage and shake handlers; init/deinit. |
 | `src/pkjs/index.js` | Phone side. Every 30 min: location, then Open-Meteo forecast (temp, weather code, UV, sunrise/sunset today and tomorrow) and air-quality (US AQI), sent as one AppMessage. Opens the config page and relays its result to the watch; keeps a copy in localStorage. Damaged saved settings or an odd page reply fall back safely (tested by `tests/pkjs.test.js`). |
-| `src/pkjs/config.js` | Builds the config page as a `data:` URL: 40 presets in five rows, a 64-color picker with cascading group swatches, info-line dropdowns (outer slots omit Day and Day+Date), overlay mode/size, ring mode, pace and battery options, step goal. Sections shown depend on the platform string from index.js. |
+| `src/pkjs/settings_kit.js` | The settings kit shared with TallBoy (identical copies): the info-line catalog and `infoSelect`, page building blocks (sections, radios, toggles, color rows, the color tree), `page()` and `dataUrl()`. Change it in one face and copy it to the others. |
+| `src/pkjs/config.js` | Builds the config page as a `data:` URL on the settings kit: 40 presets in five rows, a 64-color picker with cascading group swatches, grouped info-line pickers shared with TallBoy (combos on the inner lines only; options the watch can't show are left out), temperature and distance units, overlay mode/size, ring mode, pace and battery options, step goal. Sections shown depend on the platform string from index.js. |
 | `package.json` | Manifest: UUID, 39 message keys, 7 target platforms, Health/Location/Internet permissions. `version` lags the store (2.3.0 vs live 2.3.1). |
 | `wscript` | Standard SDK build script (CloudPebble generates its own). |
 | `assets/banner.py`, `assets/banner_mockup.py` | Scripts that render the store banner and mockup images (not part of the build). |
@@ -324,7 +336,7 @@ Fields were appended, so an older 2-byte blob loads fine and the new fields keep
 #define OVERLAY_ALWAYS_ON    0
 #define OVERLAY_OFF          1
 #define OVERLAY_SHAKE        2
-#define OVERLAY_AUTO         3    // shake to show, auto-hides after 60 seconds
+#define OVERLAY_AUTO         3    // "1 min": shake to show, auto-hides after 60 seconds (the default from v2.4)
 #define OVERLAY_AUTO_HIDE_MS 60000
 #define OVERLAY_SMALL        0
 #define OVERLAY_MEDIUM       1    // the old "large" (value unchanged); default on emery
@@ -332,33 +344,58 @@ Fields were appended, so an older 2-byte blob loads fine and the new fields keep
 // HAS_LARGE_OVERLAY is defined for emery/gabbro (SDK 4.9.148+ has the LECO_60 fonts)
 // OVERLAY_SMALL_R / MEDIUM_R / LARGE_R = 60 / 70 / 90 radii on every platform (Large 80 -> 90 on 2026-10-17); gabbro defaults to Large
 
+// v2.4: the option IDs shared with TallBoy (its SlotType). Never reuse a retired ID.
 #define FIELD_NONE           0
-#define FIELD_DAY_LONG       1    // "SATURDAY"
-#define FIELD_DATE           2    // "MAR 21"
-#define FIELD_DAY_DATE       3    // "SAT MAR 21"
-#define FIELD_STEPS          4
-#define FIELD_TEMP_F         5
-#define FIELD_TEMP_C         6
-#define FIELD_BATTERY        7
-#define FIELD_DISTANCE       8
-#define FIELD_CALORIES       9
-#define FIELD_BT             10   // BT rune visible when disconnected, blank when connected
-#define FIELD_HEART_RATE     11   // emery and diorite HR model only
+#define FIELD_DAY            1    // "WEDNESDAY" / "WED"
+#define FIELD_DATE           2    // "SEP 30"
+#define FIELD_DAY_DATE       3    // "WED SEP 30" / "WED 30"
+#define FIELD_TEMP           4    // "72F" or "22C" (InfoSettings.TempC), weather icon
+#define FIELD_WEATHER        5    // "72F, partly cloudy" / "72F"
+#define FIELD_STEPS          6
+#define FIELD_DISTANCE       7    // mi or km (InfoSettings.DistKm)
+#define FIELD_TYPICAL        8    // typical steps by now: "typ 4,200" / "typ 4.2k"
+#define FIELD_PACE           9    // "112%"
+#define FIELD_CALORIES       10   // active kcal
+#define FIELD_HEART_RATE     11   // emery and diorite only (the settings page hides it elsewhere)
 #define FIELD_SUNRISE        12
 #define FIELD_SUNSET         13
-#define FIELD_DAYLIGHT       14
-#define FIELD_UV             15   // "UV 5"
-#define FIELD_AQI            16   // "AQI 42", haze icon
-#define FIELD_PACE           17   // "112%", footprint icon
-#define FIELD_TYPICAL        18   // "typ 4,200", footprint icon
-#define FIELD_LIGHT_LEFT     19   // daylight left by day / time to sunrise by night
-#define FIELD_SLEEP          20   // "Zz 7h05m", no icon
+#define FIELD_DAYLIGHT       14   // day length
+#define FIELD_BATTERY        15
+#define FIELD_BT             16   // BT rune while disconnected, blank while connected
+#define FIELD_SUN_TIMES      17   // combo: sunrise · sunset
+#define FIELD_STEPS_TYPICAL  18   // combo
+#define FIELD_TYPICAL_PACE   19   // combo
+#define FIELD_BATT_BT        20   // combo: "100% · no bt" / "100%"
+#define FIELD_DEBUG          21   // ruler, DEBUG_FIELDS builds only
+#define FIELD_UV             22
+#define FIELD_LIGHT_LEFT     23   // daylight left by day (sun) / time to sunrise by night (moon)
+#define FIELD_UV_LIGHT       24   // combo
+#define FIELD_TEMP_UV        25   // combo
+#define FIELD_TYPICAL_DAY    26   // a typical full day's steps
+#define FIELD_CAL_TOTAL      27   // active + resting kcal
+#define FIELD_SLEEP          28   // "Zz 7h05m", no icon
+#define FIELD_AQI            29
+#define FIELD_TEMP_UV_AQI    30   // combo
+#define FIELD_STEPS_DIST     31   // combo
+#define FIELD_CAL_HEART      32   // combo
+#define FIELD_CAL_SPLIT      33   // combo: "420 + 1500cal"
+#define FIELD_ID_COUNT       34
 
 #define RING_STEPS_BATTERY   0
 #define RING_SOLAR           1
 ```
 
-`config.js` dropdown values must match the `FIELD_*` IDs above, and the overlay size radio values must match `OVERLAY_*`.
+`config.js` option values (`INFO_OPTIONS`) must match the `FIELD_*` IDs above, and the overlay size radio values must match `OVERLAY_*`.
+
+**Pre-v2.4 IDs** (0–20) are converted once: on the watch by `prv_load_info()` through `s_old_field_ids` (when `INFO_KEY` does not exist yet), and on the phone by `migrateInfoLines()` in `index.js` (when the saved settings have no `TempUnit`). Old 6 "Temp (C)" becomes Temperature with °C. Mapping, old → new: 0→0, 1→1, 2→2, 3→3, 4→6, 5→4, 6→4, 7→15, 8→7, 9→10, 10→16, 11→11, 12→12, 13→13, 14→14, 15→22, 16→29, 17→9, 18→8, 19→23, 20→28.
+
+**Info line units** live in their own blob, so `RadiumSettings` is unchanged:
+
+```c
+typedef struct { uint8_t Version; bool TempC; bool DistKm; } InfoSettings;   // INFO_KEY = 11, Version 1
+```
+
+Defaults: °F, and km unless the watch language is `en_US` (the pre-v2.4 behavior). Message keys `TempUnit` and `DistUnit` (0 = °F / miles, 1 = °C / km).
 
 ### Settings struct (v2.3+, unchanged in v2.4)
 
@@ -376,9 +413,9 @@ typedef struct {
 } RadiumSettings;  // persisted at SETTINGS_KEY=8
 ```
 
-### Message keys (39 total in `package.json`)
+### Message keys (41 total in `package.json`)
 
-The original 33 (colors, fields, `StepGoal`, `OverlayMode`, `OverlaySize`, `InvertBW`, `ShowRing`, `WeatherTempF/C`, `WeatherCode`, `RingMode`, `SunriseTime`, `SunsetTime`, `SunriseTomorrow`) plus, appended in v2.4: `UvIndex`, `AqiIndex`, `PaceColor`, `PaceMarker`, `PaceMarkerColor`, `BattColorOverride`. New keys were appended so existing key numbering is unchanged.
+The original 33 (colors, fields, `StepGoal`, `OverlayMode`, `OverlaySize`, `InvertBW`, `ShowRing`, `WeatherTempF/C`, `WeatherCode`, `RingMode`, `SunriseTime`, `SunsetTime`, `SunriseTomorrow`) plus, appended in v2.4: `UvIndex`, `AqiIndex`, `PaceColor`, `PaceMarker`, `PaceMarkerColor`, `BattColorOverride`, `TempUnit`, `DistUnit`. New keys were appended so existing key numbering is unchanged.
 
 ### Preset system (40 presets, 5 × 8)
 
@@ -393,30 +430,23 @@ Radium+ (slot 39): green hours/battery, cyan minutes/steps, white tips.
 
 ---
 
-## Info-line fit-or-shrink (2026-11-08, commit `10b3ebd`; labeled "v2.6" in `main.c` comments)
+## Info lines: forms and fit (v2.4, 2026-12-04)
 
-Status: written without an SDK; compiled later on SDK 4.47.3 (7/7 platforms, 2026-12-03, commit `60f5fbb`). Sterling went to build and test it on 2026-11-07 23:12 ET; **the result of that test is not recorded** anywhere this export could see, so treat the behavior as unverified on a watch.
+History: the first version (2026-11-08, `10b3ebd`) gave four fields a second, shorter text. On 2026-12-04 it became the general system below, shared with TallBoy v3.71. Built 7/7 and checked on the emulators with worst-case fake data; not yet on a watch.
 
-**What it does.** Four fields keep their existing text as form 1 and gain a shorter form 2, used only when the unit (icon + gap + text) is wider than the overlay circle at that line:
+**Forms.** `prv_field_forms(fb, field, &icon)` writes up to four versions of an option's text into a `FormBuf` (72 bytes, the forms packed back to back), longest first, and picks the icon. It returns `LINE_TEXT`, `LINE_NODATA` (missing or stale data: drawn as a centered `--`, as Radium always has) or `LINE_BLANK`. A combo ends with its first value alone, so a combo on a narrow line still shows something. Examples: Day `WEDNESDAY` → `WED`; Temp · UV · AQI `100F · UV 11 · AQI 500` → `100F · UV 11` → `100F`; Light left `2h05m daylight left` → `2h05m left` → `2h05m`.
 
-| Field | Form 1 | Form 2 | Buffer |
-|---|---|---|---|
-| `FIELD_DAY_LONG` | `WEDNESDAY` | `WED` | `s_day_short_buffer` |
-| `FIELD_DAY_DATE` | `MON MAR 01` | `MON 01` | `s_day_date_short_buffer` |
-| `FIELD_SUNRISE` / `FIELD_SUNSET` | `10:00am` | `10:00a` | `s_sunrise_short_buffer` / `s_sunset_short_buffer` |
-| `FIELD_TYPICAL` | `typ 4,200` | `typ 4.2k` (below 10,000), `typ 12k` (10,000 and up) | `s_typical_short_buffer` |
+**Fit.** `draw_info_line` takes the budget from `prv_slot_budget(cy, r, y, large)`: the chord of the overlay circle at the line's ink rows, `2*isqrt(r*r - d*d) + 1 - INFO_FIT_MARGIN` (rows 7..17 of a 20 px box for Gothic 18, 10..23 of a 28 px box for Gothic 24; `INFO_FIT_MARGIN` is 0). It draws the first form whose icon + gap + text fits; if none fits with the icon, the first that fits without it; if none fits at all, the shortest form without the icon (Fill mode: no ellipsis, no wrap). Plain lines draw centered in the full-width box and icon lines as one centered unit, exactly as before, so a line whose first form fits looks unchanged.
 
-**How.** `prv_slot_budget(cy, r, y, large)` returns the chord width available for a line whose text box top is `y`: `2*isqrt(r*r - d*d) + 1 - INFO_FIT_MARGIN`, with `d` the larger distance from the circle centre to the top and bottom ink rows (rows 7..17 of a 20 px box for Gothic 18, rows 10..23 of a 28 px box for Gothic 24). `prv_fit(font, extra, budget, full, shorter)` measures `full` with `graphics_text_layout_get_content_size(..., GTextOverflowModeFill, GTextAlignmentLeft)` and returns `full` if `extra + width <= budget`, else `shorter` (`extra` = icon width + gap for icon lines, 0 for plain text). No backup text or a zero budget means `full`. `draw_info_line` gained a `budget` parameter; the six call sites in `draw_layer` pass `prv_slot_budget(cy, overlay_r, y, large)` for each slot. `prv_isqrt` was moved out of the debug block to ordinary scope. `INFO_FIT_MARGIN` is 0 (text may touch the circle edge); raise it if lines crowd the ticks.
+**Budgets** (px; outer top, inner top, inner bottom, outer bottom): Small 77 / 105 / 105 / 77 on all seven platforms; Medium 85 / 121 / 121 / 85 (chalk, emery, gabbro); Large 121 / 157 / 155 / 115 (emery, gabbro).
 
-**Guarantees and limits.** Cases that fit today render exactly as before (form 1). If neither form fits, form 2 is drawn anyway and overflows (Fill mode: no ellipsis, no wrap). Field IDs and persisted settings are unchanged. Fields not listed (calories, heart rate, daylight, light-left, sleep at Medium outer) are within 1-3 px of the edge and were deliberately left alone pending a device look. Math and tables: [`docs/info-line-audit.md`](docs/info-line-audit.md); plan, remaining stages and decisions: [`docs/info-line-curation-plan.md`](docs/info-line-curation-plan.md).
-
-**Revert point.** Branch `revert-pre-infoline-fit` points at `e02a1e3` (the last commit before the cascade, debug rulers on). `13d4303` is the same code with debug off.
+**Revert point** (before any fitting). Branch `revert-pre-infoline-fit` points at `e02a1e3` (the last commit before the cascade, debug rulers on). `13d4303` is the same code with debug off.
 
 ## Debug tooling (compile-time; off in `master`)
 
 Added 2026-11-05/08 to measure what fits. All three are commented-out defines near the field IDs in `main.c`; **release builds leave them off**.
 
-- `DEBUG_FIELDS` (`FIELD_DEBUG` = 21, `draw_debug_line`): a ruler line in every info slot, drawn with the real fonts and slot positions; also outlines the overlay circle (normally invisible because it matches the background) and logs per-slot chords (`DBG` lines). Alternate rows use a spaced ruler to test Fill's behavior at spaces.
+- `DEBUG_FIELDS` (`FIELD_DEBUG` = 21, always defined but drawn only in these builds; `draw_debug_line`): a ruler line in every info slot, drawn with the real fonts and slot positions; also outlines the overlay circle (normally invisible because it matches the background) and logs per-slot chords (`DBG` lines). Alternate rows use a spaced ruler to test Fill's behavior at spaces.
 - `DEBUG_MEASURE`: logs the pixel width of every glyph and of worst-case strings in Gothic 18 Bold and Gothic 24 Bold at startup (`MEAS` lines), including the middle dot, the short forms and the planned combo strings.
 - `DEBUG_ALIGN` (needs `DEBUG_FIELDS`): rows 0-1 right-aligned, rows 2-3 centered, logging `align=`; used to find out which end Fill clips.
 - Method that worked: build in CloudPebble, run, copy the app log, compute widths offline (per-glyph advance sums reproduced every measured string exactly). Glyph widths are identical on all platforms. Logs and screenshots were taken from gabbro and emery (CloudPebble; whether emulator or watch is not recorded for each).

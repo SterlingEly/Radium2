@@ -1,16 +1,23 @@
 // ============================================================
-// Radium 2 -- configuration page (built on the phone, shown as a data: URL)
+// Radium 2 -- settings page (built on the phone, shown as a data: URL)
 //
-// buildUrl(platform, currentSettings) returns the whole page (HTML, CSS and script) as one string.
+// buildUrl(platform, currentSettings, watchPlatform) returns the whole page (HTML, CSS and script) as one string.
 //   platform: 'aplite' (B&W, no health), 'bw' (diorite, flint), 'emery', 'gabbro', or 'color' (basalt, chalk);
 //             decides which sections appear (color pickers vs invert, overlay size choice, pace and battery options).
 //   currentSettings: the last saved settings object (or null), used to pre-fill the form.
+//   watchPlatform: the SDK platform name ('basalt', 'diorite', ...), or '' when unknown; decides which info line
+//             options are offered (heart rate needs a sensor, which 'bw' alone can't tell).
+// The layout, controls, color picker and info line options come from settings_kit.js, which the other faces share,
+// so their settings pages look and work alike. This file holds what is Radium's own: its presets, its color tree,
+// its outer ring options and its theme.
 // On Save the page returns a JSON object whose keys are the AppMessage keys in package.json; index.js forwards it to
 // the watch unchanged. Field values in the info-line dropdowns must match the FIELD_* IDs in src/c/main.c, and the
-// overlay size values must match OVERLAY_* there. Never renumber either.
+// overlay mode and size values must match OVERLAY_* there. Never reuse a retired ID.
 // ============================================================
+var K = require('./settings_kit');
+
 module.exports = {
-  buildUrl: function(platform, currentSettings) {
+  buildUrl: function(platform, currentSettings, watchPlatform) {
 
     // ----------------------------------------------------------------
     // PRESETS  (5 rows × 8 = 40 total)
@@ -242,462 +249,203 @@ module.exports = {
         l1:'#00ff00',l2:'#aaffaa',l3:'#aaffaa',l4:'#00ffff' },
     ];
 
-    // Official Pebble 64-color palette, spectrum-ordered
-    var palette = [
-      '#000000','#555555','#aaaaaa','#ffffff','#550000','#aa5555','#aa0000','#ffaaaa',
-      '#ff5555','#ff0000','#aa5500','#ffaa55','#ff5500','#ffaa00','#555500','#aaaa55',
-      '#aaaa00','#ffffaa','#ffff55','#ffff00','#55aa00','#aaff55','#55ff00','#aaff00',
-      '#005500','#55aa55','#00aa00','#aaffaa','#55ff55','#00ff00','#00aa55','#55ffaa',
-      '#00ff55','#00ffaa','#005555','#55aaaa','#00aaaa','#aaffff','#55ffff','#00ffff',
-      '#0055aa','#55aaff','#0055ff','#00aaff','#000055','#5555aa','#0000aa','#aaaaff',
-      '#5555ff','#0000ff','#5500aa','#aa55ff','#5500ff','#aa00ff','#550055','#aa55aa',
-      '#aa00aa','#ffaaff','#ff55ff','#ff00ff','#aa0055','#ff55aa','#ff0055','#ff00aa',
-    ];
-    var paletteNames = {
-      '#000000':'GColorBlack','#000055':'GColorOxfordBlue','#0000aa':'GColorDukeBlue','#0000ff':'GColorBlue',
-      '#005500':'GColorDarkGreen','#005555':'GColorMidnightGreen','#0055aa':'GColorCobaltBlue','#0055ff':'GColorBlueMoon',
-      '#00aa00':'GColorIslamicGreen','#00aa55':'GColorJaegerGreen','#00aaaa':'GColorTiffanyBlue','#00aaff':'GColorVividCerulean',
-      '#00ff00':'GColorGreen','#00ff55':'GColorMalachite','#00ffaa':'GColorMediumSpringGreen','#00ffff':'GColorCyan',
-      '#550000':'GColorBulgarianRose','#550055':'GColorImperialPurple','#5500aa':'GColorIndigo','#5500ff':'GColorElectricUltramarine',
-      '#555500':'GColorArmyGreen','#555555':'GColorDarkGray','#5555aa':'GColorLiberty','#5555ff':'GColorVeryLightBlue',
-      '#55aa00':'GColorKellyGreen','#55aa55':'GColorMayGreen','#55aaaa':'GColorCadetBlue','#55aaff':'GColorPictonBlue',
-      '#55ff00':'GColorBrightGreen','#55ff55':'GColorScreaminGreen','#55ffaa':'GColorMediumAquamarine','#55ffff':'GColorElectricBlue',
-      '#aa0000':'GColorDarkCandyAppleRed','#aa0055':'GColorJazzberryJam','#aa00aa':'GColorPurple','#aa00ff':'GColorVividViolet',
-      '#aa5500':'GColorWindsorTan','#aa5555':'GColorRoseVale','#aa55aa':'GColorPurpureus','#aa55ff':'GColorLavenderIndigo',
-      '#aaaa00':'GColorLimerick','#aaaa55':'GColorBrass','#aaaaaa':'GColorLightGray','#aaaaff':'GColorBabyBlueEyes',
-      '#aaff00':'GColorSpringBud','#aaff55':'GColorInchworm','#aaffaa':'GColorMintGreen','#aaffff':'GColorCeleste',
-      '#ff0000':'GColorRed','#ff0055':'GColorFolly','#ff00aa':'GColorFashionMagenta','#ff00ff':'GColorMagenta',
-      '#ff5500':'GColorOrange','#ff5555':'GColorSunsetOrange','#ff55aa':'GColorBrilliantRose','#ff55ff':'GColorShockingPink',
-      '#ffaa00':'GColorChromeYellow','#ffaa55':'GColorRajah','#ffaaaa':'GColorMelon','#ffaaff':'GColorRichBrilliantLavender',
-      '#ffff00':'GColorYellow','#ffff55':'GColorIcterine','#ffffaa':'GColorPastelYellow','#ffffff':'GColorWhite'
-    };
-
-    // Field options for the 4 info line dropdowns.
-    // Inner lines (2 & 3): full list including day-only and day+date.
-    // Outer lines (1 & 4): compact list (day/day+date too wide for outer slots).
-    // Values must match the FIELD_* IDs in main.c.
-    var fieldOptionsInner = [
-      { value: 0,  label: 'None' },
-      { value: 1,  label: 'Day' },
-      { value: 2,  label: 'Date' },
-      { value: 3,  label: 'Day + Date' },
-      { value: 4,  label: 'Steps' },
-      { value: 5,  label: 'Temp (F)' },
-      { value: 6,  label: 'Temp (C)' },
-      { value: 7,  label: 'Battery' },
-      { value: 8,  label: 'Distance' },
-      { value: 9,  label: 'Active Calories' },
-      { value: 10, label: 'Bluetooth' },
-      { value: 11, label: 'Heart rate' },
-      { value: 12, label: 'Sunrise' },
-      { value: 13, label: 'Sunset' },
-      { value: 14, label: 'Daylight' },
-      { value: 15, label: 'UV Index' },
-      { value: 16, label: 'Air Quality (AQI)' },
-      { value: 17, label: 'Step Pace %' },
-      { value: 18, label: 'Typical Steps' },
-      { value: 19, label: 'Light Left' },
-      { value: 20, label: 'Sleep' },
-    ];
-    var fieldOptionsOuter = [
-      { value: 0,  label: 'None' },
-      { value: 2,  label: 'Date' },
-      { value: 4,  label: 'Steps' },
-      { value: 5,  label: 'Temp (F)' },
-      { value: 6,  label: 'Temp (C)' },
-      { value: 7,  label: 'Battery' },
-      { value: 8,  label: 'Distance' },
-      { value: 9,  label: 'Active Calories' },
-      { value: 10, label: 'Bluetooth' },
-      { value: 11, label: 'Heart rate' },
-      { value: 12, label: 'Sunrise' },
-      { value: 13, label: 'Sunset' },
-      { value: 14, label: 'Daylight' },
-      { value: 15, label: 'UV Index' },
-      { value: 16, label: 'Air Quality (AQI)' },
-      { value: 17, label: 'Step Pace %' },
-      { value: 18, label: 'Typical Steps' },
-      { value: 19, label: 'Light Left' },
-      { value: 20, label: 'Sleep' },
-    ];
-
-    function makeSelect(id, defaultVal, options) {
-      var opts = options.map(function(o) {
-        return '<option value="' + o.value + '"' + (o.value === defaultVal ? ' selected' : '') + '>' + o.label + '</option>';
-      }).join('');
-      return '<select id="' + id + '" style="background:#242424;color:#ddd;border:1px solid #333;border-radius:6px;padding:6px 8px;font-size:14px;flex:1">' + opts + '</select>';
-    }
-
-    // Overlay size selector: Small / Medium / Large, on emery (Pebble Time 2) and gabbro (Pebble Round 2).
-    // chalk = Pebble Time Round (original, small) and the other platforms only have the small overlay.
-    // Values match OVERLAY_* in main.c: 0 = Small, 1 = Medium (was "Large" through v2.3.1 -- same look),
-    // 2 = Large (regular LECO_60 time, emery/gabbro only). The pre-checked option mirrors the C defaults:
-    // gabbro defaults to Large, emery to Medium. A saved CURRENT setting overrides this either way.
-    var hasSizeChoice = (platform === 'emery' || platform === 'gabbro');
+    // ----------------------------------------------------------------
+    // What this watch has. platform is the coarse kind from index.js; watchPlatform the SDK name ('' if unknown).
+    // ----------------------------------------------------------------
     var isAplite = (platform === 'aplite');
-    var defaultOsize = (platform === 'gabbro') ? 2 : 1;
-    var overlaySizeRow = hasSizeChoice
-      ? '<span class="note" style="padding-top:2px;padding-bottom:0">Overlay size</span>' +
-        '<div class="radio-group" style="padding:6px 14px 12px">' +
-        '<input type="radio" name="osize" id="os0" value="0"><label for="os0">Small</label>' +
-        '<input type="radio" name="osize" id="os1" value="1"' + (defaultOsize === 1 ? ' checked' : '') + '><label for="os1">Medium</label>' +
-        '<input type="radio" name="osize" id="os2" value="2"' + (defaultOsize === 2 ? ' checked' : '') + '><label for="os2">Large</label>' +
-        '</div>'
-      : '';
+    var isColorWatch = (platform !== 'aplite' && platform !== 'bw');
+    var hasSizeChoice = (platform === 'emery' || platform === 'gabbro');
+    var isChalk = (watchPlatform === 'chalk');   // the round 180 px watch: Small or Medium (no Large font there)
+    var cur = currentSettings || {};
+    // A saved value if there is one, else the default (the defaults mirror the watch's own, in main.c).
+    function saved(key, dflt) { return cur[key] !== undefined ? cur[key] : dflt; }
+    // The info line picker needs the SDK name; when it is unknown, fall back on what the coarse kind tells us.
+    var infoPlatform = watchPlatform || (isAplite ? 'aplite' : '');
 
-    // Pace options (steps vs. a typical day). Aplite has no health data so gets neither;
-    // B&W platforms (diorite, flint) get the marker only -- pace color needs a color screen.
-    // Both default checked to match the watch (PaceSettings defaults to on); a saved CURRENT overrides this.
-    var hasPaceColor = !(isAplite || platform === 'bw');
-    var paceRows = isAplite ? '' :
-        (hasPaceColor
-          ? '<div class="row"><label>Color steps by pace</label>' +
-            '<label class="toggle"><input type="checkbox" id="PaceColor" checked><span class="knob"></span></label></div>'
-          : '')
-      + '<div class="row"><label>Pace marker on ring</label>' +
-        '<label class="toggle"><input type="checkbox" id="PaceMarker" checked><span class="knob"></span></label></div>'
-      + '<span class="note">Pace compares your steps so far today with a typical day (same weekday, last 4 weeks). ' +
-        'Steps &amp; Battery ring only. The marker shows where a typical day would put you. Its color is under Colors &rarr; Lit &rarr; Outer Ring; presets set it to the time text color.</span>';
+    // ----------------------------------------------------------------
+    // INFO DISPLAY: when the overlay shows, and its size.
+    // Overlay mode values match OVERLAY_* in main.c: 0 always on, 1 always off, 2 shake toggles, 3 shake shows it for
+    // a minute ("1 min", the default from v2.4). Names and order match TallBoy's page.
+    // Overlay size values match OVERLAY_* there: 0 Small, 1 Medium (was "Large" through v2.3.1, same look),
+    // 2 Large (regular LECO_60 time). Emery and gabbro offer all three; gabbro defaults to Large, emery to Medium.
+    // Chalk offers Small (its default) and Medium, the sizes the watch can draw there. The 144x168 rects draw Small only.
+    // ----------------------------------------------------------------
+    var infoDisplay = K.caption('Show')
+      + K.radios('overlay', [{ label: 'On', value: 0 }, { label: 'Off', value: 1 },
+                             { label: 'Shake', value: 2 }, { label: '1 min', value: 3 }], saved('OverlayMode', 3))
+      + K.note('1 min shows the time alone at rest and the info for a minute after a shake. Shake toggles it.')
+      + (hasSizeChoice
+          ? K.caption('Overlay size')
+            + K.radios('osize', [{ label: 'Small', value: 0 }, { label: 'Medium', value: 1 }, { label: 'Large', value: 2 }],
+                       saved('OverlaySize', platform === 'gabbro' ? 2 : 1))
+          : isChalk
+            ? K.caption('Overlay size')
+              + K.radios('osize', [{ label: 'Small', value: 0 }, { label: 'Medium', value: 1 }],
+                         Math.min(saved('OverlaySize', 0), 1))
+            : '');
 
-    // Optional battery color override (color platforms only): <=20% red, 21-50% yellow, 51-100% green.
-    // Applies to the battery ring only (Steps & Battery mode); info line colors are untouched. Default OFF.
-    var battRows = (isAplite || platform === 'bw') ? '' :
-        '<div class="row"><label>Battery level colors</label>' +
-        '<label class="toggle"><input type="checkbox" id="BattColorOverride"><span class="knob"></span></label></div>' +
-        '<span class="note">Red up to 20%, yellow up to 50%, green above. Applies to the battery ring only. On light themes it uses darker colors and a pale unfilled track.</span>';
+    // ----------------------------------------------------------------
+    // INFO LINES: four lines, outer top, inner top, inner bottom, outer bottom. Combos only fit the inner two.
+    // Units: temperature defaults to °F (as before v2.4); distance follows the phone's language (miles for US English,
+    // km otherwise), which matches the watch's own default from its locale. Distance is hidden without Health.
+    // ----------------------------------------------------------------
+    var lang = '';
+    try { lang = (navigator.language || '').toLowerCase(); } catch (e) {}
+    var lineDefaults = [0, 1, 2, 0];
+    var infoLines = '';
+    for (var n = 1; n <= 4; n++) {
+      infoLines += K.field('Line ' + n, K.infoSelect('Line' + n + 'Field', saved('Line' + n + 'Field', lineDefaults[n - 1]),
+                                                     { platform: infoPlatform, combos: (n === 2 || n === 3) }));
+    }
+    infoLines += K.caption('Temperature')
+      + K.radios('tunit', [{ label: '°F', value: 0 }, { label: '°C', value: 1 }], saved('TempUnit', 0))
+      + (isAplite ? ''
+          : K.caption('Distance')
+            + K.radios('dunit', [{ label: 'Miles', value: 0 }, { label: 'Kilometers', value: 1 }],
+                       saved('DistUnit', (lang && lang !== 'en-us') ? 1 : 0)));
 
-    var platformData = 'var PLATFORM=' + JSON.stringify(platform || 'color') + ';'
-      + 'var CURRENT=' + JSON.stringify(currentSettings || null) + ';';
-    var presetsData  = 'var PRESETS=' + JSON.stringify(presets) + ';';
-    var paletteData  = 'var PALETTE=' + JSON.stringify(palette) + ';var PALETTE_NAMES=' + JSON.stringify(paletteNames) + ';';
-
+    // ----------------------------------------------------------------
+    // PRESETS and COLORS (color watches). Colors live in the page's COLORS map as '#rrggbb' and are sent as
+    // 0xRRGGBB integers. The tree mirrors how the face is lit: Text, Lit (ticks and ring), Unlit, Base.
+    // A row with a swatch and children sets all its children at once (CASCADE below).
+    // ----------------------------------------------------------------
     var presetRows = [
-      { label: 'Dark',    presets: presets.slice(0,  8)  },
-      { label: 'Dark+',   presets: presets.slice(8,  16) },
+      { label: 'Dark',    presets: presets.slice(0, 8) },
+      { label: 'Dark+',   presets: presets.slice(8, 16) },
       { label: 'Light',   presets: presets.slice(16, 24) },
       { label: 'Color',   presets: presets.slice(24, 32) },
-      { label: 'Special', presets: presets.slice(32, 40) },
-    ];
-    var presetsHtml = presetRows.map(function(row) {
-      var rowItems = row.presets.map(function(p) {
-        var i = presets.indexOf(p);
-        var pipBg = (p.lH === p.lM)
-          ? p.lH
-          : 'linear-gradient(90deg,' + p.lH + ' 50%,' + p.lM + ' 50%)';
-        return '<div class="preset" onclick="applyPreset(' + i + ')" style="background:' + p.bg + ';border:2px solid ' + p.lM + '">'
-          + '<div class="preset-pip" style="background:' + pipBg + '"></div>'
-          + '<div class="preset-label" style="color:' + p.tt + '">' + p.label + '</div>'
-          + '</div>';
-      }).join('');
-      return '<div class="preset-row-label">' + row.label + '</div>'
-        + '<div class="preset-row">' + rowItems + '</div>';
-    }).join('');
+      { label: 'Special', presets: presets.slice(32, 40) }
+    ].map(function(row) {
+      return { label: row.label, presets: row.presets.map(function(p) {
+        return { label: p.label, bg: p.bg, edge: p.lM, text: p.tt,
+                 pip: (p.lH === p.lM) ? p.lH : 'linear-gradient(90deg,' + p.lH + ' 50%,' + p.lM + ' 50%)' };
+      }) };
+    });
+    var colorTree = K.tree([
+      { id: 'text', label: 'Text', key: 'TextAll', kids: [
+        { label: 'Time', key: 'TimeColor' },
+        { id: 'infolines', label: 'Info Lines', key: 'InfoLinesAll', kids: [
+          { label: 'Line 1', key: 'Line1Color' }, { label: 'Line 2', key: 'Line2Color' },
+          { label: 'Line 3', key: 'Line3Color' }, { label: 'Line 4', key: 'Line4Color' }] }] },
+      { id: 'lit', label: 'Lit', key: 'LitAll', kids: [
+        { id: 'litticks', label: 'Time Ticks', key: 'LitTicks', kids: [
+          { id: 'lithours', label: 'Hours', key: 'LitHourColor', kids: [{ label: 'Leading tick', key: 'HourTipColor' }] },
+          { id: 'litminutes', label: 'Minutes', key: 'LitMinuteColor', kids: [{ label: 'Leading tick', key: 'MinuteTipColor' }] }] },
+        { id: 'litring', label: 'Outer Ring', key: 'LitRing', kids: [
+          { label: 'Battery / Day', key: 'LitBatteryColor' }, { label: 'Steps / Night', key: 'LitStepsColor' }]
+          .concat(isColorWatch ? [{ label: 'Pace marker', key: 'PaceMarkerColor' }] : []) }] },
+      { id: 'dim', label: 'Unlit', key: 'DimAll', kids: [
+        { id: 'dimticks', label: 'Time Ticks', key: 'DimTicks', kids: [
+          { label: 'Hours', key: 'DimHourColor' }, { label: 'Minutes', key: 'DimMinuteColor' }] },
+        { id: 'dimring', label: 'Outer Ring', key: 'DimRing', kids: [
+          { label: 'Battery / Day', key: 'DimBatteryColor' }, { label: 'Steps / Night', key: 'DimStepsColor' }] }] },
+      { id: 'base', label: 'Base', key: 'BaseAll', kids: [
+        { label: 'Overlay', key: 'OverlayColor' }, { label: 'Background', key: 'BackgroundColor' }] }
+    ]);
 
-    var html = '<!DOCTYPE html><html><head>'
-      + '<meta name="viewport" content="width=device-width,initial-scale=1">'
-      + '<title>Radium 2</title>'
-      + '<style>'
-      + '*{box-sizing:border-box}'
-      + 'body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:16px;max-width:480px}'
-      + 'h1{font-size:24px;margin:0 0 2px;letter-spacing:-0.5px}'
-      + 'h1 span{color:#aaffaa}'
-      + 'p.sub{color:#555;font-size:13px;margin:0 0 20px}'
-      + 'h2{font-size:11px;text-transform:uppercase;color:#555;letter-spacing:1.5px;margin:20px 0 6px}'
-      + '.card{background:#1a1a1a;border-radius:10px;overflow:hidden;margin-bottom:8px}'
-      + '.row{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid #222}'
-      + '.row:last-child{border-bottom:none}'
-      + '.row label{font-size:15px;color:#ddd;flex:1}'
-      + '.field-row{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #222;gap:12px}'
-      + '.field-row:last-child{border-bottom:none}'
-      + '.field-row label{font-size:14px;color:#aaa;white-space:nowrap;min-width:60px}'
-      + '.swatch{width:32px;height:24px;border-radius:4px;cursor:pointer;border:2px solid #333;flex-shrink:0}'
-      + '.expand-row{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid #222;cursor:pointer;user-select:none}'
-      + '.expand-row:last-child{border-bottom:none}'
-      + '.expand-row label{font-size:13px;font-weight:bold;text-transform:uppercase;letter-spacing:0.06em;color:#fff;flex:1;cursor:pointer}'
-      + '.expand-row .right{display:flex;align-items:center;gap:8px}'
-      + '.expand-btn{font-size:18px;color:#555;line-height:1;width:24px;text-align:center;transition:transform .2s}'
-      + '.expand-btn.open{transform:rotate(45deg);color:#aaffaa}'
-      + '.sub-rows{display:none;background:#141414}'
-      + '.sub-rows.open{display:block}'
-      + '.sub-row{display:flex;align-items:center;justify-content:space-between;padding:7px 14px 7px 28px;border-bottom:1px solid #1e1e1e}'
-      + '.sub-row:last-child{border-bottom:none}'
-      + '.sub-row label{font-size:14px;color:#aaa;flex:1}'
-      + '.sub-expand-row{display:flex;align-items:center;justify-content:space-between;padding:7px 14px 7px 28px;border-bottom:1px solid #1e1e1e;cursor:pointer;user-select:none}'
-      + '.sub-expand-row label{font-size:14px;color:#aaa;flex:1;cursor:pointer}'
-      + '.sub-expand-row .right{display:flex;align-items:center;gap:8px}'
-      + '.sub-expand-btn{font-size:15px;color:#444;line-height:1;width:20px;text-align:center;transition:transform .15s}'
-      + '.sub-expand-btn.open{transform:rotate(45deg);color:#aaffaa}'
-      + '.sub-sub-rows{display:none;background:#0e0e0e}'
-      + '.sub-sub-rows.open{display:block}'
-      + '.sub-sub-row{display:flex;align-items:center;justify-content:space-between;padding:6px 14px 6px 42px;border-bottom:1px solid #181818}'
-      + '.sub-sub-row:last-child{border-bottom:none}'
-      + '.sub-sub-row label{font-size:13px;color:#888;flex:1}'
-      + '.sub-sub-expand-row{display:flex;align-items:center;justify-content:space-between;padding:6px 14px 6px 42px;border-bottom:1px solid #181818;cursor:pointer;user-select:none}'
-      + '.sub-sub-expand-row label{font-size:13px;color:#888;flex:1;cursor:pointer}'
-      + '.sub-sub-expand-row .right{display:flex;align-items:center;gap:8px}'
-      + '.sub-sub-expand-btn{font-size:13px;color:#333;line-height:1;width:18px;text-align:center;transition:transform .15s}'
-      + '.sub-sub-expand-btn.open{transform:rotate(45deg);color:#aaffaa}'
-      + '.sub-sub-sub-rows{display:none;background:#090909}'
-      + '.sub-sub-sub-rows.open{display:block}'
-      + '.sub-sub-sub-row{display:flex;align-items:center;justify-content:space-between;padding:5px 14px 5px 56px;border-bottom:1px solid #141414}'
-      + '.sub-sub-sub-row:last-child{border-bottom:none}'
-      + '.sub-sub-sub-row label{font-size:12px;color:#666;flex:1}'
-      + '.radio-group{display:flex;gap:6px;padding:10px 14px}'
-      + '.radio-group label{flex:1;text-align:center;padding:8px 4px;border-radius:7px;background:#242424;font-size:13px;cursor:pointer;color:#aaa;border:2px solid transparent}'
-      + '.radio-group input{display:none}'
-      + '.radio-group input:checked+label{background:#aaffaa;color:#000;font-weight:bold}'
-      + '.toggle{position:relative;width:44px;height:26px;flex-shrink:0}'
-      + '.toggle input{opacity:0;width:0;height:0}'
-      + '.knob{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#333;border-radius:13px;transition:.2s}'
-      + '.knob:before{content:"";position:absolute;width:20px;height:20px;left:3px;bottom:3px;background:#666;border-radius:50%;transition:.2s}'
-      + 'input:checked+.knob{background:#aaffaa}'
-      + 'input:checked+.knob:before{transform:translateX(18px);background:#000}'
-      + '.slider-wrap{padding:10px 14px}'
-      + '.slider-lbl{font-size:15px;color:#ddd;display:flex;justify-content:space-between;margin-bottom:8px}'
-      + '.slider-lbl span{color:#aaffaa;font-weight:bold}'
-      + 'input[type=range]{width:100%;accent-color:#aaffaa}'
-      + '.note{font-size:12px;color:#444;padding:4px 14px 10px;display:block}'
-      + '.presets{padding:4px 14px 10px}'
-      + '.preset-row-label{font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#888;padding:8px 0 4px}'
-      + '.preset-row{display:flex;gap:6px;margin-bottom:4px}'
-      + '.preset{flex:1;border-radius:8px;padding:8px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px}'
-      + '.preset:active{opacity:0.7}'
-      + '.preset-pip{width:20px;height:3px;border-radius:2px}'
-      + '.preset-label{font-size:10px}'
-      + '.modal-bg{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.8);z-index:100;align-items:center;justify-content:center}'
-      + '.modal-bg.open{display:flex}'
-      + '.modal{background:#1a1a1a;border-radius:12px;padding:16px;width:90%;max-width:340px}'
-      + '.modal h3{margin:0 0 12px;font-size:14px;color:#aaa;text-transform:uppercase;letter-spacing:1px}'
-      + '.palette{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}'
-      + '.pal-swatch{width:100%;aspect-ratio:1;border-radius:3px;cursor:pointer;border:2px solid transparent}'
-      + '.pal-swatch:hover,.pal-swatch.selected{border-color:#fff}'
-      + '.modal-cancel{margin-top:12px;width:100%;padding:10px;background:#333;color:#aaa;border:none;border-radius:7px;font-size:14px;cursor:pointer}'
-      + 'button.save{display:block;width:100%;padding:14px;background:#aaffaa;color:#000;border:none;border-radius:8px;font-size:17px;font-weight:bold;cursor:pointer;margin-top:24px}'
-      + 'button.save:active{opacity:0.8}'
-      + '</style></head><body>'
+    // Starting colors: the Radium preset, then any saved colors. Older saves have no pace marker color: it starts
+    // from the time color, which is what presets set it to.
+    var COLOR_KEYS = {
+      BackgroundColor: '#000000', OverlayColor: '#000000', TimeColor: '#ffffff',
+      LitHourColor: '#00ff00', LitMinuteColor: '#00ff00', LitBatteryColor: '#00ff00', LitStepsColor: '#00ff00',
+      DimHourColor: '#005500', DimMinuteColor: '#005500', DimBatteryColor: '#005500', DimStepsColor: '#005500',
+      HourTipColor: '#aaffaa', MinuteTipColor: '#aaffaa',
+      Line1Color: '#00ff00', Line2Color: '#aaffaa', Line3Color: '#aaffaa', Line4Color: '#00ff00', PaceMarkerColor: '#ffffff'
+    };
+    var colors = {};
+    Object.keys(COLOR_KEYS).forEach(function(k) { colors[k] = cur[k] !== undefined ? K.intToHex(cur[k]) : COLOR_KEYS[k]; });
+    if (cur.PaceMarkerColor === undefined && cur.TimeColor !== undefined) colors.PaceMarkerColor = K.intToHex(cur.TimeColor);
 
-      + '<h1>Radium <span>2</span></h1><p class="sub">Watchface Configuration</p>'
+    // ----------------------------------------------------------------
+    // OUTER RING: on or off, what it shows, and the pace and battery options.
+    // Ring mode values match main.c: 0 steps & battery, 1 sunrise & sunset. Pace needs Health (not aplite); pace
+    // color and battery colors need a color screen. Pace options default on, battery colors off, as on the watch.
+    // ----------------------------------------------------------------
+    var outerRing = K.toggle('ShowRing', 'Show outer ring', saved('ShowRing', isAplite ? 0 : 1))
+      + K.note('When hidden, the tick art reaches the screen edge.')
+      + K.radios('ringmode', [{ label: 'Steps & Battery', value: 0 }, { label: 'Sunrise & Sunset', value: 1 }], saved('RingMode', 0))
+      + (isAplite ? ''
+          : (isColorWatch ? K.toggle('PaceColor', 'Color steps by pace', saved('PaceColor', 1)) : '')
+            + K.toggle('PaceMarker', 'Pace marker on ring', saved('PaceMarker', 1))
+            + K.note('Pace compares your steps so far today with a typical day (same weekday, last 4 weeks). '
+              + 'Steps &amp; Battery ring only. The marker shows where a typical day would put you; its color is under '
+              + 'Colors &rarr; Lit &rarr; Outer Ring.'))
+      + (isColorWatch
+          ? K.toggle('BattColorOverride', 'Battery level colors', saved('BattColorOverride', 0))
+            + K.note('Red up to 20%, yellow up to 50%, green above. Battery ring only. On light themes it uses darker '
+              + 'colors and a pale unfilled track.')
+          : '');
 
-      + '<h2>Info Overlay</h2><div class="card">'
-      + '<div class="radio-group">'
-      + '<input type="radio" name="overlay" id="ov0" value="0"><label for="ov0">Always On</label>'
-      + '<input type="radio" name="overlay" id="ov1" value="1"><label for="ov1">Always Off</label>'
-      + '<input type="radio" name="overlay" id="ov2" value="2" checked><label for="ov2">Shake</label>'
-      + '<input type="radio" name="overlay" id="ov3" value="3"><label for="ov3">1 min</label>'
-      + '</div>'
-      + overlaySizeRow
-      + '</div>'
+    // ----------------------------------------------------------------
+    // The page.
+    // ----------------------------------------------------------------
+    var body = K.header('Radium', '2')
+      + K.section('Info Display', infoDisplay)
+      + K.section('Info Lines', infoLines)
+      + (isColorWatch
+          ? K.section('Presets', K.presetGrid(presetRows)) + K.section('Colors', colorTree)
+          : K.section('Display', K.toggle('InvertBW', 'Invert (white background, black ticks)', saved('InvertBW', 0))))
+      + K.section('Outer Ring', outerRing)
+      + (isAplite ? '' : K.section('Health', K.slider('StepGoal', 'Daily step goal', 1000, 30000, 500, saved('StepGoal', 10000))));
 
-      + '<h2>Info Lines</h2><div class="card">'
-      + '<div class="field-row"><label>Line 1</label>' + makeSelect('Line1Field', 0, fieldOptionsOuter) + '</div>'
-      + '<div class="field-row"><label>Line 2</label>' + makeSelect('Line2Field', 1, fieldOptionsInner) + '</div>'
-      + '<div class="field-row"><label>Line 3</label>' + makeSelect('Line3Field', 2, fieldOptionsInner) + '</div>'
-      + '<div class="field-row"><label>Line 4</label>' + makeSelect('Line4Field', 0, fieldOptionsOuter) + '</div>'
-      + '</div>'
+    // Page script: color data, the mixed swatches, presets, and save. Keys sent on save are the AppMessage keys in
+    // package.json; index.js forwards the object to the watch unchanged.
+    var script = 'var IS_COLOR=' + isColorWatch + ',SAVED_INVERT=' + (saved('InvertBW', 0) ? 1 : 0) + ';'
+      + 'var PRESETS=' + JSON.stringify(presets) + ';'
+      + 'COLORS=' + JSON.stringify(colors) + ';'
+      + 'CASCADE={LitAll:["LitHourColor","LitMinuteColor","LitBatteryColor","LitStepsColor","HourTipColor","MinuteTipColor"],'
+      +   'LitTicks:["LitHourColor","LitMinuteColor","HourTipColor","MinuteTipColor"],'
+      +   'LitRing:["LitBatteryColor","LitStepsColor"],'
+      +   'LitHourColor:["LitHourColor","HourTipColor"],LitMinuteColor:["LitMinuteColor","MinuteTipColor"],'
+      +   'DimAll:["DimHourColor","DimMinuteColor","DimBatteryColor","DimStepsColor"],'
+      +   'DimTicks:["DimHourColor","DimMinuteColor"],DimRing:["DimBatteryColor","DimStepsColor"],'
+      +   'TextAll:["TimeColor","Line1Color","Line2Color","Line3Color","Line4Color"],'
+      +   'BaseAll:["BackgroundColor","OverlayColor"],'
+      +   'InfoLinesAll:["Line1Color","Line2Color","Line3Color","Line4Color"]};'
+      + 'LABELS={LitAll:"Lit",LitTicks:"Time Ticks",LitRing:"Outer Ring",LitHourColor:"Hours",LitMinuteColor:"Minutes",'
+      +   'DimAll:"Unlit",DimTicks:"Time Ticks",DimRing:"Outer Ring",TextAll:"Text",BaseAll:"Base",InfoLinesAll:"Info Lines"};'
+      // The "set all" swatches show the colors they hold: split in two, or in quarters.
+      + 'function onColors(){var c=COLORS;'
+      +   'K.split("LitTicks",c.LitHourColor,c.LitMinuteColor);K.split("LitRing",c.LitBatteryColor,c.LitStepsColor);'
+      +   'K.quad("LitAll",c.LitHourColor,c.LitMinuteColor,c.LitBatteryColor,c.LitStepsColor);'
+      +   'K.split("DimTicks",c.DimHourColor,c.DimMinuteColor);K.split("DimRing",c.DimBatteryColor,c.DimStepsColor);'
+      +   'K.quad("DimAll",c.DimHourColor,c.DimMinuteColor,c.DimBatteryColor,c.DimStepsColor);'
+      +   'K.split("TextAll",c.TimeColor,c.Line2Color);K.split("BaseAll",c.BackgroundColor,c.OverlayColor);'
+      +   'K.quad("InfoLinesAll",c.Line1Color,c.Line2Color,c.Line3Color,c.Line4Color);}'
+      // A preset sets every color; the pace marker follows the time text.
+      + 'function applyPreset(i){var p=PRESETS[i],m={BackgroundColor:p.bg,OverlayColor:p.obg,TimeColor:p.tt,PaceMarkerColor:p.tt,'
+      +   'Line1Color:p.l1,Line2Color:p.l2,Line3Color:p.l3,Line4Color:p.l4,'
+      +   'LitHourColor:p.lH,LitMinuteColor:p.lM,LitBatteryColor:p.lB,LitStepsColor:p.lS,'
+      +   'DimHourColor:p.dH,DimMinuteColor:p.dM,DimBatteryColor:p.dB,DimStepsColor:p.dS,HourTipColor:p.tH,MinuteTipColor:p.tM};'
+      +   'for(var k in m)COLORS[k]=m[k];K.paintAll();}'
+      // Invert only shows on black & white watches; elsewhere the saved value is sent back as it was.
+      + 'function save(){var c=COLORS,s={OverlayMode:rad("overlay"),RingMode:rad("ringmode"),'
+      +   'InvertBW:document.getElementById("InvertBW")?tog("InvertBW"):SAVED_INVERT,ShowRing:tog("ShowRing"),OverlaySize:rad("osize"),'
+      +   'PaceColor:tog("PaceColor"),PaceMarker:tog("PaceMarker"),BattColorOverride:tog("BattColorOverride"),'
+      +   'StepGoal:sel("StepGoal")||10000,'
+      +   'Line1Field:sel("Line1Field"),Line2Field:sel("Line2Field"),Line3Field:sel("Line3Field"),Line4Field:sel("Line4Field"),'
+      +   'TempUnit:rad("tunit"),DistUnit:rad("dunit")};'
+      // Colors go too on black & white watches (the watch ignores them there), except the two that only exist in color.
+      +   'for(var k in c)s[k]=K.int(c[k]);'
+      +   'if(!document.querySelector(\'input[name="dunit"]\'))delete s.DistUnit;'
+      +   'if(!IS_COLOR){delete s.PaceMarkerColor;delete s.BattColorOverride;}'
+      +   'K.close(s);}'
+      + 'K.paintAll();';
 
-      + '<div id="color-section">'
-      + '<h2>Presets</h2><div class="card"><div class="presets">' + presetsHtml + '</div></div>'
-      + '<h2>Colors</h2><div class="card">'
-
-      + '<div class="expand-row" onclick="toggle(\'text\')"><label>Text</label><div class="right"><div class="swatch" id="sw-TextAll" onclick="openPicker(\'TextAll\');event.stopPropagation()"></div><span class="expand-btn" id="btn-text">+</span></div></div>'
-      + '<div class="sub-rows" id="sub-text">'
-      + '<div class="sub-row"><label>Time</label><div class="swatch" id="sw-TimeColor" onclick="openPicker(\'TimeColor\')"></div></div>'
-      + '<div class="sub-expand-row" onclick="toggle2(\'infolines\')"><label>Info Lines</label><div class="right"><div class="swatch" id="sw-InfoLinesAll" onclick="openPicker(\'InfoLinesAll\');event.stopPropagation()"></div><span class="sub-expand-btn" id="btn2-infolines">+</span></div></div>'
-      + '<div class="sub-sub-rows" id="sub2-infolines">'
-      + '<div class="sub-sub-row"><label>Line 1</label><div class="swatch" id="sw-Line1Color" onclick="openPicker(\'Line1Color\')"></div></div>'
-      + '<div class="sub-sub-row"><label>Line 2</label><div class="swatch" id="sw-Line2Color" onclick="openPicker(\'Line2Color\')"></div></div>'
-      + '<div class="sub-sub-row"><label>Line 3</label><div class="swatch" id="sw-Line3Color" onclick="openPicker(\'Line3Color\')"></div></div>'
-      + '<div class="sub-sub-row"><label>Line 4</label><div class="swatch" id="sw-Line4Color" onclick="openPicker(\'Line4Color\')"></div></div>'
-      + '</div>'
-      + '</div>'
-
-      + '<div class="expand-row" onclick="toggle(\'lit\')"><label>Lit</label><div class="right"><div class="swatch" id="sw-LitAll" onclick="openPicker(\'LitAll\');event.stopPropagation()"></div><span class="expand-btn" id="btn-lit">+</span></div></div>'
-      + '<div class="sub-rows" id="sub-lit">'
-      + '<div class="sub-expand-row" onclick="toggle2(\'litticks\')"><label>Time Ticks</label><div class="right"><div class="swatch" id="sw-LitTicks" onclick="openPicker(\'LitTicks\');event.stopPropagation()"></div><span class="sub-expand-btn" id="btn2-litticks">+</span></div></div>'
-      + '<div class="sub-sub-rows" id="sub2-litticks">'
-      + '<div class="sub-sub-expand-row" onclick="toggle3(\'lithours\')"><label>Hours</label><div class="right"><div class="swatch" id="sw-LitHourColor" onclick="openPicker(\'LitHourColor\');event.stopPropagation()"></div><span class="sub-sub-expand-btn" id="btn3-lithours">+</span></div></div>'
-      + '<div class="sub-sub-sub-rows" id="sub3-lithours"><div class="sub-sub-sub-row"><label>Leading tick</label><div class="swatch" id="sw-HourTipColor" onclick="openPicker(\'HourTipColor\')"></div></div></div>'
-      + '<div class="sub-sub-expand-row" onclick="toggle3(\'litminutes\')"><label>Minutes</label><div class="right"><div class="swatch" id="sw-LitMinuteColor" onclick="openPicker(\'LitMinuteColor\');event.stopPropagation()"></div><span class="sub-sub-expand-btn" id="btn3-litminutes">+</span></div></div>'
-      + '<div class="sub-sub-sub-rows" id="sub3-litminutes"><div class="sub-sub-sub-row"><label>Leading tick</label><div class="swatch" id="sw-MinuteTipColor" onclick="openPicker(\'MinuteTipColor\')"></div></div></div>'
-      + '</div>'
-      + '<div class="sub-expand-row" onclick="toggle2(\'litring\')"><label>Outer Ring</label><div class="right"><div class="swatch" id="sw-LitRing" onclick="openPicker(\'LitRing\');event.stopPropagation()"></div><span class="sub-expand-btn" id="btn2-litring">+</span></div></div>'
-      + '<div class="sub-sub-rows" id="sub2-litring">'
-      + '<div class="sub-sub-row"><label>Battery / Day</label><div class="swatch" id="sw-LitBatteryColor" onclick="openPicker(\'LitBatteryColor\')"></div></div>'
-      + '<div class="sub-sub-row"><label>Steps / Night</label><div class="swatch" id="sw-LitStepsColor" onclick="openPicker(\'LitStepsColor\')"></div></div>'
-      + (platform === 'bw' || platform === 'aplite' ? '' : '<div class="sub-sub-row"><label>Pace marker</label><div class="swatch" id="sw-PaceMarkerColor" onclick="openPicker(\'PaceMarkerColor\')"></div></div>')
-      + '</div></div>'
-
-      + '<div class="expand-row" onclick="toggle(\'dim\')"><label>Unlit</label><div class="right"><div class="swatch" id="sw-DimAll" onclick="openPicker(\'DimAll\');event.stopPropagation()"></div><span class="expand-btn" id="btn-dim">+</span></div></div>'
-      + '<div class="sub-rows" id="sub-dim">'
-      + '<div class="sub-expand-row" onclick="toggle2(\'dimticks\')"><label>Time Ticks</label><div class="right"><div class="swatch" id="sw-DimTicks" onclick="openPicker(\'DimTicks\');event.stopPropagation()"></div><span class="sub-expand-btn" id="btn2-dimticks">+</span></div></div>'
-      + '<div class="sub-sub-rows" id="sub2-dimticks">'
-      + '<div class="sub-sub-row"><label>Hours</label><div class="swatch" id="sw-DimHourColor" onclick="openPicker(\'DimHourColor\')"></div></div>'
-      + '<div class="sub-sub-row"><label>Minutes</label><div class="swatch" id="sw-DimMinuteColor" onclick="openPicker(\'DimMinuteColor\')"></div></div>'
-      + '</div>'
-      + '<div class="sub-expand-row" onclick="toggle2(\'dimring\')"><label>Outer Ring</label><div class="right"><div class="swatch" id="sw-DimRing" onclick="openPicker(\'DimRing\');event.stopPropagation()"></div><span class="sub-expand-btn" id="btn2-dimring">+</span></div></div>'
-      + '<div class="sub-sub-rows" id="sub2-dimring">'
-      + '<div class="sub-sub-row"><label>Battery / Day</label><div class="swatch" id="sw-DimBatteryColor" onclick="openPicker(\'DimBatteryColor\')"></div></div>'
-      + '<div class="sub-sub-row"><label>Steps / Night</label><div class="swatch" id="sw-DimStepsColor" onclick="openPicker(\'DimStepsColor\')"></div></div>'
-      + '</div></div>'
-
-      + '<div class="expand-row" onclick="toggle(\'base\')"><label>Base</label><div class="right"><div class="swatch" id="sw-BaseAll" onclick="openPicker(\'BaseAll\');event.stopPropagation()"></div><span class="expand-btn" id="btn-base">+</span></div></div>'
-      + '<div class="sub-rows" id="sub-base">'
-      + '<div class="sub-row"><label>Overlay</label><div class="swatch" id="sw-OverlayColor" onclick="openPicker(\'OverlayColor\')"></div></div>'
-      + '<div class="sub-row"><label>Background</label><div class="swatch" id="sw-BackgroundColor" onclick="openPicker(\'BackgroundColor\')"></div></div>'
-      + '</div></div></div>'
-
-      + '<div id="bw-section"><h2>Display</h2><div class="card">'
-      + '<div class="row"><label>Invert (white bg, black ticks)</label><label class="toggle"><input type="checkbox" id="InvertBW"><span class="knob"></span></label></div>'
-      + '</div></div>'
-
-      + '<h2>Outer Ring</h2><div class="card">'
-      + '<div class="row"><label>Show outer ring</label>'
-      + '<label class="toggle"><input type="checkbox" id="ShowRing"' + (isAplite ? '' : ' checked') + '><span class="knob"></span></label></div>'
-      + '<span class="note">When hidden, tick art extends to screen edge</span>'
-      + '<div class="radio-group" style="padding:10px 14px 14px">'
-      + '<input type="radio" name="ringmode" id="rm0" value="0" checked><label for="rm0">Steps &amp; Battery</label>'
-      + '<input type="radio" name="ringmode" id="rm1" value="1"><label for="rm1">Sunrise &amp; Sunset</label>'
-      + '</div>'
-      + paceRows
-      + battRows
-      + '</div>'
-
-      + (isAplite ? '' :
-          '<h2>Health</h2><div class="card"><div class="slider-wrap">'
-        + '<div class="slider-lbl">Daily Step Goal <span id="goalVal">10,000</span></div>'
-        + '<input type="range" id="StepGoal" min="1000" max="30000" step="500" value="10000"'
-        + ' oninput="document.getElementById(\'goalVal\').textContent=parseInt(this.value).toLocaleString()">'
-        + '</div></div>')
-
-      + '<button class="save" onclick="save()">Save to Watch</button>'
-
-      + '<div class="modal-bg" id="modal"><div class="modal">'
-      + '<h3 id="modal-title">Pick a color</h3>'
-      + '<div class="palette" id="palette-grid"></div>'
-      + '<button class="modal-cancel" onclick="closePicker()">Cancel</button>'
-      + '</div></div>'
-
-      + '<script>'
-      + platformData + presetsData + paletteData
-
-      + 'var colors={'
-      + 'BackgroundColor:"#000000",OverlayColor:"#000000",TimeColor:"#ffffff",'
-      + 'LitHourColor:"#00ff00",LitMinuteColor:"#00ff00",LitBatteryColor:"#00ff00",LitStepsColor:"#00ff00",'
-      + 'DimHourColor:"#005500",DimMinuteColor:"#005500",DimBatteryColor:"#005500",DimStepsColor:"#005500",'
-      + 'HourTipColor:"#aaffaa",MinuteTipColor:"#aaffaa",'
-      + 'Line1Color:"#00ff00",Line2Color:"#aaffaa",Line3Color:"#aaffaa",Line4Color:"#00ff00",PaceMarkerColor:"#ffffff"'
-      + '};'
-
-      + 'function updateSwatches(key,hex){'
-      + 'colors[key]=hex;'
-      + 'var el=document.getElementById("sw-"+key);if(el)el.style.background=hex;'
-      + 'function setSplit(id,a,b){var e=document.getElementById(id);if(e)e.style.background="linear-gradient(135deg,"+a+" 50%,"+b+" 50%)"}'
-      + 'function setQuad(id,a,b,c,d){var e=document.getElementById(id);if(e)e.style.background="conic-gradient("+a+" 0 25%,"+b+" 0 50%,"+c+" 0 75%,"+d+" 0 100%)"}'
-      + 'setSplit("sw-LitTicks",colors.LitHourColor,colors.LitMinuteColor);'
-      + 'setSplit("sw-LitRing",colors.LitBatteryColor,colors.LitStepsColor);'
-      + 'setQuad("sw-LitAll",colors.LitHourColor,colors.LitMinuteColor,colors.LitBatteryColor,colors.LitStepsColor);'
-      + 'setSplit("sw-DimTicks",colors.DimHourColor,colors.DimMinuteColor);'
-      + 'setSplit("sw-DimRing",colors.DimBatteryColor,colors.DimStepsColor);'
-      + 'setQuad("sw-DimAll",colors.DimHourColor,colors.DimMinuteColor,colors.DimBatteryColor,colors.DimStepsColor);'
-      + 'setSplit("sw-TextAll",colors.TimeColor,colors.Line2Color);'
-      + 'setSplit("sw-BaseAll",colors.BackgroundColor,colors.OverlayColor);'
-      + 'setQuad("sw-InfoLinesAll",colors.Line1Color,colors.Line2Color,colors.Line3Color,colors.Line4Color);'
-      + '}'
-
-      + 'var cascadeMap={'
-      + '"LitAll":["LitHourColor","LitMinuteColor","LitBatteryColor","LitStepsColor","HourTipColor","MinuteTipColor"],'
-      + '"LitTicks":["LitHourColor","LitMinuteColor","HourTipColor","MinuteTipColor"],'
-      + '"LitRing":["LitBatteryColor","LitStepsColor"],'
-      + '"LitHourColor":["LitHourColor","HourTipColor"],'
-      + '"LitMinuteColor":["LitMinuteColor","MinuteTipColor"],'
-      + '"DimAll":["DimHourColor","DimMinuteColor","DimBatteryColor","DimStepsColor"],'
-      + '"DimTicks":["DimHourColor","DimMinuteColor"],"DimRing":["DimBatteryColor","DimStepsColor"],'
-      + '"TextAll":["TimeColor","Line1Color","Line2Color","Line3Color","Line4Color"],'
-      + '"BaseAll":["BackgroundColor","OverlayColor"],'
-      + '"InfoLinesAll":["Line1Color","Line2Color","Line3Color","Line4Color"]'
-      + '};'
-
-      + 'var pickerTarget=null,pickerKeys=null;'
-
-      + 'function openPicker(key){'
-      + 'pickerTarget=key;pickerKeys=cascadeMap[key]||[key];'
-      + 'var labels={"LitAll":"Lit","LitTicks":"Time Ticks","LitRing":"Outer Ring","LitHourColor":"Hours","LitMinuteColor":"Minutes","DimAll":"Unlit","DimTicks":"Time Ticks","DimRing":"Outer Ring","TextAll":"Text","BaseAll":"Base","InfoLinesAll":"Info Lines"};'
-      + 'document.getElementById("modal-title").textContent=labels[key]||key.replace(/([A-Z])/g," $1").trim();'
-      + 'var grid=document.getElementById("palette-grid");grid.innerHTML="";'
-      + 'PALETTE.forEach(function(hex){'
-      + 'var d=document.createElement("div");'
-      + 'var cur=colors[pickerTarget]||(pickerKeys&&colors[pickerKeys[0]]);'
-      + 'd.className="pal-swatch"+(cur===hex?" selected":"");'
-      + 'd.style.background=hex;d.title=PALETTE_NAMES[hex]||hex;'
-      + 'd.onclick=function(){pickColor(hex);};grid.appendChild(d);});'
-      + 'document.getElementById("modal").classList.add("open");}'
-
-      + 'function pickColor(hex){if(!pickerKeys)return;pickerKeys.forEach(function(k){updateSwatches(k,hex);});closePicker();}'
-      + 'function closePicker(){document.getElementById("modal").classList.remove("open");pickerTarget=null;pickerKeys=null;}'
-      + 'function initSwatches(){Object.keys(colors).forEach(function(k){updateSwatches(k,colors[k]);});}'
-
-      + 'function loadSettings(){'
-      + 'try{if(!CURRENT)return;'
-      + 'Object.keys(CURRENT).forEach(function(k){'
-      + 'if(k==="OverlayMode"){var el=document.getElementById("ov"+CURRENT[k]);if(el)el.checked=true;}'
-      + 'else if(k==="RingMode"){var el=document.getElementById("rm"+CURRENT[k]);if(el)el.checked=true;}'
-      + 'else if(k==="OverlaySize"){var el=document.getElementById("os"+CURRENT[k]);if(el)el.checked=true;}'
-      + 'else if(k==="PaceColor"||k==="PaceMarker"||k==="BattColorOverride"){var el=document.getElementById(k);if(el)el.checked=!!CURRENT[k];}'
-      + 'else if(k==="InvertBW"){document.getElementById("InvertBW").checked=!!CURRENT[k];}'
-      + 'else if(k==="ShowRing"){document.getElementById("ShowRing").checked=!!CURRENT[k];}'
-      + 'else if(k==="StepGoal"){var el=document.getElementById("StepGoal");if(el){el.value=CURRENT[k];document.getElementById("goalVal").textContent=parseInt(CURRENT[k]).toLocaleString();}}'
-      + 'else if(k==="Line1Field"||k==="Line2Field"||k==="Line3Field"||k==="Line4Field"){var el=document.getElementById(k);if(el)el.value=CURRENT[k];}'
-      + 'else if(colors[k]!==undefined){var hex="#"+(CURRENT[k]>>>0).toString(16).padStart(6,"0");updateSwatches(k,hex);}'
-      + '});'
-      // Older saves have no marker color: start it from the time color (the intended default).
-      + 'if(CURRENT.PaceMarkerColor===undefined&&CURRENT.TimeColor!==undefined){updateSwatches("PaceMarkerColor","#"+(CURRENT.TimeColor>>>0).toString(16).padStart(6,"0"));}'
-      + '}catch(e){}}'
-
-      // Color section for color platforms only; B&W section (invert) for aplite and bw.
-      + 'function applyPlatform(){var c=(PLATFORM!=="bw"&&PLATFORM!=="aplite");document.getElementById("color-section").style.display=c?"":"none";document.getElementById("bw-section").style.display=c?"none":""; }'
-      + 'function toggle(id){var s=document.getElementById("sub-"+id);var b=document.getElementById("btn-"+id);var o=s.classList.toggle("open");b.classList.toggle("open",o);}'
-      + 'function toggle2(id){var s=document.getElementById("sub2-"+id);var b=document.getElementById("btn2-"+id);var o=s.classList.toggle("open");b.classList.toggle("open",o);}'
-      + 'function toggle3(id){var s=document.getElementById("sub3-"+id);var b=document.getElementById("btn3-"+id);var o=s.classList.toggle("open");b.classList.toggle("open",o);}'
-
-      + 'function applyPreset(i){var p=PRESETS[i];'
-      + 'updateSwatches("BackgroundColor",p.bg);updateSwatches("OverlayColor",p.obg);'
-      + 'updateSwatches("TimeColor",p.tt);updateSwatches("PaceMarkerColor",p.tt);'
-      + 'updateSwatches("Line1Color",p.l1);updateSwatches("Line2Color",p.l2);'
-      + 'updateSwatches("Line3Color",p.l3);updateSwatches("Line4Color",p.l4);'
-      + 'updateSwatches("LitHourColor",p.lH);updateSwatches("LitMinuteColor",p.lM);'
-      + 'updateSwatches("LitBatteryColor",p.lB);updateSwatches("LitStepsColor",p.lS);'
-      + 'updateSwatches("DimHourColor",p.dH);updateSwatches("DimMinuteColor",p.dM);'
-      + 'updateSwatches("DimBatteryColor",p.dB);updateSwatches("DimStepsColor",p.dS);'
-      + 'updateSwatches("HourTipColor",p.tH);updateSwatches("MinuteTipColor",p.tM);}'
-
-      + 'function h(hex){return parseInt(hex.slice(1),16);}'
-      + 'function tog(id){var el=document.getElementById(id);return el&&el.checked?1:0;}'
-      + 'function sel(id){var el=document.getElementById(id);return el?parseInt(el.value)||0:0;}'
-      + 'function rad(name){var el=document.querySelector(\'input[name="\'+name+\'"]:checked\');return el?parseInt(el.value):0;}'
-
-      + 'function save(){'
-      + 'var ov=parseInt(document.querySelector(\'input[name="overlay"]:checked\').value);'
-      + 'var s={OverlayMode:ov,RingMode:rad("ringmode"),'
-      + 'BackgroundColor:h(colors.BackgroundColor),OverlayColor:h(colors.OverlayColor),'
-      + 'TimeColor:h(colors.TimeColor),'
-      + 'LitHourColor:h(colors.LitHourColor),LitMinuteColor:h(colors.LitMinuteColor),'
-      + 'LitBatteryColor:h(colors.LitBatteryColor),LitStepsColor:h(colors.LitStepsColor),'
-      + 'DimHourColor:h(colors.DimHourColor),DimMinuteColor:h(colors.DimMinuteColor),'
-      + 'DimBatteryColor:h(colors.DimBatteryColor),DimStepsColor:h(colors.DimStepsColor),'
-      + 'HourTipColor:h(colors.HourTipColor),MinuteTipColor:h(colors.MinuteTipColor),'
-      + 'Line1Color:h(colors.Line1Color),Line2Color:h(colors.Line2Color),'
-      + 'Line3Color:h(colors.Line3Color),Line4Color:h(colors.Line4Color),'
-      + 'InvertBW:tog("InvertBW"),ShowRing:tog("ShowRing"),OverlaySize:rad("osize"),'
-      + 'PaceColor:tog("PaceColor"),PaceMarker:tog("PaceMarker"),PaceMarkerColor:h(colors.PaceMarkerColor),BattColorOverride:tog("BattColorOverride"),'
-      + 'StepGoal:parseInt((document.getElementById("StepGoal")||{value:"10000"}).value),'
-      + 'Line1Field:sel("Line1Field"),Line2Field:sel("Line2Field"),'
-      + 'Line3Field:sel("Line3Field"),Line4Field:sel("Line4Field")'
-      + '};'
-      + 'if(PLATFORM==="bw"||PLATFORM==="aplite"){delete s.PaceMarkerColor;delete s.BattColorOverride;}'
-      + 'window.location="pebblejs://close#"+encodeURIComponent(JSON.stringify(s));}'
-
-      + 'loadSettings();initSwatches();applyPlatform();'
-      + '</script></body></html>';
-    return 'data:text/html,' + encodeURIComponent(html);
+    return K.dataUrl(K.page({
+      title: 'Radium 2',
+      // Radium's theme echoes the old radium-dial watches it is named after: a near-black dial, mint lume green,
+      // a soft glow on the name, and aged-lume section titles.
+      theme: { accent: '#aaffaa', ink: '#000000',
+               css: 'body{background:#0b0d0b}'
+                  + 'h1{text-transform:uppercase;letter-spacing:3px;font-weight:800}'
+                  + 'h1 span{text-shadow:0 0 6px rgba(170,255,170,.75),0 0 14px rgba(0,255,0,.35)}'
+                  + 'h2{color:#7f9a7f}'
+                  + '.card{background:#151915;box-shadow:inset 0 0 0 1px #1f2a1f}'
+                  + '.row,.field,.tr{border-bottom-color:#1d241d}' },
+      body: body,
+      script: script,
+      colors: isColorWatch
+    }));
   }
 };

@@ -9,7 +9,8 @@
 //     (before the fix, a saved value that was not valid JSON threw and the
 //     page never opened);
 //   * odd replies from the page never throw, save or send;
-//   * a normal save is stored and sent unchanged.
+//   * a normal save is stored and sent unchanged;
+//   * settings saved by a pre-v2.4 page get the v2.4 info line IDs and a TempUnit.
 // The weather fetch is not tested here (it needs a location and the network).
 // ============================================================
 var assert = require('assert');
@@ -64,12 +65,23 @@ assert.strictEqual(h.sent.length, 0);
 
 // 3. A normal save is stored and sent unchanged, and pre-fills the page next
 //    time.
-var settings = { BackgroundColor: 0, ShowOverlay: 1 };
+var settings = { BackgroundColor: 0, ShowOverlay: 1, TempUnit: 0 };
 h.handlers.webviewclosed({ response: encodeURIComponent(JSON.stringify(settings)) });
 assert.strictEqual(h.saved.length, 1);
 assert.deepStrictEqual(h.sent.pop(), settings);
 var again = load(h.saved[0]);
 again.handlers.showConfiguration();
 assert.deepStrictEqual(JSON.parse(JSON.stringify(again.opened[0].settings)), settings);
+
+// 4. Settings saved before v2.4 (no TempUnit): the info line IDs are converted the same way the watch
+//    converts its copy, and "Temp (C)" (old 6) turns on Celsius. Other keys are untouched.
+var old = load(JSON.stringify({ Line1Field: 4, Line2Field: 1, Line3Field: 6, Line4Field: 20, StepGoal: 8000 }));
+old.handlers.showConfiguration();
+assert.deepStrictEqual(JSON.parse(JSON.stringify(old.opened[0].settings)),
+  { Line1Field: 6, Line2Field: 1, Line3Field: 4, Line4Field: 28, StepGoal: 8000, TempUnit: 1 });
+var oldF = load(JSON.stringify({ Line1Field: 5, Line2Field: 99, Line3Field: 18, Line4Field: 10 }));
+oldF.handlers.showConfiguration();
+assert.deepStrictEqual(JSON.parse(JSON.stringify(oldF.opened[0].settings)),
+  { Line1Field: 4, Line2Field: 0, Line3Field: 8, Line4Field: 16, TempUnit: 0 });
 
 console.log('Radium 2 pkjs tests passed');

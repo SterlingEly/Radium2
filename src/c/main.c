@@ -21,9 +21,12 @@
 //   * Geometry is per platform (the block below), not scaled from one screen. Overlay constants are RADII.
 //   * Persisted structs (RadiumSettings, PaceSettings, SolarCache) live under separate keys so new options never
 //     reset existing saved settings. Never reorder or renumber their fields, the FIELD_* IDs or the persist keys.
+//   * Info line options use the same IDs, names and text forms as TallBoy (v2.4), so the two faces offer one list.
+//     Settings saved before v2.4 used Radium's own IDs and are converted once (prv_load_info).
 //   * Stale data is hidden rather than shown as current ("hide > mislead"): UV/AQI age out after 3 h, missing data
 //     draws "--".
-//   * Info lines that would not fit the overlay circle switch to a shorter form (prv_slot_budget / prv_fit).
+//   * Every info line option has up to four text forms, longest first; each line draws the first form that fits the
+//     overlay circle at its height (prv_field_forms, prv_slot_budget, draw_info_line).
 //   * Compile-time debug tooling (DEBUG_FIELDS, DEBUG_MEASURE, DEBUG_ALIGN) is off in release builds.
 // See PROJECT_CONTEXT.md for the full design and history.
 // ============================================================
@@ -83,9 +86,10 @@
 // that number is tiny and the percentage swings wildly, so below this floor pace is hidden.
 #define PACE_MIN_EXPECTED 300
 
-// Info-line fit-or-shrink (v2.6): a few fields have a shorter backup text (WEDNESDAY -> WED, MON MAR 01 -> MON 01,
-// typ 4,200 -> typ 4.2k, 10:00am -> 10:00a). The backup is used only when the normal text (plus its icon) is wider than the
-// overlay circle at that line. INFO_FIT_MARGIN px are held back from the circle width; 0 = text may touch the circle edge.
+// Info-line fit (v2.4): every option has up to four text forms, longest first (WEDNESDAY -> WED, typ 4,200 -> typ 4.2k,
+// 6:23am · 7:41pm -> 6:23a · 7:41p -> 6:23a). A line draws the first form that fits the overlay circle at that line with
+// its icon; failing that, the first that fits without the icon; failing that, the shortest, without the icon.
+// INFO_FIT_MARGIN px are held back from the circle width; 0 = text may touch the circle edge.
 #define INFO_FIT_MARGIN 0
 
 // Overlay visibility modes
@@ -116,28 +120,46 @@
 // device look, and standardized to 80 on both in v2.5 (Sterling, 2026-10-14). Small was 58 until v2.5.
 // 2026-10-16/17: Large was tried at 86 (+6), 91 and 85 (85 looked the same as 80 on device), then set to 90 (Sterling, 2026-10-17).
 
-// Info line field IDs
-#define FIELD_NONE       0
-#define FIELD_DAY_LONG   1   // "SATURDAY"
-#define FIELD_DATE       2   // "MAR 21"
-#define FIELD_DAY_DATE   3   // "SAT MAR 21"
-#define FIELD_STEPS      4   // footprint icon + step count
-#define FIELD_TEMP_F     5   // weather icon + temperature in F
-#define FIELD_TEMP_C     6   // weather icon + temperature in C
-#define FIELD_BATTERY    7   // battery icon + charge %
-#define FIELD_DISTANCE   8   // footprint icon + walked distance (mi or km)
-#define FIELD_CALORIES   9   // flame icon + active kcal burned
-#define FIELD_BT         10  // BT rune -- visible when disconnected, blank when connected
-#define FIELD_HEART_RATE 11  // heart icon + BPM (emery and diorite HR model ONLY -- no HR on flint/gabbro)
-#define FIELD_SUNRISE    12  // sun icon + sunrise time ("6:23am")
-#define FIELD_SUNSET     13  // sun icon + sunset time  ("7:41pm")
-#define FIELD_DAYLIGHT   14  // sun icon + daylight duration ("13h18m")
-#define FIELD_UV         15  // sun icon + "UV 5"
-#define FIELD_AQI        16  // haze icon + "AQI 42" (US AQI)
-#define FIELD_PACE       17  // footprint icon + steps vs typical-so-far ("112%")
-#define FIELD_TYPICAL    18  // footprint icon + typical steps by now ("typ 4,200")
-#define FIELD_LIGHT_LEFT 19  // sun icon + daylight left (day) or time until sunrise (night)
-#define FIELD_SLEEP      20  // "Zz 7h05m" -- sleep since 6pm yesterday
+// Info line options. IDs, names and order are shared with TallBoy (its SlotType), so the two faces offer one list
+// with one set of names (see docs/info-line-curation-plan.md). They are what the config page sends and what
+// RadiumSettings stores, so never renumber them. Before v2.4 Radium had its own IDs; prv_load_info() converts them.
+// "Combo" options join two or three values with a middle dot and fall back to the first value alone when the line is
+// too narrow; the config page offers them on the inner lines (2 and 3) only.
+#define FIELD_NONE          0
+#define FIELD_DAY           1   // "WEDNESDAY" / "WED"
+#define FIELD_DATE          2   // "SEP 30"
+#define FIELD_DAY_DATE      3   // "WED SEP 30" / "WED 30"
+#define FIELD_TEMP          4   // weather icon + "72F" (unit: InfoSettings.TempC)
+#define FIELD_WEATHER       5   // weather icon + "72F, partly cloudy" / "72F"
+#define FIELD_STEPS         6   // footprints + "12,345"
+#define FIELD_DISTANCE      7   // footprints + "4.2mi" (unit: InfoSettings.DistKm)
+#define FIELD_TYPICAL       8   // footprints + "typ 4,200" / "typ 4.2k": a typical day's steps by this time
+#define FIELD_PACE          9   // footprints + "112%": steps so far as a % of typical by now
+#define FIELD_CALORIES      10  // flame + "420cal" (active)
+#define FIELD_HEART_RATE    11  // heart + "72bpm" (only emery and the diorite HR model have the sensor)
+#define FIELD_SUNRISE       12  // sun + "6:23am" / "6:23a"
+#define FIELD_SUNSET        13  // sun + "7:41pm" / "7:41p"
+#define FIELD_DAYLIGHT      14  // sun + "13h18m daylight" / "13h18m": day length
+#define FIELD_BATTERY       15  // battery + "80%"
+#define FIELD_BT            16  // BT rune while the phone is disconnected, blank while connected
+#define FIELD_SUN_TIMES     17  // combo: sun + "6:23am · 7:41pm"
+#define FIELD_STEPS_TYPICAL 18  // combo: footprints + "12,345 · typ 4,200"
+#define FIELD_TYPICAL_PACE  19  // combo: footprints + "typ 4,200 · 112%"
+#define FIELD_BATT_BT       20  // combo: battery + "80% · no bt" (just "80%" while connected)
+#define FIELD_DEBUG         21  // developer rulers, drawn only in DEBUG_FIELDS builds; never offered
+#define FIELD_UV            22  // sun + "UV 5"
+#define FIELD_LIGHT_LEFT    23  // sun + "4h12m daylight left" by day, moon + "9h40m til sunrise" by night
+#define FIELD_UV_LIGHT      24  // combo: sun + "UV 5 · 4h12m"
+#define FIELD_TEMP_UV       25  // combo: weather icon + "72F · UV 5"
+#define FIELD_TYPICAL_DAY   26  // footprints + "typ day 9,800" / "day 9.8k": a typical full day's steps
+#define FIELD_CAL_TOTAL     27  // flame + "2210cal": active + resting
+#define FIELD_SLEEP         28  // "Zz 7h05m": sleep since 6pm yesterday
+#define FIELD_AQI           29  // haze + "AQI 42" (US AQI)
+#define FIELD_TEMP_UV_AQI   30  // combo: weather icon + "72F · UV 5 · AQI 42"
+#define FIELD_STEPS_DIST    31  // combo: footprints + "12,345 · 4.2mi"
+#define FIELD_CAL_HEART     32  // combo: flame + "420cal · 72bpm"
+#define FIELD_CAL_SPLIT     33  // combo: flame + "420 + 1790cal": active + resting
+#define FIELD_ID_COUNT      34  // one past the last ID; anything at or above it draws nothing
 
 // Debug rulers in every info line slot (see "DEBUG LINES" above draw_info_line). Leave commented out for release.
 // #define DEBUG_FIELDS 1
@@ -230,7 +252,7 @@ static void prv_default_settings(void) {
   s_settings.Line4Color        = GColorWhite;
 #endif
   s_settings.StepGoal    = DEFAULT_STEP_GOAL;
-  s_settings.OverlayMode = OVERLAY_SHAKE;
+  s_settings.OverlayMode = OVERLAY_AUTO;   // "1 min": time art at rest, info for a minute after a shake (default from v2.4)
   s_settings.InvertBW    = false;
 #if defined(PBL_PLATFORM_APLITE)
   s_settings.ShowRing    = false;  // aplite has no health service, ring less useful
@@ -239,7 +261,7 @@ static void prv_default_settings(void) {
 #endif
   s_settings.RingMode    = RING_STEPS_BATTERY;
   s_settings.Line1Field  = FIELD_NONE;
-  s_settings.Line2Field  = FIELD_DAY_LONG;
+  s_settings.Line2Field  = FIELD_DAY;
   s_settings.Line3Field  = FIELD_DATE;
   s_settings.Line4Field  = FIELD_NONE;
 #if defined(PBL_PLATFORM_GABBRO)
@@ -312,6 +334,62 @@ static void prv_load_pace(void) {
   persist_read_data(PACE_KEY, &s_pace, sizeof(s_pace));
 }
 
+// ------------------------------------------------------------
+// Info line units (v2.4) -- another separate blob (INFO_KEY), for the same reason as PaceSettings.
+//   Version: INFO_VERSION once the Line*Field values in RadiumSettings use the shared IDs above
+//   TempC:   temperature in Celsius (default Fahrenheit, as TallBoy)
+//   DistKm:  distance in km; the default follows the watch language (miles for en_US, km otherwise), which was the
+//            only rule before v2.4
+// Its absence next to saved RadiumSettings means the settings came from v2.3.x or earlier and use Radium's old IDs.
+// ------------------------------------------------------------
+#define INFO_KEY      11
+#define INFO_VERSION  1
+typedef struct {
+  uint8_t Version;
+  bool    TempC;
+  bool    DistKm;
+} InfoSettings;
+
+static InfoSettings s_info;
+
+// Radium's own field IDs before v2.4 (index) -> the shared ID. The old "Temp (F)" and "Temp (C)" (5 and 6) both become
+// Temperature; a saved "Temp (C)" also sets the unit to Celsius.
+static const uint8_t s_old_field_ids[21] = {
+  FIELD_NONE, FIELD_DAY, FIELD_DATE, FIELD_DAY_DATE, FIELD_STEPS, FIELD_TEMP, FIELD_TEMP, FIELD_BATTERY,
+  FIELD_DISTANCE, FIELD_CALORIES, FIELD_BT, FIELD_HEART_RATE, FIELD_SUNRISE, FIELD_SUNSET, FIELD_DAYLIGHT,
+  FIELD_UV, FIELD_AQI, FIELD_PACE, FIELD_TYPICAL, FIELD_LIGHT_LEFT, FIELD_SLEEP
+};
+
+static int prv_old_field(int field, bool *temp_c) {
+  if (field == 6) *temp_c = true;
+  return (field >= 0 && field < 21) ? s_old_field_ids[field] : FIELD_NONE;
+}
+
+static void prv_save_info(void) {
+  persist_write_data(INFO_KEY, &s_info, sizeof(s_info));
+}
+
+// Call after prv_load_settings(). Converts pre-v2.4 line fields once, then records that it did.
+static void prv_load_info(void) {
+  s_info.Version = INFO_VERSION;
+  s_info.TempC   = false;
+  s_info.DistKm  = (strcmp(i18n_get_system_locale(), "en_US") != 0);
+  if (persist_exists(INFO_KEY)) {
+    persist_read_data(INFO_KEY, &s_info, sizeof(s_info));
+    return;
+  }
+  if (persist_exists(SETTINGS_KEY)) {
+    bool temp_c = false;
+    s_settings.Line1Field = prv_old_field(s_settings.Line1Field, &temp_c);
+    s_settings.Line2Field = prv_old_field(s_settings.Line2Field, &temp_c);
+    s_settings.Line3Field = prv_old_field(s_settings.Line3Field, &temp_c);
+    s_settings.Line4Field = prv_old_field(s_settings.Line4Field, &temp_c);
+    s_info.TempC = temp_c;
+    prv_save_settings();
+  }
+  prv_save_info();
+}
+
 // ============================================================
 // STATE
 // ============================================================
@@ -322,17 +400,22 @@ static int  s_hour       = 0;
 static int  s_minute     = 0;
 static int  s_battery    = 100;
 static int  s_steps      = 0;
-static int  s_distance_m = 0;
-static int  s_calories   = 0;
 static bool s_is_charging  = false;
 static bool s_bt_connected = true;
-static int  s_heart_rate   = 0;
 static bool s_show_overlay = true;
 
-// Typical steps by now (same-weekday average, up to 4 weeks) and last night's sleep.
-// -1 = unavailable. Only populated on health platforms.
+// Typical steps by now (same-weekday average, up to 4 weeks). -1 = unavailable. Only populated on health platforms.
 static int  s_steps_expected = -1;
-static int  s_sleep_seconds  = -1;
+
+#if defined(PBL_HEALTH)
+// The rest of the health readings exist only where Pebble Health does (every platform but aplite).
+static int  s_distance_m        = 0;
+static int  s_calories          = 0;    // active kcal today
+static int  s_calories_resting  = 0;    // resting kcal today, for the total and split calorie options
+static int  s_heart_rate        = 0;    // 0 = no reading
+static int  s_sleep_seconds     = -1;   // last night's sleep; -1 = unavailable
+static int  s_steps_typical_day = -1;   // a typical full day's steps (same weekday, up to 4 weeks); -1 = unavailable
+#endif
 
 static time_t s_sunrise          = 0;
 static time_t s_sunset           = 0;
@@ -347,34 +430,11 @@ static int    s_uv_index = -1;
 static time_t s_uv_ts    = 0;
 static int    s_aqi      = -1;
 static time_t s_aqi_ts   = 0;
-static bool   s_uv_ok    = false;   // received AND fresh -- refreshed by update_env_buffers()
+static bool   s_uv_ok    = false;   // received AND fresh -- refreshed by update_env_fresh()
 static bool   s_aqi_ok   = false;
 
 static char s_time_buffer[8];
-static char s_day_buffer[12];
-static char s_day_short_buffer[4];        // "WED" (backup for the long day name)
-static char s_date_buffer[10];
-static char s_day_date_buffer[14];
-static char s_day_date_short_buffer[8];   // "MON 01" (backup for "MON MAR 01")
-static char s_steps_buffer[12];
-static char s_battery_buffer[6];
-static char s_temp_f_buffer[8];
-static char s_temp_c_buffer[8];
-static char s_distance_buffer[10];
-static char s_calories_buffer[8];
-static char s_heart_rate_buffer[8];
-static char s_sunrise_buffer[8];
-static char s_sunset_buffer[8];
-static char s_sunrise_short_buffer[8];    // "6:23a" (backup: no "m")
-static char s_sunset_short_buffer[8];
-static char s_daylight_buffer[8];
-static char s_light_buffer[10];
-static char s_uv_buffer[8];
-static char s_aqi_buffer[10];
-static char s_pace_buffer[8];
-static char s_typical_buffer[16];
-static char s_typical_short_buffer[12];   // "typ 4.2k" / "typ 12k" (backup for "typ 4,200")
-static char s_sleep_buffer[12];
+static struct tm s_now_tm;   // local time at the last tick; the date lines read it
 
 static AppTimer *s_overlay_timer = NULL;
 
@@ -446,6 +506,7 @@ static bool prv_overlay_visible(void) {
   return (s_settings.OverlayMode != OVERLAY_OFF) && s_show_overlay;
 }
 
+#if defined(PBL_HEALTH)
 // "1234" -> "1,234"
 static void prv_fmt_steps(char *buf, size_t len, int n) {
   if (n >= 1000) {
@@ -454,74 +515,41 @@ static void prv_fmt_steps(char *buf, size_t len, int n) {
     snprintf(buf, len, "%d", n);
   }
 }
+#endif
 
-static void update_solar_buffers(void) {
-  if (s_sunrise == 0) {
-    snprintf(s_sunrise_buffer,  sizeof(s_sunrise_buffer),  "--");
-    snprintf(s_sunset_buffer,   sizeof(s_sunset_buffer),   "--");
-    snprintf(s_sunrise_short_buffer, sizeof(s_sunrise_short_buffer), "--");
-    snprintf(s_sunset_short_buffer,  sizeof(s_sunset_short_buffer),  "--");
-    snprintf(s_daylight_buffer, sizeof(s_daylight_buffer), "--");
-    snprintf(s_light_buffer,    sizeof(s_light_buffer),    "--");
-    return;
-  }
-  struct tm *sr = localtime(&s_sunrise);
-  int h_rise = sr->tm_hour % 12; if (h_rise == 0) h_rise = 12;
-  snprintf(s_sunrise_buffer, sizeof(s_sunrise_buffer),
-           "%d:%02d%s", h_rise, sr->tm_min, sr->tm_hour >= 12 ? "pm" : "am");
-  snprintf(s_sunrise_short_buffer, sizeof(s_sunrise_short_buffer),
-           "%d:%02d%s", h_rise, sr->tm_min, sr->tm_hour >= 12 ? "p" : "a");   // must stay before localtime() is called again
-
-  struct tm *ss = localtime(&s_sunset);
-  int h_set = ss->tm_hour % 12; if (h_set == 0) h_set = 12;
-  snprintf(s_sunset_buffer, sizeof(s_sunset_buffer),
-           "%d:%02d%s", h_set, ss->tm_min, ss->tm_hour >= 12 ? "pm" : "am");
-  snprintf(s_sunset_short_buffer, sizeof(s_sunset_short_buffer),
-           "%d:%02d%s", h_set, ss->tm_min, ss->tm_hour >= 12 ? "p" : "a");
-
-  if (s_sunset > s_sunrise) {
-    int secs = (int)(s_sunset - s_sunrise);
-    snprintf(s_daylight_buffer, sizeof(s_daylight_buffer),
-             "%dh%02dm", secs / 3600, (secs % 3600) / 60);
-  } else {
-    snprintf(s_daylight_buffer, sizeof(s_daylight_buffer), "--");
-  }
-
-  // Light left: daylight remaining by day, time until sunrise by night.
-  if (prv_solar_present()) {
-    time_t now_t = time(NULL);
-    time_t a = s_sunrise, b = s_sunset, c = s_sunrise_tomorrow;
-    prv_solar_roll(now_t, &a, &b, &c);
-    int rem;
-    if (now_t >= a && now_t < b) rem = (int)(b - now_t);   // daytime
-    else if (now_t < a)          rem = (int)(a - now_t);   // before sunrise
-    else                         rem = (int)(c - now_t);   // after sunset
-    if (rem < 0) rem = 0;
-    snprintf(s_light_buffer, sizeof(s_light_buffer),
-             "%dh%02dm", rem / 3600, (rem % 3600) / 60);
-  } else {
-    snprintf(s_light_buffer, sizeof(s_light_buffer), "--");
-  }
+// Seconds of daylight left (by day) or until the next sunrise (by night). False when no sun times are cached.
+static bool prv_light_left(int *secs, bool *is_day) {
+  if (!prv_solar_present()) return false;
+  time_t now_t = time(NULL);
+  time_t a = s_sunrise, b = s_sunset, c = s_sunrise_tomorrow;
+  prv_solar_roll(now_t, &a, &b, &c);
+  int rem;
+  *is_day = (now_t >= a && now_t < b);
+  if (*is_day)        rem = (int)(b - now_t);   // daytime: until sunset
+  else if (now_t < a) rem = (int)(a - now_t);   // before sunrise
+  else                rem = (int)(c - now_t);   // after sunset: until tomorrow's sunrise
+  *secs = (rem < 0) ? 0 : rem;
+  return true;
 }
 
-// UV / AQI freshness and text. Called every minute and whenever new data arrives.
+// UV / AQI freshness: a reading older than ENV_MAX_AGE is hidden. Called every minute and whenever new data arrives.
 static bool prv_env_fresh(time_t ts) {
   return ts > 0 && (time(NULL) - ts) <= ENV_MAX_AGE;
 }
 
-static void update_env_buffers(void) {
+static void update_env_fresh(void) {
   s_uv_ok  = (s_uv_index >= 0) && prv_env_fresh(s_uv_ts);
   s_aqi_ok = (s_aqi      >= 0) && prv_env_fresh(s_aqi_ts);
-  if (s_uv_ok)  snprintf(s_uv_buffer,  sizeof(s_uv_buffer),  "UV %d",  s_uv_index);
-  if (s_aqi_ok) snprintf(s_aqi_buffer, sizeof(s_aqi_buffer), "AQI %d", s_aqi);
 }
 
+#if defined(PBL_HEALTH)
 // Steps today as a percentage of typical-by-now. -1 when there is nothing trustworthy to compare.
 static int prv_pace_pct(void) {
   if (s_steps_expected < PACE_MIN_EXPECTED) return -1;
   int pct = (s_steps * 100) / s_steps_expected;
   return (pct > 999) ? 999 : pct;
 }
+#endif
 
 #if defined(PBL_COLOR)
 // Pace -> ring color. Brightest, boldest hue of each step of the spectrum:
@@ -539,33 +567,6 @@ static GColor prv_pace_color(int pct) {
 }
 #endif
 
-static void update_pace_buffers(void) {
-  int pct = prv_pace_pct();
-  if (pct >= 0) snprintf(s_pace_buffer, sizeof(s_pace_buffer), "%d%%", pct);
-  else          snprintf(s_pace_buffer, sizeof(s_pace_buffer), "--");
-
-  if (s_steps_expected >= PACE_MIN_EXPECTED) {
-    char nb[12];
-    prv_fmt_steps(nb, sizeof(nb), s_steps_expected);
-    snprintf(s_typical_buffer, sizeof(s_typical_buffer), "typ %s", nb);
-    if (s_steps_expected >= 10000) {
-      snprintf(s_typical_short_buffer, sizeof(s_typical_short_buffer), "typ %dk", s_steps_expected / 1000);
-    } else {
-      snprintf(s_typical_short_buffer, sizeof(s_typical_short_buffer), "typ %d.%dk",
-               s_steps_expected / 1000, (s_steps_expected % 1000) / 100);
-    }
-  } else {
-    snprintf(s_typical_buffer, sizeof(s_typical_buffer), "--");
-    snprintf(s_typical_short_buffer, sizeof(s_typical_short_buffer), "--");
-  }
-
-  if (s_sleep_seconds > 0) {
-    snprintf(s_sleep_buffer, sizeof(s_sleep_buffer), "Zz %dh%02dm",
-             s_sleep_seconds / 3600, (s_sleep_seconds % 3600) / 60);
-  } else {
-    snprintf(s_sleep_buffer, sizeof(s_sleep_buffer), "--");
-  }
-}
 
 // Fill a triangle wedge from center outward -- the primitive for all tick marks.
 static void draw_wedge(GContext *ctx, int cx, int cy, int radius,
@@ -840,6 +841,17 @@ static void draw_haze_icon(GContext *ctx, int ox, int oy, GColor col, bool large
     graphics_draw_line(ctx, GPoint(ox+7, oy+9),  GPoint(ox+10,oy+9));
   }
 }
+// Moon (TallBoy's): a filled disc with an offset disc in the background color cut out of it, leaving a crescent.
+// Marks "light left" between sunset and sunrise, so the line reads as time until sunrise.
+static void draw_moon_icon(GContext *ctx, int ox, int oy, GColor col, GColor bg, bool large) {
+  int sz = large ? 16 : 12;
+  int r  = sz / 2 - 1;
+  GPoint c = GPoint(ox + sz / 2, oy + sz / 2);
+  graphics_context_set_fill_color(ctx, col);
+  graphics_fill_circle(ctx, c, r);
+  graphics_context_set_fill_color(ctx, bg);
+  graphics_fill_circle(ctx, GPoint(c.x + r / 2 + 1, c.y - r / 2), r - 1);
+}
 static void draw_weather_icon(GContext *ctx, int ox, int oy, GColor col, int type, bool large) {
   switch (type) {
     case 0: draw_sun_icon(ctx, ox, oy, col, large);           break;
@@ -853,7 +865,7 @@ static void draw_weather_icon(GContext *ctx, int ox, int oy, GColor col, int typ
 }
 
 // ============================================================
-// INFO LINE DRAWING
+// INFO LINE DEBUG RULERS
 // ============================================================
 // ------------------------------------------------------------
 // DEBUG LINES (build-time only; remove the #define to ship)
@@ -874,7 +886,6 @@ static int prv_isqrt(int n) {
 }
 
 #ifdef DEBUG_FIELDS
-#define FIELD_DEBUG 21
 static int s_dbg_cy  = 0;
 static int s_dbg_r   = 0;
 static int s_dbg_row = 0;
@@ -946,18 +957,302 @@ static int prv_slot_budget(int cy, int r, int y, bool large) {
   return (c2 > 0) ? (2 * prv_isqrt(c2) + 1 - INFO_FIT_MARGIN) : 0;
 }
 
-// Fit-or-shrink: return `full` if (extra + its width) fits `budget`, otherwise `shorter`. `extra` is icon + gap for icon
-// lines, 0 for plain text. No backup text, or no budget, means `full` (the behavior before v2.6).
-static const char *prv_fit(GFont font, int extra, int budget, const char *full, const char *shorter) {
-  if (budget <= 0 || !shorter || !shorter[0]) return full;
-  GSize sz = graphics_text_layout_get_content_size(full, font, GRect(0, 0, 400, 40),
-                                                   GTextOverflowModeFill, GTextAlignmentLeft);
-  return (extra + sz.w <= budget) ? full : shorter;
+// Fit test and placement both use this measure (the widest single line, no wrapping).
+static int prv_text_w(const char *text, GFont font) {
+  return graphics_text_layout_get_content_size(text, font, GRect(0, 0, 400, 40),
+                                               GTextOverflowModeFill, GTextAlignmentLeft).w;
 }
 
+// ============================================================
+// INFO LINE TEXT: FORMS  (v2.4; the option list and the forms are shared with TallBoy v3.71)
+// ============================================================
+// prv_field_forms() writes up to INFO_FORMS_MAX versions of an option's text, longest first, packed back to back with
+// a '\0' after each. draw_info_line() draws the first that fits. The texts keep Radium's look: capital dates and units
+// joined to their number ("SEP 30", "420cal", "72bpm"); TallBoy writes the same values in its own style.
+#define INFO_FORMS_MAX  4
+#define INFO_FORMS_BUF  72   // the longest set (temp · UV · AQI and its fallbacks) is about 50 bytes
+#define INFO_FORM_LEN   40   // the longest single form, with its terminator
+#define DOT             " \xc2\xb7 "   // middle dot between the parts of a combo (UTF-8; both Gothic fonts have it)
+
+typedef struct { char buf[INFO_FORMS_BUF]; int used; int n; } FormBuf;
+
+// Add one form. An empty form, one identical to the form before it, or one that would overflow is skipped.
+static void prv_form_add(FormBuf *fb, const char *text) {
+  int len = (int)strlen(text);
+  if (fb->n >= INFO_FORMS_MAX || len == 0 || fb->used + len + 1 > INFO_FORMS_BUF) return;
+  if (fb->n > 0) {
+    const char *prev = fb->buf + fb->used - 1;   // the previous form starts after the previous terminator
+    while (prev > fb->buf && prev[-1] != '\0') prev--;
+    if (strcmp(prev, text) == 0) return;
+  }
+  memcpy(fb->buf + fb->used, text, len + 1);
+  fb->used += len + 1;
+  fb->n++;
+}
+// FORM(fb, "%dcal", n): format one form and add it.
+#define FORM(fb, ...) do { char f_[INFO_FORM_LEN]; snprintf(f_, sizeof(f_), __VA_ARGS__); \
+                           prv_form_add((fb), f_); } while (0)
+
+// The icon drawn in front of a line's text. ICON_WEATHER and ICON_BATTERY read the current weather / charge.
+typedef enum { ICON_NONE, ICON_STEPS, ICON_FLAME, ICON_HEART, ICON_SUN, ICON_MOON, ICON_WEATHER, ICON_HAZE,
+               ICON_BATTERY } InfoIcon;
+
+// What prv_field_forms() found: forms to draw, missing or stale data (drawn as a centered "--", as Radium always has),
+// or nothing at all (no option, an unknown ID, or the Bluetooth line while connected).
+typedef enum { LINE_BLANK, LINE_NODATA, LINE_TEXT } LineKind;
+
+#if defined(PBL_HEALTH)
+// "12,345", and the compact "950" / "4.2k" / "12k" for the shortest forms.
+static void prv_fmt_k(char *buf, size_t len, int n) {
+  if (n < 1000)       snprintf(buf, len, "%d", n);
+  else if (n < 10000) snprintf(buf, len, "%d.%dk", n / 1000, (n % 1000) / 100);
+  else                snprintf(buf, len, "%dk", n / 1000);
+}
+#endif
+
+// A clock time as "6:23am", or "6:23a" when short_ampm. Sun times are always 12-hour, as before v2.4.
+static void prv_fmt_clock(char *buf, size_t len, time_t when, bool short_ampm) {
+  struct tm *lt = localtime(&when);
+  int h = lt->tm_hour % 12; if (h == 0) h = 12;
+  const char *ap = (lt->tm_hour >= 12) ? (short_ampm ? "p" : "pm") : (short_ampm ? "a" : "am");
+  snprintf(buf, len, "%d:%02d%s", h, lt->tm_min, ap);
+}
+
+#if defined(PBL_HEALTH)
+static void prv_fmt_dist(char *buf, size_t len) {
+  int tenths = s_info.DistKm ? (s_distance_m * 10) / 1000 : (s_distance_m * 10) / 1609;
+  snprintf(buf, len, "%d.%d%s", tenths / 10, tenths % 10, s_info.DistKm ? "km" : "mi");
+}
+#endif
+
+// WMO weather code -> a short word for the weather option (TallBoy's words).
+static const char *prv_weather_word(int code) {
+  if (code == 0)  return "clear";
+  if (code <= 3)  return "partly cloudy";
+  if (code <= 48) return "foggy";
+  if (code <= 69) return "rainy";
+  if (code <= 79) return "snowy";
+  if (code <= 99) return "stormy";
+  return NULL;
+}
+
+// Writes the forms of one option, longest first, and picks its icon. Combos end with their first value alone, so a
+// combo on a narrow line still shows something useful. Philosophy: hide > mislead (stale UV/AQI reads "--").
+static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
+  const struct tm *t = &s_now_tm;
+  int  temp      = s_info.TempC ? s_weather_temp_c : s_weather_temp_f;
+  char unit      = s_info.TempC ? 'C' : 'F';
+  bool have_temp = (s_weather_temp_f != INT_MIN);
+  char a[16], b[16], c[16], d[16];
+  int  secs;
+  bool is_day;
+  *icon = ICON_NONE;
+
+  switch (field) {
+    // ---- Time & date ----
+    case FIELD_DAY:
+      FORM(fb, "%s", get_day_name(t->tm_wday));
+      FORM(fb, "%s", s_short_days[t->tm_wday]);
+      return LINE_TEXT;
+    case FIELD_DATE:
+      FORM(fb, "%s %02d", get_month_abbr(t->tm_mon), t->tm_mday);
+      return LINE_TEXT;
+    case FIELD_DAY_DATE:
+      FORM(fb, "%s %s %02d", s_short_days[t->tm_wday], get_month_abbr(t->tm_mon), t->tm_mday);
+      FORM(fb, "%s %02d", s_short_days[t->tm_wday], t->tm_mday);
+      return LINE_TEXT;
+
+    // ---- Weather & air (temperature options share one path; each adds its own longer forms) ----
+    case FIELD_TEMP:
+    case FIELD_WEATHER:
+    case FIELD_TEMP_UV:
+    case FIELD_TEMP_UV_AQI: {
+      if (!have_temp) return LINE_NODATA;
+      *icon = ICON_WEATHER;
+      const char *word = prv_weather_word(s_weather_code);
+      if (field == FIELD_WEATHER && word) FORM(fb, "%d%c, %s", temp, unit, word);
+      if (field == FIELD_TEMP_UV_AQI && s_uv_ok && s_aqi_ok)
+        FORM(fb, "%d%c" DOT "UV %d" DOT "AQI %d", temp, unit, s_uv_index, s_aqi);
+      if ((field == FIELD_TEMP_UV || field == FIELD_TEMP_UV_AQI) && s_uv_ok)
+        FORM(fb, "%d%c" DOT "UV %d", temp, unit, s_uv_index);
+      else if (field == FIELD_TEMP_UV_AQI && s_aqi_ok)
+        FORM(fb, "%d%c" DOT "AQI %d", temp, unit, s_aqi);
+      FORM(fb, "%d%c", temp, unit);
+      return LINE_TEXT; }
+    case FIELD_UV:
+      if (!s_uv_ok) return LINE_NODATA;
+      *icon = ICON_SUN;
+      FORM(fb, "UV %d", s_uv_index);
+      return LINE_TEXT;
+    case FIELD_AQI:
+      if (!s_aqi_ok) return LINE_NODATA;
+      *icon = ICON_HAZE;
+      FORM(fb, "AQI %d", s_aqi);
+      return LINE_TEXT;
+
+    // ---- Sun & light ----
+    case FIELD_SUNRISE:
+    case FIELD_SUNSET: {
+      if (s_sunrise == 0) return LINE_NODATA;
+      time_t when = (field == FIELD_SUNRISE) ? s_sunrise : s_sunset;
+      *icon = ICON_SUN;
+      prv_fmt_clock(a, sizeof(a), when, false);
+      prv_fmt_clock(b, sizeof(b), when, true);
+      FORM(fb, "%s", a);
+      FORM(fb, "%s", b);
+      return LINE_TEXT; }
+    case FIELD_SUN_TIMES:
+      if (s_sunrise == 0) return LINE_NODATA;
+      *icon = ICON_SUN;
+      prv_fmt_clock(a, sizeof(a), s_sunrise, false);  prv_fmt_clock(b, sizeof(b), s_sunset, false);
+      prv_fmt_clock(c, sizeof(c), s_sunrise, true);   prv_fmt_clock(d, sizeof(d), s_sunset, true);
+      FORM(fb, "%s" DOT "%s", a, b);
+      FORM(fb, "%s" DOT "%s", c, d);
+      FORM(fb, "%s", c);
+      return LINE_TEXT;
+    case FIELD_DAYLIGHT:
+      if (s_sunrise == 0 || s_sunset <= s_sunrise) return LINE_NODATA;
+      *icon = ICON_SUN;
+      secs = (int)(s_sunset - s_sunrise);
+      FORM(fb, "%dh%02dm daylight", secs / 3600, (secs % 3600) / 60);   // tells day length from light left
+      FORM(fb, "%dh%02dm", secs / 3600, (secs % 3600) / 60);
+      return LINE_TEXT;
+    case FIELD_LIGHT_LEFT:
+      if (!prv_light_left(&secs, &is_day)) return LINE_NODATA;
+      *icon = is_day ? ICON_SUN : ICON_MOON;
+      FORM(fb, is_day ? "%dh%02dm daylight left" : "%dh%02dm til sunrise", secs / 3600, (secs % 3600) / 60);
+      FORM(fb, "%dh%02dm left", secs / 3600, (secs % 3600) / 60);
+      FORM(fb, "%dh%02dm", secs / 3600, (secs % 3600) / 60);
+      return LINE_TEXT;
+    case FIELD_UV_LIGHT:
+      if (!s_uv_ok) return LINE_NODATA;
+      *icon = ICON_SUN;
+      if (prv_light_left(&secs, &is_day)) FORM(fb, "UV %d" DOT "%dh%02dm", s_uv_index, secs / 3600, (secs % 3600) / 60);
+      FORM(fb, "UV %d", s_uv_index);
+      return LINE_TEXT;
+
+    // ---- Device ----
+    case FIELD_BATTERY:
+      *icon = ICON_BATTERY;
+      FORM(fb, "%d%%", s_battery);
+      return LINE_TEXT;
+    case FIELD_BATT_BT:
+      *icon = ICON_BATTERY;
+      if (!s_bt_connected) FORM(fb, "%d%%" DOT "no bt", s_battery);
+      FORM(fb, "%d%%", s_battery);
+      return LINE_TEXT;
+
+#if defined(PBL_HEALTH)
+    // ---- Activity ----
+    case FIELD_STEPS:
+      *icon = ICON_STEPS;
+      prv_fmt_steps(a, sizeof(a), s_steps);
+      FORM(fb, "%s", a);
+      return LINE_TEXT;
+    case FIELD_DISTANCE:
+      *icon = ICON_STEPS;
+      prv_fmt_dist(a, sizeof(a));
+      FORM(fb, "%s", a);
+      return LINE_TEXT;
+    case FIELD_TYPICAL:
+      if (s_steps_expected < PACE_MIN_EXPECTED) return LINE_NODATA;
+      *icon = ICON_STEPS;
+      prv_fmt_steps(a, sizeof(a), s_steps_expected);  prv_fmt_k(b, sizeof(b), s_steps_expected);
+      FORM(fb, "typ %s", a);
+      FORM(fb, "typ %s", b);
+      return LINE_TEXT;
+    case FIELD_PACE:
+      if (prv_pace_pct() < 0) return LINE_NODATA;
+      *icon = ICON_STEPS;
+      FORM(fb, "%d%%", prv_pace_pct());
+      return LINE_TEXT;
+    case FIELD_TYPICAL_DAY:
+      if (s_steps_typical_day <= 0) return LINE_NODATA;
+      *icon = ICON_STEPS;
+      prv_fmt_steps(a, sizeof(a), s_steps_typical_day);  prv_fmt_k(b, sizeof(b), s_steps_typical_day);
+      FORM(fb, "typ day %s", a);
+      FORM(fb, "day %s", a);
+      FORM(fb, "day %s", b);
+      return LINE_TEXT;
+    case FIELD_STEPS_DIST:
+      *icon = ICON_STEPS;
+      prv_fmt_steps(a, sizeof(a), s_steps);  prv_fmt_dist(b, sizeof(b));
+      if (s_distance_m > 0) FORM(fb, "%s" DOT "%s", a, b);
+      FORM(fb, "%s", a);
+      return LINE_TEXT;
+    case FIELD_STEPS_TYPICAL:
+      *icon = ICON_STEPS;
+      prv_fmt_steps(a, sizeof(a), s_steps);
+      if (s_steps_expected >= PACE_MIN_EXPECTED) {
+        prv_fmt_steps(b, sizeof(b), s_steps_expected);  prv_fmt_k(c, sizeof(c), s_steps_expected);
+        FORM(fb, "%s" DOT "typ %s", a, b);
+        FORM(fb, "%s" DOT "typ %s", a, c);
+      }
+      FORM(fb, "%s", a);
+      return LINE_TEXT;
+    case FIELD_TYPICAL_PACE:
+      if (prv_pace_pct() < 0) return LINE_NODATA;
+      *icon = ICON_STEPS;
+      prv_fmt_steps(a, sizeof(a), s_steps_expected);  prv_fmt_k(b, sizeof(b), s_steps_expected);
+      FORM(fb, "typ %s" DOT "%d%%", a, prv_pace_pct());
+      FORM(fb, "typ %s" DOT "%d%%", b, prv_pace_pct());
+      FORM(fb, "%d%%", prv_pace_pct());
+      return LINE_TEXT;
+
+    case FIELD_CALORIES:
+      *icon = ICON_FLAME;
+      FORM(fb, "%dcal", s_calories);
+      return LINE_TEXT;
+    case FIELD_CAL_TOTAL:
+      if (s_calories + s_calories_resting <= 0) return LINE_NODATA;
+      *icon = ICON_FLAME;
+      FORM(fb, "%dcal", s_calories + s_calories_resting);
+      return LINE_TEXT;
+    case FIELD_CAL_SPLIT:
+      if (s_calories + s_calories_resting <= 0) return LINE_NODATA;
+      *icon = ICON_FLAME;
+      if (s_calories_resting > 0) FORM(fb, "%d + %dcal", s_calories, s_calories_resting);
+      FORM(fb, "%dcal", s_calories + s_calories_resting);
+      return LINE_TEXT;
+
+    // ---- Body ----
+    case FIELD_HEART_RATE:
+      *icon = ICON_HEART;
+      if (s_heart_rate > 0) FORM(fb, "%dbpm", s_heart_rate);
+      else                  FORM(fb, "--");   // no reading (yet): the heart stays so the line keeps its place
+      return LINE_TEXT;
+    case FIELD_CAL_HEART:
+      *icon = ICON_FLAME;
+      if (s_heart_rate > 0) FORM(fb, "%dcal" DOT "%dbpm", s_calories, s_heart_rate);
+      FORM(fb, "%dcal", s_calories);
+      return LINE_TEXT;
+    case FIELD_SLEEP:
+      if (s_sleep_seconds <= 0) return LINE_NODATA;
+      FORM(fb, "Zz %dh%02dm", s_sleep_seconds / 3600, (s_sleep_seconds % 3600) / 60);
+      return LINE_TEXT;
+#else
+    // Health options on a watch without Pebble Health (aplite). The config page does not offer them there.
+    case FIELD_STEPS: case FIELD_DISTANCE: case FIELD_TYPICAL: case FIELD_PACE: case FIELD_TYPICAL_DAY:
+    case FIELD_STEPS_DIST: case FIELD_STEPS_TYPICAL: case FIELD_TYPICAL_PACE: case FIELD_CALORIES:
+    case FIELD_CAL_TOTAL: case FIELD_CAL_SPLIT: case FIELD_HEART_RATE: case FIELD_CAL_HEART: case FIELD_SLEEP:
+      return LINE_NODATA;
+#endif
+
+    default:
+      return LINE_BLANK;   // FIELD_NONE, FIELD_BT (drawn by draw_info_line), FIELD_DEBUG, unknown IDs
+  }
+}
+
+// ============================================================
+// INFO LINE DRAWING
+// ============================================================
+// Draws one info line whose text box top is `y`, centered on `cx`. `budget` is the width the overlay circle allows at
+// that line (prv_slot_budget). `bg` is the overlay color, for icons that cut a shape out (the moon).
+// The first form that fits with its icon is drawn with it; failing that, the first that fits alone; failing that,
+// the shortest form alone. When the first form fits, the line is drawn exactly as before v2.4.
 static void draw_info_line(GContext *ctx, int field, int y, int w, int cx,
-                           GColor col, bool large, int budget) {
-  if (field == FIELD_NONE) return;
+                           GColor col, GColor bg, bool large, int budget) {
+  if (field <= FIELD_NONE || field >= FIELD_ID_COUNT) return;
 #ifdef DEBUG_FIELDS
   if (field == FIELD_DEBUG) { draw_debug_line(ctx, y, w, cx, large); return; }
 #endif
@@ -968,101 +1263,62 @@ static void draw_info_line(GContext *ctx, int field, int y, int w, int cx,
   int icon_w   = large ? LARGE_ICON_W  : SMALL_ICON_W;
   int icon_gap = large ? LARGE_ICON_GAP : SMALL_ICON_GAP;
   int iy       = y + (large ? LARGE_ICON_DY : SMALL_ICON_DY);   // TallBoy's icon/text relation
-
-  // Macro: measure text, center icon+text unit, draw both.
-  #define DRAW_ICON_TEXT(draw_icon_call, text_buf) do { \
-    GSize sz = graphics_text_layout_get_content_size( \
-      (text_buf), font, GRect(0, 0, 200, 20), \
-      GTextOverflowModeFill, GTextAlignmentLeft); \
-    int unit_w = icon_w + icon_gap + sz.w; \
-    int icon_x = cx - unit_w / 2; \
-    int text_x = icon_x + icon_w + icon_gap; \
-    draw_icon_call; \
-    graphics_draw_text(ctx, (text_buf), font, \
-      GRect(text_x, y, w - text_x, box_h), \
-      GTextOverflowModeFill, GTextAlignmentLeft, NULL); \
-  } while(0)
-
-  // Macro: centered "--" for a field whose data is missing or stale.
-  #define DRAW_NODATA() \
-    graphics_draw_text(ctx, "--", font, \
-      GRect(0, y, w, box_h), GTextOverflowModeFill, GTextAlignmentCenter, NULL)
-
   graphics_context_set_text_color(ctx, col);
 
-  if (field == FIELD_DAY_LONG) {
-    graphics_draw_text(ctx, prv_fit(font, 0, budget, s_day_buffer, s_day_short_buffer), font,
-      GRect(0, y, w, box_h), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  } else if (field == FIELD_DATE) {
-    graphics_draw_text(ctx, s_date_buffer, font,
-      GRect(0, y, w, box_h), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  } else if (field == FIELD_DAY_DATE) {
-    graphics_draw_text(ctx, prv_fit(font, 0, budget, s_day_date_buffer, s_day_date_short_buffer), font,
-      GRect(0, y, w, box_h), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-  } else if (field == FIELD_STEPS) {
-    DRAW_ICON_TEXT(draw_steps_icon(ctx, icon_x, iy, col, large), s_steps_buffer);
-  } else if (field == FIELD_DISTANCE) {
-    DRAW_ICON_TEXT(draw_steps_icon(ctx, icon_x, iy, col, large), s_distance_buffer);
-  } else if (field == FIELD_CALORIES) {
-    DRAW_ICON_TEXT(draw_calories_icon(ctx, icon_x, iy, col, large), s_calories_buffer);
-  } else if (field == FIELD_BATTERY) {
-    DRAW_ICON_TEXT(draw_battery_icon(ctx, icon_x, iy, col, s_battery, large), s_battery_buffer);
-  } else if (field == FIELD_BT) {
-    // Blank when connected; rune+! when disconnected
-    if (!s_bt_connected) {
-      int bx = cx - (large ? 5 : 4);   // centre the rune itself, not its box
-      draw_bt_icon(ctx, bx, iy, col, large);
-    }
-  } else if (field == FIELD_HEART_RATE) {
-    DRAW_ICON_TEXT(draw_heart_icon(ctx, icon_x, iy, col, large), s_heart_rate_buffer);
-  } else if (field == FIELD_SUNRISE) {
-    const char *tx = prv_fit(font, icon_w + icon_gap, budget, s_sunrise_buffer, s_sunrise_short_buffer);
-    DRAW_ICON_TEXT(draw_sun_icon(ctx, icon_x, iy, col, large), tx);
-  } else if (field == FIELD_SUNSET) {
-    const char *tx = prv_fit(font, icon_w + icon_gap, budget, s_sunset_buffer, s_sunset_short_buffer);
-    DRAW_ICON_TEXT(draw_sun_icon(ctx, icon_x, iy, col, large), tx);
-  } else if (field == FIELD_DAYLIGHT) {
-    DRAW_ICON_TEXT(draw_sun_icon(ctx, icon_x, iy, col, large), s_daylight_buffer);
-  } else if (field == FIELD_UV) {
-    if (s_uv_ok) { DRAW_ICON_TEXT(draw_sun_icon(ctx, icon_x, iy, col, large), s_uv_buffer); }
-    else         { DRAW_NODATA(); }
-  } else if (field == FIELD_AQI) {
-    if (s_aqi_ok) { DRAW_ICON_TEXT(draw_haze_icon(ctx, icon_x, iy, col, large), s_aqi_buffer); }
-    else          { DRAW_NODATA(); }
-  } else if (field == FIELD_PACE) {
-    if (prv_pace_pct() >= 0) { DRAW_ICON_TEXT(draw_steps_icon(ctx, icon_x, iy, col, large), s_pace_buffer); }
-    else                     { DRAW_NODATA(); }
-  } else if (field == FIELD_TYPICAL) {
-    if (s_steps_expected >= PACE_MIN_EXPECTED) {
-      const char *tx = prv_fit(font, icon_w + icon_gap, budget, s_typical_buffer, s_typical_short_buffer);
-      DRAW_ICON_TEXT(draw_steps_icon(ctx, icon_x, iy, col, large), tx);
-    }
-    else                                       { DRAW_NODATA(); }
-  } else if (field == FIELD_LIGHT_LEFT) {
-    if (prv_solar_present()) { DRAW_ICON_TEXT(draw_sun_icon(ctx, icon_x, iy, col, large), s_light_buffer); }
-    else                     { DRAW_NODATA(); }
-  } else if (field == FIELD_SLEEP) {
-    if (s_sleep_seconds > 0) {
-      graphics_draw_text(ctx, s_sleep_buffer, font,
-        GRect(0, y, w, box_h), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
-    } else {
-      DRAW_NODATA();
-    }
-  } else if (field == FIELD_TEMP_F || field == FIELD_TEMP_C) {
-    bool is_f  = (field == FIELD_TEMP_F);
-    bool ready = is_f ? (s_weather_temp_f != INT_MIN) : (s_weather_temp_c != INT_MIN);
-    if (!ready) {
-      DRAW_NODATA();
-    } else {
-      const char *str = is_f ? s_temp_f_buffer : s_temp_c_buffer;
-      DRAW_ICON_TEXT(
-        draw_weather_icon(ctx, icon_x, iy, col,
-                          weather_icon_for_code(s_weather_code), large),
-        str);
+  // Bluetooth: a lone rune while the phone is disconnected, nothing while connected.
+  if (field == FIELD_BT) {
+    if (!s_bt_connected) draw_bt_icon(ctx, cx - (large ? 5 : 4), iy, col, large);   // centre the rune, not its box
+    return;
+  }
+
+  FormBuf fb;
+  fb.used = 0;
+  fb.n    = 0;
+  InfoIcon icon;
+  LineKind kind = prv_field_forms(&fb, field, &icon);
+  if (kind == LINE_BLANK) return;
+  if (kind == LINE_NODATA || fb.n == 0) {
+    graphics_draw_text(ctx, "--", font, GRect(0, y, w, box_h), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+    return;
+  }
+
+  // Pick the form (see the comment above). Without a budget (never expected) the first form is drawn.
+  int icon_space = icon_w + icon_gap;
+  bool show_icon = (icon != ICON_NONE);
+  const char *pick = NULL, *form = fb.buf, *last = fb.buf;
+  int pick_w = 0;
+  for (int pass = show_icon ? 0 : 1; pass < 2 && !pick; pass++) {
+    int extra = (pass == 0) ? icon_space : 0;
+    form = fb.buf;
+    for (int f = 0; f < fb.n; f++) {
+      int tw = prv_text_w(form, font);
+      if (budget <= 0 || extra + tw <= budget) { pick = form; pick_w = tw; show_icon = (pass == 0); break; }
+      last = form;
+      form += strlen(form) + 1;
     }
   }
-  #undef DRAW_NODATA
-  #undef DRAW_ICON_TEXT
+  if (!pick) { pick = last; pick_w = prv_text_w(last, font); show_icon = false; }
+
+  if (!show_icon) {
+    graphics_draw_text(ctx, pick, font, GRect(0, y, w, box_h), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+    return;
+  }
+  // Icon + text, centered as one unit.
+  int icon_x = cx - (icon_space + pick_w) / 2;
+  int text_x = icon_x + icon_space;
+  switch (icon) {
+    case ICON_STEPS:   draw_steps_icon(ctx, icon_x, iy, col, large);                                         break;
+    case ICON_FLAME:   draw_calories_icon(ctx, icon_x, iy, col, large);                                      break;
+    case ICON_HEART:   draw_heart_icon(ctx, icon_x, iy, col, large);                                         break;
+    case ICON_SUN:     draw_sun_icon(ctx, icon_x, iy, col, large);                                           break;
+    case ICON_MOON:    draw_moon_icon(ctx, icon_x, iy, col, bg, large);                                      break;
+    case ICON_WEATHER: draw_weather_icon(ctx, icon_x, iy, col, weather_icon_for_code(s_weather_code), large); break;
+    case ICON_HAZE:    draw_haze_icon(ctx, icon_x, iy, col, large);                                          break;
+    case ICON_BATTERY: draw_battery_icon(ctx, icon_x, iy, col, s_battery, large);                            break;
+    default: break;
+  }
+  graphics_draw_text(ctx, pick, font, GRect(text_x, y, w - text_x, box_h),
+                     GTextOverflowModeFill, GTextAlignmentLeft, NULL);
 }
 
 // ============================================================
@@ -1770,24 +2026,24 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       int field  = f2 ? f2 : f1;
       GColor col = f2 ? col_l2 : col_l1;
       int y1 = time_y - single_offset - cap_h + 5 + top1_nudge;
-      draw_info_line(ctx, field, y1, w, cx, col, large, prv_slot_budget(cy, overlay_r, y1, large));
+      draw_info_line(ctx, field, y1, w, cx, col, col_obg, large, prv_slot_budget(cy, overlay_r, y1, large));
     } else if (top_count == 2) {
       int inner_y = time_y - font_pad - line_gap + 1 + top2_nudge;
       int outer_y = inner_y - stride;
-      draw_info_line(ctx, f2, inner_y, w, cx, col_l2, large, prv_slot_budget(cy, overlay_r, inner_y, large));
-      draw_info_line(ctx, f1, outer_y, w, cx, col_l1, large, prv_slot_budget(cy, overlay_r, outer_y, large));
+      draw_info_line(ctx, f2, inner_y, w, cx, col_l2, col_obg, large, prv_slot_budget(cy, overlay_r, inner_y, large));
+      draw_info_line(ctx, f1, outer_y, w, cx, col_l1, col_obg, large, prv_slot_budget(cy, overlay_r, outer_y, large));
     }
 
     if (bot_count == 1) {
       int field  = f3 ? f3 : f4;
       GColor col = f3 ? col_l3 : col_l4;
       int y1 = time_y + time_h + single_offset - cap_h + bot1_nudge;
-      draw_info_line(ctx, field, y1, w, cx, col, large, prv_slot_budget(cy, overlay_r, y1, large));
+      draw_info_line(ctx, field, y1, w, cx, col, col_obg, large, prv_slot_budget(cy, overlay_r, y1, large));
     } else if (bot_count == 2) {
       int inner_y = time_y + time_h + line_gap - font_pad - 3 + bot2_nudge;
       int outer_y = inner_y + stride;
-      draw_info_line(ctx, f3, inner_y, w, cx, col_l3, large, prv_slot_budget(cy, overlay_r, inner_y, large));
-      draw_info_line(ctx, f4, outer_y, w, cx, col_l4, large, prv_slot_budget(cy, overlay_r, outer_y, large));
+      draw_info_line(ctx, f3, inner_y, w, cx, col_l3, col_obg, large, prv_slot_budget(cy, overlay_r, inner_y, large));
+      draw_info_line(ctx, f4, outer_y, w, cx, col_l4, col_obg, large, prv_slot_budget(cy, overlay_r, outer_y, large));
     }
 #ifdef DEBUG_FIELDS
     // Outline of the overlay circle (normally invisible: it is the same color as the background).
@@ -1801,12 +2057,8 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 // ============================================================
 // EVENT HANDLERS
 // ============================================================
-static void update_steps_buffer(void) {
-  prv_fmt_steps(s_steps_buffer, sizeof(s_steps_buffer), s_steps);
-}
-
 #if defined(PBL_HEALTH)
-// Read steps, distance, calories, typical-steps and sleep from the health service.
+// Read steps, distance, calories, typical steps and sleep from the health service.
 // Called once per minute from tick_handler.
 static void update_steps_health(void) {
   time_t start = time_start_of_today();
@@ -1816,25 +2068,17 @@ static void update_steps_health(void) {
   mask = health_service_metric_accessible(HealthMetricStepCount, start, now);
   s_steps = (mask & HealthServiceAccessibilityMaskAvailable)
     ? (int)health_service_sum_today(HealthMetricStepCount) : 0;
-  update_steps_buffer();
 
   mask = health_service_metric_accessible(HealthMetricWalkedDistanceMeters, start, now);
   s_distance_m = (mask & HealthServiceAccessibilityMaskAvailable)
     ? (int)health_service_sum_today(HealthMetricWalkedDistanceMeters) : 0;
-  if (strcmp(i18n_get_system_locale(), "en_US") == 0) {
-    int miles_x10 = (s_distance_m * 10) / 1609;
-    snprintf(s_distance_buffer, sizeof(s_distance_buffer),
-             "%d.%dmi", miles_x10 / 10, miles_x10 % 10);
-  } else {
-    int km_x10 = (s_distance_m * 10) / 1000;
-    snprintf(s_distance_buffer, sizeof(s_distance_buffer),
-             "%d.%dkm", km_x10 / 10, km_x10 % 10);
-  }
 
   mask = health_service_metric_accessible(HealthMetricActiveKCalories, start, now);
   s_calories = (mask & HealthServiceAccessibilityMaskAvailable)
     ? (int)health_service_sum_today(HealthMetricActiveKCalories) : 0;
-  snprintf(s_calories_buffer, sizeof(s_calories_buffer), "%dcal", s_calories);
+  mask = health_service_metric_accessible(HealthMetricRestingKCalories, start, now);
+  s_calories_resting = (mask & HealthServiceAccessibilityMaskAvailable)
+    ? (int)health_service_sum_today(HealthMetricRestingKCalories) : 0;
 
   // Typical steps by now: same-weekday average over up to 4 past weeks (SDK handles the
   // averaging). Feeds pace %, the pace color, the pace marker and the "typical" line.
@@ -1845,14 +2089,20 @@ static void update_steps_health(void) {
                                        HealthServiceTimeScopeWeekly)
     : -1;
 
+  // A typical full day: the same weekday average over the whole of today (midnight to midnight).
+  mask = health_service_metric_averaged_accessible(HealthMetricStepCount, start, start + SECONDS_PER_DAY,
+                                                   HealthServiceTimeScopeWeekly);
+  s_steps_typical_day = (mask & HealthServiceAccessibilityMaskAvailable)
+    ? (int)health_service_sum_averaged(HealthMetricStepCount, start, start + SECONDS_PER_DAY,
+                                       HealthServiceTimeScopeWeekly)
+    : -1;
+
   // Sleep since 6pm yesterday (wide window catches late sleepers).
   time_t sleep_start = start - (6 * SECONDS_PER_HOUR);
   mask = health_service_metric_accessible(HealthMetricSleepSeconds, sleep_start, now);
   s_sleep_seconds = (mask & HealthServiceAccessibilityMaskAvailable)
     ? (int)health_service_sum(HealthMetricSleepSeconds, sleep_start, now)
     : -1;
-
-  update_pace_buffers();
 }
 
 // Read the latest buffered heart rate value.
@@ -1872,12 +2122,6 @@ static void update_heart_rate(void) {
   s_heart_rate = (mask & HealthServiceAccessibilityMaskAvailable)
     ? (int)health_service_peek_current_value(HealthMetricHeartRateBPM) : 0;
   if (s_heart_rate < 0) s_heart_rate = 0;
-
-  if (s_heart_rate > 0) {
-    snprintf(s_heart_rate_buffer, sizeof(s_heart_rate_buffer), "%dbpm", s_heart_rate);
-  } else {
-    snprintf(s_heart_rate_buffer, sizeof(s_heart_rate_buffer), "--");
-  }
 }
 #endif
 
@@ -1885,24 +2129,13 @@ static void tick_handler(struct tm *t, TimeUnits units_changed) {
   s_hour   = t->tm_hour;
   s_minute = t->tm_min;
   int disp_hour = clock_is_24h_style() ? t->tm_hour : ((t->tm_hour % 12) ?: 12);
-  snprintf(s_time_buffer,     sizeof(s_time_buffer),     "%02d:%02d", disp_hour, t->tm_min);
-  snprintf(s_day_buffer,      sizeof(s_day_buffer),      "%s", get_day_name(t->tm_wday));
-  snprintf(s_date_buffer,     sizeof(s_date_buffer),     "%s %02d",
-           get_month_abbr(t->tm_mon), t->tm_mday);
-  snprintf(s_day_date_buffer, sizeof(s_day_date_buffer), "%s %s %02d",
-           s_short_days[t->tm_wday], get_month_abbr(t->tm_mon), t->tm_mday);
-  snprintf(s_day_short_buffer, sizeof(s_day_short_buffer), "%s", s_short_days[t->tm_wday]);
-  snprintf(s_day_date_short_buffer, sizeof(s_day_date_short_buffer), "%s %02d", s_short_days[t->tm_wday], t->tm_mday);
-  update_solar_buffers();
-  update_env_buffers();
+  snprintf(s_time_buffer, sizeof(s_time_buffer), "%02d:%02d", disp_hour, t->tm_min);
+  s_now_tm = *t;   // the date lines read it when they draw
+  update_env_fresh();
 #if defined(PBL_HEALTH)
   // Poll all health data once per minute alongside the time update.
-  // update_steps_health() also calls update_steps_buffer() internally.
   update_steps_health();
   update_heart_rate();
-#else
-  // On aplite (no health service), keep steps buffer initialized
-  update_steps_buffer();
 #endif
   layer_mark_dirty(s_canvas_layer);
 }
@@ -1910,7 +2143,6 @@ static void tick_handler(struct tm *t, TimeUnits units_changed) {
 static void battery_handler(BatteryChargeState state) {
   s_battery     = state.charge_percent;
   s_is_charging = state.is_charging;
-  snprintf(s_battery_buffer, sizeof(s_battery_buffer), "%d%%", s_battery);
   layer_mark_dirty(s_canvas_layer);
 }
 
@@ -2001,30 +2233,32 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if (t) { s_pace.BattColors = (t->value->int32 == 1); pace_changed = true; }
   if (pace_changed) prv_save_pace();
 
+  // Info line units live in their own persist blob too
+  bool info_changed = false;
+  t = dict_find(iter, MESSAGE_KEY_TempUnit);
+  if (t) { s_info.TempC  = (t->value->int32 == 1); info_changed = true; }
+  t = dict_find(iter, MESSAGE_KEY_DistUnit);
+  if (t) { s_info.DistKm = (t->value->int32 == 1); info_changed = true; }
+  if (info_changed) prv_save_info();
+
   t = dict_find(iter, MESSAGE_KEY_SunriseTime);
   if (t) s_sunrise          = (time_t)t->value->int32;
   t = dict_find(iter, MESSAGE_KEY_SunsetTime);
   if (t) s_sunset           = (time_t)t->value->int32;
   t = dict_find(iter, MESSAGE_KEY_SunriseTomorrow);
   if (t) s_sunrise_tomorrow = (time_t)t->value->int32;
-  if (s_sunrise != 0) { update_solar_buffers(); prv_save_solar(); }
+  if (s_sunrise != 0) prv_save_solar();
   t = dict_find(iter, MESSAGE_KEY_WeatherTempF);
-  if (t) {
-    s_weather_temp_f = (int)t->value->int32;
-    snprintf(s_temp_f_buffer, sizeof(s_temp_f_buffer), "%dF", s_weather_temp_f);
-  }
+  if (t) s_weather_temp_f = (int)t->value->int32;
   t = dict_find(iter, MESSAGE_KEY_WeatherTempC);
-  if (t) {
-    s_weather_temp_c = (int)t->value->int32;
-    snprintf(s_temp_c_buffer, sizeof(s_temp_c_buffer), "%dC", s_weather_temp_c);
-  }
+  if (t) s_weather_temp_c = (int)t->value->int32;
   t = dict_find(iter, MESSAGE_KEY_WeatherCode);
   if (t) s_weather_code = (int)t->value->int32;
   t = dict_find(iter, MESSAGE_KEY_UvIndex);
   if (t) { s_uv_index = (int)t->value->int32; s_uv_ts = time(NULL); }
   t = dict_find(iter, MESSAGE_KEY_AqiIndex);
   if (t) { s_aqi = (int)t->value->int32; s_aqi_ts = time(NULL); }
-  update_env_buffers();
+  update_env_fresh();
   prv_save_settings();
   layer_mark_dirty(s_canvas_layer);
 }
@@ -2064,11 +2298,7 @@ static void window_unload(Window *window) {
 }
 
 #ifdef DEBUG_MEASURE
-static int prv_text_w(const char *s, GFont f) {
-  return graphics_text_layout_get_content_size(s, f, GRect(0, 0, 600, 40),
-                                               GTextOverflowModeFill, GTextAlignmentLeft).w;
-}
-
+// Widths come from prv_text_w(), the same measure the info lines fit with.
 // One log line per ~10 glyphs: "MEAS G18 0=11 1=7 ...". A space is logged as "_".
 static void prv_measure_font(const char *tag, GFont f) {
   static const char glyphs[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz :,.%-+/!";
@@ -2110,30 +2340,13 @@ static void prv_debug_measure(void) {
 
 static void init(void) {
   prv_load_settings();
+  prv_load_info();     // after the settings: converts pre-v2.4 line fields
   prv_load_pace();
   prv_load_solar();
 
   s_weather_temp_f = INT_MIN;
   s_weather_temp_c = INT_MIN;
   s_weather_code   = 0;
-
-  snprintf(s_steps_buffer,      sizeof(s_steps_buffer),      "0");
-  snprintf(s_battery_buffer,    sizeof(s_battery_buffer),    "0%%");
-  snprintf(s_temp_f_buffer,     sizeof(s_temp_f_buffer),     "--");
-  snprintf(s_temp_c_buffer,     sizeof(s_temp_c_buffer),     "--");
-  snprintf(s_distance_buffer,   sizeof(s_distance_buffer),   "--");
-  snprintf(s_calories_buffer,   sizeof(s_calories_buffer),   "--");
-  snprintf(s_heart_rate_buffer, sizeof(s_heart_rate_buffer), "--");
-  snprintf(s_sunrise_buffer,    sizeof(s_sunrise_buffer),    "--");
-  snprintf(s_sunset_buffer,     sizeof(s_sunset_buffer),     "--");
-  snprintf(s_daylight_buffer,   sizeof(s_daylight_buffer),   "--");
-  snprintf(s_light_buffer,      sizeof(s_light_buffer),      "--");
-  snprintf(s_uv_buffer,         sizeof(s_uv_buffer),         "--");
-  snprintf(s_aqi_buffer,        sizeof(s_aqi_buffer),        "--");
-  snprintf(s_pace_buffer,       sizeof(s_pace_buffer),       "--");
-  snprintf(s_typical_buffer,    sizeof(s_typical_buffer),    "--");
-  snprintf(s_sleep_buffer,      sizeof(s_sleep_buffer),      "--");
-  update_solar_buffers();
 
   if (s_settings.OverlayMode == OVERLAY_AUTO) {
     s_show_overlay  = true;
@@ -2150,7 +2363,7 @@ static void init(void) {
   window_set_background_color(s_window, s_settings.BackgroundColor);
   window_stack_push(s_window, true);
 
-  // Initial tick populates all time/date/health buffers before first draw
+  // Initial tick sets the time, the date (s_now_tm) and the health readings before the first draw
   time_t now = time(NULL);
   tick_handler(localtime(&now), MINUTE_UNIT);
 
@@ -2162,7 +2375,7 @@ static void init(void) {
   });
   s_bt_connected = connection_service_peek_pebble_app_connection();
   app_message_register_inbox_received(inbox_received);
-  app_message_open(768, 64);   // inbox fits a full settings dict (31 keys) plus margin; outbox is unused
+  app_message_open(768, 64);   // inbox fits a full settings dict (33 keys) plus margin; outbox is unused
 #ifdef DEBUG_MEASURE
   prv_debug_measure();
 #endif

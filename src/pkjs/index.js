@@ -146,7 +146,26 @@ function isSettingsObject(v) {
 function loadSaved() {
   var saved;
   try { saved = JSON.parse(localStorage.getItem('radium2_settings') || 'null'); } catch (e) { return null; }
-  return isSettingsObject(saved) ? saved : null;
+  if (!isSettingsObject(saved)) return null;
+  migrateInfoLines(saved);
+  return saved;
+}
+
+// v2.4 renumbered the info line options to the list Radium now shares with TallBoy (see FIELD_* in main.c) and
+// moved the temperature unit out of the option ("Temp (C)") into its own TempUnit setting. Settings saved by an
+// older page have no TempUnit; this converts their line fields the same way the watch converts its own copy
+// (s_old_field_ids in main.c), so the page opens showing what the watch shows.
+var OLD_FIELD_IDS = [0, 1, 2, 3, 6, 4, 4, 15, 7, 10, 16, 11, 12, 13, 14, 22, 29, 9, 8, 23, 28];
+function migrateInfoLines(saved) {
+  if (saved.TempUnit !== undefined) return;   // saved by a v2.4 page: already the new IDs
+  var celsius = 0;
+  ['Line1Field', 'Line2Field', 'Line3Field', 'Line4Field'].forEach(function(k) {
+    var old = saved[k];
+    if (typeof old !== 'number') return;
+    if (old === 6) celsius = 1;   // the old "Temp (C)"
+    saved[k] = (old >= 0 && old < OLD_FIELD_IDS.length) ? OLD_FIELD_IDS[old] : 0;
+  });
+  saved.TempUnit = celsius;
 }
 
 Pebble.addEventListener('showConfiguration', function() {
@@ -157,9 +176,11 @@ Pebble.addEventListener('showConfiguration', function() {
   // 'gabbro' -- large overlay toggle (Pebble Round 2)
   // 'color'  -- default (basalt, chalk -- chalk is the small original Time Round)
   var platform = 'color';
+  var watchPlatform = '';   // the SDK name, for options that depend on the exact watch (heart rate)
   try {
     if (Pebble.getActiveWatchInfo) {
       var info = Pebble.getActiveWatchInfo();
+      watchPlatform = info.platform || '';
       var bwPlatforms = ['aplite', 'diorite', 'flint'];
       if (bwPlatforms.indexOf(info.platform) >= 0) {
         platform = (info.platform === 'aplite') ? 'aplite' : 'bw';
@@ -168,7 +189,7 @@ Pebble.addEventListener('showConfiguration', function() {
       }
     }
   } catch(e) {}
-  Pebble.openURL(Settings.buildUrl(platform, loadSaved()));
+  Pebble.openURL(Settings.buildUrl(platform, loadSaved(), watchPlatform));
 });
 
 // The page closes with pebblejs://close#<URI-encoded JSON>. 'CANCELLED', an

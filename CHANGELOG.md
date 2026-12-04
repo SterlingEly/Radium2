@@ -9,6 +9,24 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Sibling settings page and "1 min" default (2026-12-04; built 7/7, emulator only)
+- **The settings page is built on `src/pkjs/settings_kit.js`**, a kit shared with TallBoy (Bar Graph 2 and Monogram to follow), so the faces' pages have the same sections in the same order, the same controls and the same info-line picker, each in its own theme. Radium's theme echoes an old radium dial: dark face, pale green lume, glowing title.
+- Sections: Info Display (Show, overlay size), Info Lines (four lines, units), Presets and Colors (or Display on black & white watches), Outer Ring, Health. The 40 presets and the color picker work as before.
+- **Show** reads On / Off / Shake / 1 min, the same words and order as TallBoy, with a one-line note on what each does.
+- **"1 min" is the default** (`OVERLAY_AUTO`): the full starburst at rest, the time and info lines for a minute after a shake. Shake was the default before. Saved settings are unchanged.
+- **Chalk (Pebble Time Round) can pick the overlay size**: Small (still the default) or Medium, the two sizes the watch draws there. Before, the page offered sizes only on emery and gabbro, so chalk always saved Small.
+- Checked: the new page returns the same settings as the old one for 96 saved-settings and platform cases; the one difference is the intended new default when nothing was saved.
+
+### Info lines shared with TallBoy (2026-12-04; built 7/7, emulator only)
+- **One option list for Radium and TallBoy** (TallBoy v3.71): same names, same IDs, same groups in the picker (Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device). New on Radium: Weather (`72F, partly cloudy`), Typical day, Total calories, and the combos Sunrise · sunset, Steps · distance, Steps · typical, Typical · pace, Calories · heart, Active · resting cal, Temp · UV, Temp · UV · AQI, UV · light left and Battery · Bluetooth. Combos are offered on the two inner lines.
+- **Every line fits**: each option has up to four forms, longest first; the watch draws the first that fits the overlay circle at that line (with its icon, then without, then the shortest). Day and Day & date are now offered on the outer lines too (`WED`, `WED 30`). A line whose first form fits draws exactly as before.
+- **Units**: "Temp (F)" and "Temp (C)" are now one Temperature option plus a °F / °C setting, and distance has a miles / km setting (before, the watch chose from its language; that is still the default).
+- **The picker leaves out what the watch can't show** (health options on aplite, heart rate except on Pebble Time 2 and Pebble 2 HR); a saved choice that is left out stays selected and is marked.
+- Light left shows a moon at night (time to sunrise).
+- **Settings carry over**: the option IDs were renumbered; saved settings are converted once on the watch (`prv_load_info`) and on the phone (`migrateInfoLines`), so every line shows what it showed before.
+- Aplite uses 168 bytes less RAM than before (the per-field text buffers are gone; text is written at draw time).
+- Checked in the emulator: worst-case text for every option on every line, all overlay sizes, all 7 platforms (420 lines in 120 screens); none runs past its line. Health options on aplite draw "--", as missing data always has.
+
 ### License (2026-12-03)
 - Added `LICENSE`: the code is GPL-3.0-or-later. Images and written material are CC BY-SA 4.0. Details in the README's "License" section. This replaces the README's earlier one-word "MIT" line, which had no license file behind it.
 
