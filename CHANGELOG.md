@@ -9,6 +9,10 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Weather fetch: bad replies no longer show as 0° (2026-12-04; tested in `tests/pkjs.test.js`)
+- **A failed or partial forecast reply is skipped, not sent.** `index.js` used to send whatever the weather reply held, so a missing temperature (`null`) reached the watch as **0°**, and an error page (HTTP 429 or 500) could be parsed as data. Now `getJSON` treats a non-2xx reply or a reply that isn't a JSON object as a failure, and each value goes to the watch only when it is a real number: temperature and weather code together, UV when 0 or more, sunrise and sunset only as a pair, tomorrow's sunrise on its own. If nothing usable came back, no message is sent and the watch keeps its last good values.
+- The forecast and the air-quality fetches stay independent: one failing doesn't drop the other.
+
 ### Colors: 32 presets and a new default (2026-12-04; built 7/7, emulator only)
 - **Shared by every face:** the 32 presets and their rules moved from `config.js` into the settings kit (kit version 2, `THEMES`), so TallBoy, Bar Graph 2 and Monogram offer the same set, each mapped onto its own colors. Radium's page is unchanged (the built page is byte-identical).
 - **The default is now Radium** (it was called Radium+): green hours and battery, cyan minutes and steps, each over a dark shade of its own color, white tips like the time, mint inner info lines and pale cyan outer ones. The old all-green default is the **Classic** preset, with its mint tips. Saved settings are unchanged; a fresh install shows the new default, and the Radium preset applies it.

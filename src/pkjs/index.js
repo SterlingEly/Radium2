@@ -28,13 +28,54 @@ var Settings = require('./config');
 function getJSON(url, onOk, onFail) {
   var xhr = new XMLHttpRequest();
   xhr.onload = function() {
+    // An error reply (rate limit, server error) can still be JSON; treat it as a failure, not as data.
+    if (this.status < 200 || this.status >= 300) { onFail('HTTP ' + this.status); return; }
     var data;
     try { data = JSON.parse(this.responseText); } catch (e) { onFail('parse: ' + e); return; }
+    if (!data || typeof data !== 'object') { onFail('not an object'); return; }
     onOk(data);
   };
   xhr.onerror = function() { onFail('network error'); };
   xhr.open('GET', url);
   xhr.send();
+}
+
+// A real number (not null, missing, NaN or a string). The API sends null for a value it doesn't have, and
+// Math.round(null) is 0, which would show as a real 0 degrees or 0 AQI on the watch.
+function isNumber(v) { return typeof v === 'number' && isFinite(v); }
+
+// values[i] as a Unix time in seconds, or 0 when it is missing or not a date. Open-Meteo returns local ISO
+// strings like "2026-04-07T06:23" (timezone=auto), which Date.parse reads as phone-local time.
+function timestamp(values, i) {
+  var v = values && values[i];
+  if (typeof v !== 'string' || !v) return 0;
+  var t = Date.parse(v);
+  return isFinite(t) ? Math.round(t / 1000) : 0;
+}
+
+// Copies what the forecast reply has into msg; a missing value leaves its key out rather than sending 0.
+// Temperature and weather code go together (the watch's weather line needs both); UV and the solar times
+// stand alone.
+function addForecast(msg, data) {
+  var current = data.current || {}, daily = data.daily || {};
+  if (isNumber(current.temperature_2m) && isNumber(current.weather_code)) {
+    // Both units come from the unrounded reading (rounding to C first could put F one degree off).
+    msg.WeatherTempC = Math.round(current.temperature_2m);
+    msg.WeatherTempF = Math.round(current.temperature_2m * 9 / 5 + 32);
+    msg.WeatherCode  = current.weather_code;
+  }
+  // UV 0 is a real reading (night); leave it out only when the API gave nothing.
+  if (isNumber(current.uv_index) && current.uv_index >= 0) msg.UvIndex = Math.round(current.uv_index);
+  // Solar ring: today's sunrise and sunset as a pair, plus tomorrow's sunrise when present.
+  var rise = timestamp(daily.sunrise, 0), set = timestamp(daily.sunset, 0), riseTom = timestamp(daily.sunrise, 1);
+  if (rise > 0 && set > 0) { msg.SunriseTime = rise; msg.SunsetTime = set; }
+  if (riseTom > 0) msg.SunriseTomorrow = riseTom;
+}
+
+// Copies the US AQI (0-500) into msg when the reply has one.
+function addAqi(msg, data) {
+  var aqi = data.current && data.current.us_aqi;
+  if (isNumber(aqi) && aqi >= 0) msg.AqiIndex = Math.round(aqi);
 }
 
 function fetchEnvironment() {
@@ -43,7 +84,6 @@ function fetchEnvironment() {
       var lat = pos.coords.latitude;
       var lon = pos.coords.longitude;
       var msg = {};
-      var haveData = false;
 
       var forecastUrl = 'https://api.open-meteo.com/v1/forecast'
         + '?latitude='  + lat
@@ -60,21 +100,19 @@ function fetchEnvironment() {
         + '&current=us_aqi'
         + '&timezone=auto';
 
+      // The one AppMessage, sent after both requests have finished, and only if either brought something.
       function send() {
-        if (!haveData) return;
+        if (!Object.keys(msg).length) return;
         Pebble.sendAppMessage(msg, function() {
           console.log('Environment sent: ' + JSON.stringify(msg));
         }, function(e) {
-          console.log('Environment send error: ' + e.error.message);
+          console.log('Environment send error: ' + (e && e.error ? e.error.message : e));
         });
       }
 
       function fetchAqi() {
         getJSON(aqiUrl, function(d) {
-          if (d.current && d.current.us_aqi !== undefined && d.current.us_aqi !== null) {
-            msg.AqiIndex = Math.round(d.current.us_aqi);
-            haveData = true;
-          }
+          addAqi(msg, d);
           send();
         }, function(err) {
           console.log('AQI fetch error: ' + err);
@@ -83,34 +121,7 @@ function fetchEnvironment() {
       }
 
       getJSON(forecastUrl, function(data) {
-        try {
-          // Current weather
-          var tempC = Math.round(data.current.temperature_2m);
-          msg.WeatherTempC = tempC;
-          msg.WeatherTempF = Math.round(tempC * 9 / 5 + 32);
-          msg.WeatherCode  = data.current.weather_code;
-          haveData = true;
-
-          // UV index (0 is a real reading; omit only when the API gave nothing)
-          var uv = data.current.uv_index;
-          if (uv !== undefined && uv !== null) msg.UvIndex = Math.round(uv);
-
-          // Solar times -- Open-Meteo returns ISO strings like "2026-04-07T06:23".
-          // JS Date parses these as local time, which matches timezone=auto.
-          var daily = data.daily;
-          if (daily && daily.sunrise && daily.sunset && daily.sunrise.length > 1) {
-            var sunriseTime     = Math.round(new Date(daily.sunrise[0]).getTime() / 1000);
-            var sunsetTime      = Math.round(new Date(daily.sunset[0]).getTime()  / 1000);
-            var sunriseTomorrow = Math.round(new Date(daily.sunrise[1]).getTime() / 1000);
-            if (sunriseTime > 0) {
-              msg.SunriseTime     = sunriseTime;
-              msg.SunsetTime      = sunsetTime;
-              msg.SunriseTomorrow = sunriseTomorrow;
-            }
-          }
-        } catch (err) {
-          console.log('Forecast parse error: ' + err);
-        }
+        addForecast(msg, data);
         fetchAqi();
       }, function(err) {
         console.log('Forecast fetch error: ' + err);

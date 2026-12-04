@@ -11,7 +11,8 @@
 //   * odd replies from the page never throw, save or send;
 //   * a normal save is stored and sent unchanged;
 //   * settings saved by a pre-v2.4 page get the v2.4 info line IDs and a TempUnit.
-// The weather fetch is not tested here (it needs a location and the network).
+//   * the weather/AQI fetch, with canned API replies: missing values are left out
+//     rather than sent as 0, real zeroes go through, and failed replies send nothing.
 // ============================================================
 var assert = require('assert');
 var fs = require('fs');
@@ -83,5 +84,47 @@ var oldF = load(JSON.stringify({ Line1Field: 5, Line2Field: 99, Line3Field: 18, 
 oldF.handlers.showConfiguration();
 assert.deepStrictEqual(JSON.parse(JSON.stringify(oldF.opened[0].settings)),
   { Line1Field: 4, Line2Field: 0, Line3Field: 8, Line4Field: 16, TempUnit: 0 });
+
+// 5. The environment fetch, with a fake location and canned API replies (no network). fetchEnvironment makes
+//    two requests (forecast, then AQI) and sends ONE message; each case gives the two replies in that order.
+function env(forecast, aqi) {
+  var replies = [forecast, aqi], sent = [];
+  function XHR() {}
+  XHR.prototype.open = function () {};
+  XHR.prototype.send = function () {
+    var r = replies.shift();
+    this.status = r.status || 200;
+    this.responseText = typeof r.body === 'string' ? r.body : JSON.stringify(r.body);
+    this.onload();
+  };
+  var sandbox = {
+    console: { log: function () {} }, setInterval: function () {},
+    navigator: { geolocation: { getCurrentPosition: function (ok) { ok({ coords: { latitude: 0, longitude: 0 } }); } } },
+    XMLHttpRequest: XHR, require: function () { return {}; },
+    localStorage: { getItem: function () { return null; }, setItem: function () {} },
+    Pebble: { addEventListener: function () {}, sendAppMessage: function (m) { sent.push(JSON.parse(JSON.stringify(m))); } }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/pkjs/index.js'), 'utf8') + '\nfetchEnvironment();', sandbox);
+  return sent;
+}
+// Nothing usable in either reply: no message at all (before, a null temperature was sent as 0 degrees).
+assert.deepStrictEqual(env({ body: { current: { temperature_2m: null, weather_code: 0, uv_index: null } } },
+                           { body: { current: { us_aqi: null } } }), []);
+// Real zeroes go through.
+assert.deepStrictEqual(env({ body: { current: { temperature_2m: 0, weather_code: 0, uv_index: 0 } } },
+                           { body: { current: { us_aqi: 0 } } }),
+  [{ WeatherTempC: 0, WeatherTempF: 32, WeatherCode: 0, UvIndex: 0, AqiIndex: 0 }]);
+// A failed reply is skipped even when its body is JSON; the other reply still goes.
+assert.deepStrictEqual(env({ status: 500, body: { current: { uv_index: 5 } } }, { body: { current: { us_aqi: 42 } } }),
+  [{ AqiIndex: 42 }]);
+assert.deepStrictEqual(env({ body: '{bad' }, { status: 429, body: { current: { us_aqi: 42 } } }), []);
+// Solar times: a bad pair is left out, a good pair and tomorrow's sunrise go through.
+assert.deepStrictEqual(env({ body: { current: { temperature_2m: 1.49, weather_code: 3 }, daily: { sunrise: ['bad'], sunset: [null] } } },
+                           { body: {} }),
+  [{ WeatherTempC: 1, WeatherTempF: 35, WeatherCode: 3 }]);
+assert.deepStrictEqual(env({ body: { current: { uv_index: 5.4 },
+                                     daily: { sunrise: ['2000-01-01T07:00:00Z', '2000-01-02T07:00:00Z'],
+                                              sunset: ['2000-01-01T17:00:00Z'] } } }, { body: {} }),
+  [{ UvIndex: 5, SunriseTime: 946710000, SunsetTime: 946746000, SunriseTomorrow: 946796400 }]);
 
 console.log('Radium 2 pkjs tests passed');
