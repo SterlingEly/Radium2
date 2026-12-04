@@ -417,16 +417,18 @@ typedef struct {
 
 The original 33 (colors, fields, `StepGoal`, `OverlayMode`, `OverlaySize`, `InvertBW`, `ShowRing`, `WeatherTempF/C`, `WeatherCode`, `RingMode`, `SunriseTime`, `SunsetTime`, `SunriseTomorrow`) plus, appended in v2.4: `UvIndex`, `AqiIndex`, `PaceColor`, `PaceMarker`, `PaceMarkerColor`, `BattColorOverride`, `TempUnit`, `DistUnit`. New keys were appended so existing key numbering is unchanged.
 
-### Preset system (40 presets, 5 × 8)
+### Preset system (32 presets, 4 × 8; narrowed from 40 on 2026-12-04)
 
-**Dark (0–7):** Radium, Scarlet, Ember, Cobalt, Volt, Slate, Violet, Dusk
-**Dark+ (8–15):** Ocean, Aurora, Solar, Venom, Reactor, Neon, Blossom, Jungle
-**Light (16–23):** Paper, Jade, Sapphire, Ruby, Mint, Rose, Lavender, Sepia
-**Color (24–31):** Teal, Flame, Midnight, Forest, Plum, Poison, Ultraviolet, Ash
-**Special (32–39):** Boreal, Cosmos, Prism, Inferno, Triadic, GoldEye, Rainbow, Radium+
+Each row runs in spectrum order (red, orange, yellow, green, blue, purple, neutral):
 
-Radium (slot 0, default): GColorGreen lit, GColorMintGreen tips, GColorDarkGreen dim.
-Radium+ (slot 39): green hours/battery, cyan minutes/steps, white tips.
+**Dark (0–7):** Scarlet, Ember, Volt, Classic, Radium, Cobalt, Violet, Slate
+**Light (8–15):** Ruby, Amber, Sepia, Jade, Sapphire, Lavender, Rose, Paper
+**Color (16–23):** Crimson, Flame, Solar, Forest, Teal, Sky, Midnight, Plum
+**Special (24–31):** Inferno, Rainbow, GoldEye, Poison, Aurora, Ocean, Neon, Prism
+
+Radium (slot 4, the firmware default in `prv_default_settings()`; called Radium+ before 2026-12-04): green hours/battery over `#005500`, cyan minutes/steps over `#005555`, white tips, info lines `#AAFFFF` outer / `#AAFFAA` inner.
+Classic (slot 3): the original all-green Radium with mint (`#AAFFAA`) tips, the only preset whose tips are not the time color.
+The rules (time white or black, tips = time color, unlit at least 3:1 from lit where the palette allows, info lines at most two tints) are in the header of `config.js` and in `docs/design-history.md` §2.
 
 ---
 

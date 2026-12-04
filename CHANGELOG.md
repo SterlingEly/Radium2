@@ -9,9 +9,21 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Colors: 32 presets and a new default (2026-12-04; built 7/7, emulator only)
+- **The default is now Radium** (it was called Radium+): green hours and battery, cyan minutes and steps, each over a dark shade of its own color, white tips like the time, mint inner info lines and pale cyan outer ones. The old all-green default is the **Classic** preset, with its mint tips. Saved settings are unchanged; a fresh install shows the new default, and the Radium preset applies it.
+- **32 presets in four rows of 8** (Dark, Light, Color, Special), down from 40 in five. Each row runs in spectrum order (red, orange, yellow, green, blue, purple, then a neutral):
+  - Dark: Scarlet, Ember, Volt, Classic, Radium, Cobalt, Violet, Slate
+  - Light: Ruby, Amber (new), Sepia, Jade, Sapphire, Lavender, Rose, Paper
+  - Color: Crimson, Flame, Solar, Forest, Teal, Sky, Midnight, Plum
+  - Special: Inferno, Rainbow, GoldEye, Poison, Aurora, Ocean, Neon, Prism
+  - Cut: Mint, Dusk, Venom, Reactor, Blossom, Jungle, Ultraviolet, Ash, Boreal, Cosmos, Triadic.
+- **One set of rules** (written in the header of `config.js`): the time is white on dark faces and black on light ones; tips (the current hour and minute) take the time color; unlit is a shade of the lit color, at least 3:1 contrast from lit wherever the 64-color palette allows, for e-paper; info lines are a tint of the theme color, at most two colors (inner pair, outer pair); hours and minutes may sit one step apart in hue, like Radium's green to cyan.
+- Two presets stay below 3:1 lit vs unlit: Scarlet's minutes (the 2015 design, dark red on darker red) and Lavender. Their white or black tips mark the edge.
+- Checked: all 32 presets drawn on the Pebble Round 2 emulator, the default on all seven. Black & white watches are unchanged (text pure black or white).
+
 ### Sibling settings page and "1 min" default (2026-12-04; built 7/7, emulator only)
 - **The settings page is built on `src/pkjs/settings_kit.js`**, a kit shared with TallBoy (Bar Graph 2 and Monogram to follow), so the faces' pages have the same sections in the same order, the same controls and the same info-line picker, each in its own theme. Radium's theme echoes an old radium dial: dark face, pale green lume, glowing title.
-- Sections: Info Display (Show, overlay size), Info Lines (four lines, units), Presets and Colors (or Display on black & white watches), Outer Ring, Health. The 40 presets and the color picker work as before.
+- Sections: Info Display (Show, overlay size), Info Lines (four lines, units), Presets and Colors (or Display on black & white watches), Outer Ring, Health. The color picker works as before; the presets changed (next section).
 - **Show** reads On / Off / Shake / 1 min, the same words and order as TallBoy, with a one-line note on what each does.
 - **"1 min" is the default** (`OVERLAY_AUTO`): the full starburst at rest, the time and info lines for a minute after a shake. Shake was the default before. Saved settings are unchanged.
 - **Chalk (Pebble Time Round) can pick the overlay size**: Small (still the default) or Medium, the two sizes the watch draws there. Before, the page offered sizes only on emery and gabbro, so chalk always saved Small.

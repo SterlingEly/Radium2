@@ -32,7 +32,7 @@ The face works on two levels. With the overlay on, it reads like a normal watchf
 - **Heart rate** — live BPM on supported models
 - **24h support** — each hour slot splits into two segments with a gap between
 - **17 independently configurable color slots**
-- **40 presets** in five rows (Dark, Dark+, Light, Color, Special)
+- **40 presets** in five rows (Dark, Dark+, Light, Color, Special); v2.4 narrows these to 32 (see below)
 - **B&W support** with optional invert toggle
 - **All 7 platforms** — Aplite, Basalt, Chalk, Diorite, Emery, Flint, Gabbro
 
@@ -50,6 +50,7 @@ Not yet released; not yet device-tested.
 - **Same info options as TallBoy** — one grouped list with the same names (Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device), including combos such as Temp · UV · AQI and Steps · distance on the inner lines, Weather, Typical day and Total calories. Options a watch can't show (heart rate without a sensor, health on the original Pebble) are left out
 - **Units** — °F or °C and miles or km are settings of their own; the old Temp (C) choice carries over
 - **Settings page** — laid out like TallBoy's, from a shared kit, in a radium-dial theme; Show reads On / Off / Shake / 1 min
+- **32 color presets and a new default** — four rows (Dark, Light, Color, Special) in spectrum order. The default is Radium: green hours, cyan minutes, white tips; the old all-green look is the Classic preset. Unlit tracks are kept at strong contrast from lit for e-paper
 - **"1 min" by default** — the full starburst at rest, the time and info lines for a minute after a shake
 - **Round-screen Quick View** — on round watches the face stays put and Quick View simply covers it
 - **Fixes** — large-overlay option on the Pebble Round 2, aplite settings page, solar ring fallback

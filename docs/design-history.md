@@ -25,29 +25,40 @@ The deck's speaker notes give the reasoning: "maybe it's just because Star Wars 
 
 ### The default (Radium) and why defaults matter
 
-- The face's default colors are the **Radium** preset: black bg, lit `#00FF00`, dim `#005500`, tips `#AAFFAA`, outer lines `#00FF00`, inner lines `#AAFFAA`, white time. They are coded as the defaults in `prv_default_settings()`. On B&W watches the default is white lit and dark grey unlit.
-- 2025-11-19: Pebble's founder, posting about the **original** Radium, said "It's nice but you should have default recommended colors because it starts out all white". The 2026 rebuild answered with a good default palette and 40 presets. Sterling's announcement of the rebuild (early April 2026) lists "good default colors, 40 color presets" first. Keep a strong default whatever the narrower set becomes.
+- Until 2026-12-04 the face's default colors were the all-green **Radium** preset: black bg, lit `#00FF00`, dim `#005500`, tips `#AAFFAA`, outer lines `#00FF00`, inner lines `#AAFFAA`, white time. That preset is now called **Classic**. Since 2026-12-04 the default is the two-channel preset described under "Radium (was Radium+)" below, coded in `prv_default_settings()`. On B&W watches the default is white lit and dark grey unlit.
+- 2025-11-19: Pebble's founder, posting about the **original** Radium, said "It's nice but you should have default recommended colors because it starts out all white". The 2026 rebuild answered with a good default palette and 40 presets (32 since 2026-12-04). Sterling's announcement of the rebuild (early April 2026) lists "good default colors, 40 color presets" first. Keep a strong default whatever the narrower set becomes.
 - Why the default is green and the name is "Radium": radium paint glows green on old watch dials **(unsure: the conversation never recorded this reasoning)**.
 
-### Radium+
+### Radium (was Radium+)
 
-Radium+ is the default's two-channel variant: lit hours and battery green (`#00FF00`), lit minutes and steps cyan (`#00FFFF`), dim `#005500` / `#0000AA`, white tips, lines `#00FF00` / `#AAFFAA` / `#AAFFAA` / `#00FFFF`. It sits last in the Special row. How and when it was added, and who asked for it, are **not recorded**.
+Radium+ was the default's two-channel variant: lit hours and battery green (`#00FF00`), lit minutes and steps cyan (`#00FFFF`), white tips. How and when it was added is **not recorded**. On 2026-12-04 Sterling made it the default ("Radium+ is the default") and suggested renaming: "Radium Classic" for the original and "Radium 2" or just "Radium" for this one. It is now **Radium**, with dim `#005500` / `#005555` and info lines `#AAFFFF` outer / `#AAFFAA` inner (he asked for "1 or 2" line colors, "presumably light green and light teal from in to out").
 
 ### Likes, dislikes, cuts
 
-- The conversation recorded no statement from Sterling naming a favorite preset, disliking one, or planning to cut one. If someone remembers otherwise, it is not in this record.
+- Before 2026-12-04 the conversation recorded no statement from Sterling naming a favorite preset, disliking one, or planning to cut one.
+- 2026-12-04: Sterling asked for a narrower set (about 32, four rows of 8, "bold, high contrast" for e-paper, the 2015 schemes kept), in spectrum order per row with light, dark and bright versions across the range. Eleven presets were cut: Mint, Dusk, Venom, Reactor, Blossom, Jungle, Ultraviolet, Ash, Boreal, Cosmos, Triadic. Amber was added.
 - The only on-watch color reaction recorded is the gabbro ring and overlay review on 2026-10-17 ("damn near perfect"). That covered geometry and fonts, not a preset.
 - A photo of Radium 2 running on a Pebble Round 2 (2026-04-02, shared publicly by someone else) shows a teal theme, probably the **Teal** preset **(unsure)**.
 
-### Preset structure (from `src/pkjs/config.js`, unchanged since v2.2)
+### Preset structure (from `src/pkjs/config.js`)
 
-- 40 presets in 5 rows of 8: Dark, Dark+, Light, Color, Special.
+- 32 presets in 4 rows of 8 since 2026-12-04: Dark, Light, Color, Special (it was 40 in 5 rows, with Dark+, from v2.2).
 - Each preset sets: bg, overlay bg, time text, lit hour/minute/battery/steps, dim hour/minute/battery/steps, hour/minute tips, and line colors l1–l4 (outer-top, inner-top, inner-bottom, outer-bottom).
 - Applying a preset also sets the pace marker color to the preset's time-text color. This was decided 2026-10-14: until a marker color is chosen, the marker follows the time text.
 
 ## 2. Color rules that were followed
 
-These rules are written in the header of `config.js`; the presets follow them.
+These rules are written in the header of `config.js`; the presets follow them. The current set dates from 2026-12-04 (Sterling's direction, Claude's wording); the rules before that are kept below for history.
+
+- **Time:** white on dark faces, black on light ones. Everything else is quieter than the time.
+- **Unlit vs lit:** unlit is a shade of the lit color (darker on dark faces, paler on light ones; on a colored background it reads as an engraved track, darker or lighter than the background). It keeps at least 3:1 contrast from lit wherever the 64-color palette allows, because lit against unlit is what makes the time readable on e-paper. Scarlet's minutes and Lavender fall short and rely on their tips.
+- **Tips** (the current hour and minute, color screens only): the time color, white or black. Sterling: the highlight "should usually be white", with "a more muted approach" as an option (the info-line tint). Classic keeps its mint tips.
+- **Info lines:** a tint of the theme color, never the time color, at most two colors: one for the inner pair, one for the outer. Shades of the theme read better than grey "when other colors are involved" (Sterling).
+- **Hours and minutes** may sit one step apart in hue where it fits, as Radium's green to cyan does; most presets keep one hue.
+- **Black and white watches:** all text strictly black or white; halftones only for unlit tracks.
+- **Order:** each row runs red, orange, yellow, green, blue, purple, then a neutral.
+
+Before 2026-12-04:
 
 - **Dim (unlit) vs lit:**
   - Monochrome dark themes: dim is a dark shade of the same hue.
@@ -130,7 +141,7 @@ These rules are written in the header of `config.js`; the presets follow them.
   8. Save
 - **Why this order:** not recorded **(unsure)**. Overlay and info lines (what the face shows) come before colors (how it looks), and the per-platform sections simply drop out.
 - **Theming:**
-  - Dark page `#111`, cards `#1A1A1A`, accent mint `#AAFFAA` (the default preset's tip and inner-line color), "Radium **2**" title with the 2 in mint.
+  - Dark page `#111`, cards `#1A1A1A`, accent mint `#AAFFAA` (the Classic preset's tip color and the default's inner-line color), "Radium **2**" title with the 2 in mint.
   - The page is a `data:` URL built in `config.js`, so nothing is hosted.
 - **Changes Sterling asked for, with dates:**
   - 2026-10-13: the large-overlay option was missing on the Pebble Round 2. `index.js` never told the page it was on gabbro. Fixed, and the size choice became Small / Medium / Large on emery and gabbro.

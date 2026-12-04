@@ -218,22 +218,25 @@ static void prv_default_settings(void) {
   s_settings.BackgroundColor = GColorBlack;
   s_settings.OverlayColor    = GColorBlack;
 #if defined(PBL_COLOR)
-  // Radium preset: green lit, dark-green dim, mint-green tips
+  // The Radium preset (the default from v2.4; it was called Radium+ before): green hours and battery,
+  // cyan minutes and steps, each over a dark shade of its own color; white tips, like the time; mint
+  // inner info lines (day and date) and pale cyan outer ones. Keep in step with the 'Radium' preset in
+  // config.js. The original all-green look is the 'Classic' preset.
   s_settings.TimeColor         = GColorWhite;
-  s_settings.LitHourColor      = GColorGreen;
-  s_settings.LitMinuteColor    = GColorGreen;
+  s_settings.LitHourColor      = GColorGreen;          // #00FF00
+  s_settings.LitMinuteColor    = GColorCyan;           // #00FFFF
   s_settings.LitBatteryColor   = GColorGreen;
-  s_settings.LitStepsColor     = GColorGreen;
-  s_settings.DimHourColor      = GColorDarkGreen;
-  s_settings.DimMinuteColor    = GColorDarkGreen;
+  s_settings.LitStepsColor     = GColorCyan;
+  s_settings.DimHourColor      = GColorDarkGreen;      // #005500
+  s_settings.DimMinuteColor    = GColorMidnightGreen;  // #005555
   s_settings.DimBatteryColor   = GColorDarkGreen;
-  s_settings.DimStepsColor     = GColorDarkGreen;
-  s_settings.HourTipColor      = GColorMintGreen;
-  s_settings.MinuteTipColor    = GColorMintGreen;
-  s_settings.Line1Color        = GColorGreen;
-  s_settings.Line2Color        = GColorMintGreen;
+  s_settings.DimStepsColor     = GColorMidnightGreen;
+  s_settings.HourTipColor      = GColorWhite;
+  s_settings.MinuteTipColor    = GColorWhite;
+  s_settings.Line1Color        = GColorCeleste;        // #AAFFFF
+  s_settings.Line2Color        = GColorMintGreen;      // #AAFFAA
   s_settings.Line3Color        = GColorMintGreen;
-  s_settings.Line4Color        = GColorGreen;
+  s_settings.Line4Color        = GColorCeleste;
 #else
   s_settings.TimeColor         = GColorWhite;
   s_settings.LitHourColor      = GColorWhite;

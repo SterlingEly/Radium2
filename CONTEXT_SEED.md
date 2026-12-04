@@ -172,15 +172,14 @@ typedef struct {
 
 ---
 
-## 8. PRESET SYSTEM (40 presets, 5 rows × 8)
+## 8. PRESET SYSTEM (32 presets, 4 rows × 8; since 2026-12-04)
 
-**Dark (0–7):** Radium, Ember, Cobalt, Slate, Radium+, Crimson, Ocean, Volt  
-**Dark+ (8–15):** Dusk, Horizon, Reactor, Venom, Blossom, Solar, Aurora, Neon  
-**Light (16–23):** Paper, Jade, Sapphire, Ruby, Mint, Rose, Sky, Sepia  
-**Color (24–31):** Teal, Flame, Plum, Forest, Midnight, Cinnabar, Ultraviolet, Ash  
-**Special (32–39):** Hearth, Boreal, GoldEye, Viper, Inferno, Cosmos, Triadic, Rainbow
+**Dark (0–7):** Scarlet, Ember, Volt, Classic, Radium, Cobalt, Violet, Slate  
+**Light (8–15):** Ruby, Amber, Sepia, Jade, Sapphire, Lavender, Rose, Paper  
+**Color (16–23):** Crimson, Flame, Solar, Forest, Teal, Sky, Midnight, Plum  
+**Special (24–31):** Inferno, Rainbow, GoldEye, Poison, Aurora, Ocean, Neon, Prism
 
-All presets define all 12 color slots.
+All presets define all 17 color slots. Radium (green hours, cyan minutes, white tips) is the default. This list was out of date before 2026-12-04; `config.js` is the source of truth.
 
 ---
 

@@ -98,6 +98,7 @@ Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Built for all seven 
 ### Changes to the live copy when v2.4 ships
 - FEATURES: replace "Two info overlay sizes for new Pebbles: Small and Large (Large default on Pebble Time 2 and Round 2)" with "Three info overlay sizes on Pebble Time 2 and Round 2: Small, Medium and Large (Large is the default on Round 2, Medium on Time 2)"
 - FEATURES: add the new info fields and pace features listed below
+- Description and FEATURES: "40 color presets" becomes "32 color presets"; "in five rows: Dark, Dark+, Light, Color, Special" becomes "in four rows: Dark, Light, Color, Special"
 - Add the attribution line below
 
 ### Draft release notes
@@ -114,6 +115,7 @@ Bigger overlay, more info, and a pace-aware ring.
 - *(Proposed by Claude 2026-12-04; not reviewed by Sterling.)* Info lines fit themselves: each line shows the longest version that fits the circle, so long lines shorten only when they have to
 - *(Proposed, same note.)* The same info line options as TallBoy, in a tidier grouped list, with new combos for the middle lines (like Temp · UV · AQI) and a °F / °C and miles / km setting
 - *(Proposed, same note.)* The smaller 144×168 Pebbles use the Small overlay
+- *(Proposed, same note.)* New colors: 32 presets in spectrum order, bolder and easier to read on every Pebble. The default is now green hours with cyan minutes; the original all-green look is the Classic preset
 - *(Proposed, same note.)* A new settings page, laid out like TallBoy's. The overlay now defaults to "1 min": the full starburst at rest, and a shake shows the time and info lines for a minute
 
 ### Attribution (required before release)
