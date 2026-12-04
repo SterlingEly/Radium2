@@ -48,7 +48,7 @@ Radium+ was the default's two-channel variant: lit hours and battery green (`#00
 
 ## 2. Color rules that were followed
 
-These rules are written in the header of `config.js`; the presets follow them. The current set dates from 2026-12-04 (Sterling's direction, Claude's wording); the rules before that are kept below for history.
+These rules are written with the presets in the settings kit (`src/pkjs/settings_kit.js`, `THEMES`), which every face shares since 2026-12-04; the presets follow them. The current set dates from 2026-12-04 (Sterling's direction, Claude's wording); the rules before that are kept below for history.
 
 - **Time:** white on dark faces, black on light ones. Everything else is quieter than the time.
 - **Unlit vs lit:** unlit is a shade of the lit color (darker on dark faces, paler on light ones; on a colored background it reads as an engraved track, darker or lighter than the background). It keeps at least 3:1 contrast from lit wherever the 64-color palette allows, because lit against unlit is what makes the time readable on e-paper. Scarlet's minutes and Lavender fall short and rely on their tips.

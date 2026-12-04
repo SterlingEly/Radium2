@@ -10,6 +10,7 @@
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
 ### Colors: 32 presets and a new default (2026-12-04; built 7/7, emulator only)
+- **Shared by every face:** the 32 presets and their rules moved from `config.js` into the settings kit (kit version 2, `THEMES`), so TallBoy, Bar Graph 2 and Monogram offer the same set, each mapped onto its own colors. Radium's page is unchanged (the built page is byte-identical).
 - **The default is now Radium** (it was called Radium+): green hours and battery, cyan minutes and steps, each over a dark shade of its own color, white tips like the time, mint inner info lines and pale cyan outer ones. The old all-green default is the **Classic** preset, with its mint tips. Saved settings are unchanged; a fresh install shows the new default, and the Radium preset applies it.
 - **32 presets in four rows of 8** (Dark, Light, Color, Special), down from 40 in five. Each row runs in spectrum order (red, orange, yellow, green, blue, purple, then a neutral):
   - Dark: Scarlet, Ember, Volt, Classic, Radium, Cobalt, Violet, Slate
@@ -17,7 +18,7 @@ Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 
   - Color: Crimson, Flame, Solar, Forest, Teal, Sky, Midnight, Plum
   - Special: Inferno, Rainbow, GoldEye, Poison, Aurora, Ocean, Neon, Prism
   - Cut: Mint, Dusk, Venom, Reactor, Blossom, Jungle, Ultraviolet, Ash, Boreal, Cosmos, Triadic.
-- **One set of rules** (written in the header of `config.js`): the time is white on dark faces and black on light ones; tips (the current hour and minute) take the time color; unlit is a shade of the lit color, at least 3:1 contrast from lit wherever the 64-color palette allows, for e-paper; info lines are a tint of the theme color, at most two colors (inner pair, outer pair); hours and minutes may sit one step apart in hue, like Radium's green to cyan.
+- **One set of rules** (written with the presets in the shared settings kit (`src/pkjs/settings_kit.js`, `THEMES`)): the time is white on dark faces and black on light ones; tips (the current hour and minute) take the time color; unlit is a shade of the lit color, at least 3:1 contrast from lit wherever the 64-color palette allows, for e-paper; info lines are a tint of the theme color, at most two colors (inner pair, outer pair); hours and minutes may sit one step apart in hue, like Radium's green to cyan.
 - Two presets stay below 3:1 lit vs unlit: Scarlet's minutes (the 2015 design, dark red on darker red) and Lavender. Their white or black tips mark the edge.
 - Checked: all 32 presets drawn on the Pebble Round 2 emulator, the default on all seven. Black & white watches are unchanged (text pure black or white).
 

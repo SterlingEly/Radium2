@@ -33,7 +33,7 @@ Sterling increments the version number **only on official store releases.** Ever
 `master` builds for all seven platforms with SDK 4.47.3 and renders correctly in the emulator, with and without Timeline Quick View (2026-12-03). The items below were written 2026-10-13 and 2026-10-14 without a build; treat each item as unverified until Sterling has run it on a watch. (Sterling began testing the Round 2 / Time 2 builds on the evening of 2026-10-13; results not yet recorded here, except where noted.)
 
 **Settings page and default (2026-12-04, at Sterling's request).** Sterling (2026-12-04): the faces' settings pages should share layout and options "like the siblings they are", themed per face ("radium's settings pages echo the namesake of old school radium watches"); the default for all faces is "the '1 min' setting that defaults to the art/full time at rest and then pulls up the detailed info line views for 1 min upon a shake".
-- `config.js` is built on `src/pkjs/settings_kit.js` (shared with TallBoy; identical copies, kit version in its header). The kit holds the info-line catalog and picker, the page building blocks and the color picker with its cascading group swatches; `config.js` keeps the presets, the color tree and the Radium sections. Section order: Info Display, Info Lines (+ units), Presets, Colors (Display on black & white), Outer Ring, Health. Theme: dark dial, pale green lume (#aaffaa), aged-lume headings.
+- `config.js` is built on `src/pkjs/settings_kit.js` (shared with TallBoy, Bar Graph 2 and Monogram; identical copies, kit version in its header, now 2). The kit holds the info-line catalog and picker, the page building blocks, the color picker with its cascading group swatches, and the 32 color presets every face shares (`THEMES`, named for Radium's slots); `config.js` takes the presets from it as they are, and keeps the color tree and the Radium sections. Section order: Info Display, Info Lines (+ units), Presets, Colors (Display on black & white), Outer Ring, Health. Theme: dark dial, pale green lume (#aaffaa), aged-lume headings.
 - Show labels: On / Off / Shake / 1 min (values unchanged: 0 on, 1 off, 2 shake, 3 one minute).
 - Default `OverlayMode` is `OVERLAY_AUTO` ("1 min") in `prv_default_settings` and pre-checked on the page (it was `OVERLAY_SHAKE`). Saved settings keep their value.
 - Overlay size on the page: emery and gabbro offer Small / Medium / Large; chalk offers Small (default) / Medium, keyed on the SDK platform name (`watchPlatform`), since `index.js` passes chalk as `'color'`. The 144x168 rects offer none (the watch draws Small only).
@@ -131,8 +131,8 @@ SterlingEly/Radium2 (branch: master)
     ├── c/
     │   └── main.c       ← ~84KB, entire watchface C implementation
     └── pkjs/
-        ├── config.js    ← config page: presets, color tree, Radium sections and theme
-        ├── settings_kit.js ← shared with TallBoy: info-line picker, controls, color picker, page shell
+        ├── config.js    ← config page: color tree, Radium sections and theme (presets from the kit)
+        ├── settings_kit.js ← shared with TallBoy, Bar Graph 2, Monogram: info-line picker, controls, color picker, presets, page shell
         └── index.js     ← PebbleKit JS: weather/UV/AQI/solar fetch, settings relay
 tests/
 └── pkjs.test.js         ← phone-side settings tests: node tests/pkjs.test.js
@@ -145,8 +145,8 @@ tests/
 |---|---|
 | `src/c/main.c` | The whole watchface. In order: per-platform geometry and constants; field IDs; persisted structs (`RadiumSettings` at key 8, `SolarCache` at 9, `PaceSettings` at 10, `InfoSettings` at 11, with the pre-v2.4 field conversion) with load/save; state; light-left and UV/AQI freshness helpers; `draw_wedge` (rect tick primitive); pixel-drawn icons (12 px and 16 px sets); compile-time debug rulers; info line forms (`prv_field_forms`) and `draw_info_line` (picks the form that fits `prv_slot_budget`); `draw_layer` (ticks, overlay circle, ring, pace notch, time and info lines); health polling; tick, battery, Bluetooth, AppMessage and shake handlers; init/deinit. |
 | `src/pkjs/index.js` | Phone side. Every 30 min: location, then Open-Meteo forecast (temp, weather code, UV, sunrise/sunset today and tomorrow) and air-quality (US AQI), sent as one AppMessage. Opens the config page and relays its result to the watch; keeps a copy in localStorage. Damaged saved settings or an odd page reply fall back safely (tested by `tests/pkjs.test.js`). |
-| `src/pkjs/settings_kit.js` | The settings kit shared with TallBoy (identical copies): the info-line catalog and `infoSelect`, page building blocks (sections, radios, toggles, color rows, the color tree), `page()` and `dataUrl()`. Change it in one face and copy it to the others. |
-| `src/pkjs/config.js` | Builds the config page as a `data:` URL on the settings kit: 40 presets in five rows, a 64-color picker with cascading group swatches, grouped info-line pickers shared with TallBoy (combos on the inner lines only; options the watch can't show are left out), temperature and distance units, overlay mode/size, ring mode, pace and battery options, step goal. Sections shown depend on the platform string from index.js. |
+| `src/pkjs/settings_kit.js` | The settings kit shared with TallBoy, Bar Graph 2 and Monogram (identical copies; version 2): the info-line catalog and `infoSelect`, page building blocks (sections, radios, toggles, color rows, the color tree), the 32 shared presets (`THEMES`, `THEME_ROWS`), `page()` and `dataUrl()`. Change it in one face and copy it to the others. |
+| `src/pkjs/config.js` | Builds the config page as a `data:` URL on the settings kit: the kit's 32 presets in four rows, a 64-color picker with cascading group swatches, grouped info-line pickers shared with TallBoy (combos on the inner lines only; options the watch can't show are left out), temperature and distance units, overlay mode/size, ring mode, pace and battery options, step goal. Sections shown depend on the platform string from index.js. |
 | `package.json` | Manifest: UUID, 39 message keys, 7 target platforms, Health/Location/Internet permissions. `version` lags the store (2.3.0 vs live 2.3.1). |
 | `wscript` | Standard SDK build script (CloudPebble generates its own). |
 | `assets/banner.py`, `assets/banner_mockup.py` | Scripts that render the store banner and mockup images (not part of the build). |
@@ -428,7 +428,7 @@ Each row runs in spectrum order (red, orange, yellow, green, blue, purple, neutr
 
 Radium (slot 4, the firmware default in `prv_default_settings()`; called Radium+ before 2026-12-04): green hours/battery over `#005500`, cyan minutes/steps over `#005555`, white tips, info lines `#AAFFFF` outer / `#AAFFAA` inner.
 Classic (slot 3): the original all-green Radium with mint (`#AAFFAA`) tips, the only preset whose tips are not the time color.
-The rules (time white or black, tips = time color, unlit at least 3:1 from lit where the palette allows, info lines at most two tints) are in the header of `config.js` and in `docs/design-history.md` §2.
+The rules (time white or black, tips = time color, unlit at least 3:1 from lit where the palette allows, info lines at most two tints) are with the presets in the settings kit (`THEMES`) and in `docs/design-history.md` §2.
 
 ---
 
