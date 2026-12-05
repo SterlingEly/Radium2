@@ -1,6 +1,8 @@
 # Radium 2 — Store Listing
 
-**Live listing:** https://apps.repebble.com/radium-2_69a6531826cc4f0009c65926 (also on Rebble: https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926)
+**Live listing:** Pebble App Store https://apps.repebble.com/radium-2-radial-bar-graph_69a6531826cc4f0009c65926 · Rebble App Store https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926
+
+**Predecessor:** the original Radium (MicroByte, 2016) is still listed: Pebble App Store https://apps.repebble.com/radium_584b212dce45dc907d00008f · Rebble App Store https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f
 
 > The sections down to "Release Notes" are the **live v2.3.1 listing**. The "NEXT RELEASE (DRAFT)" block at the end is unreleased v2.4 material and is not live.
 
@@ -100,6 +102,9 @@ Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Built for all seven 
 - FEATURES: add the new info fields and pace features listed below
 - Description and FEATURES: "40 color presets" becomes "32 color presets"; "in five rows: Dark, Dark+, Light, Color, Special" becomes "in four rows: Dark, Light, Color, Special"
 - Add the attribution line below
+- Credits: add a link to the original Radium's listing after the three credit lines, so the listing points to its predecessor (Sterling asked for this 2026-12-05). Suggested text:
+  `The original Radium (2016) is still on the store: https://apps.repebble.com/radium_584b212dce45dc907d00008f`
+  The live listing can be edited before v2.4 ships if Sterling prefers; this is the only change it needs.
 
 ### Draft release notes
 

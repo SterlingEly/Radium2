@@ -6,7 +6,7 @@
 
 > **Technical contributors and AI collaborators:** Read [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) before making any code changes. It contains the authoritative architecture, constants, platform table, build rules, and known traps for this project.
 
-**Status:** v2.3.1 is live on the Rebble and Repebble stores. v2.4 is in development on `master` (see [In development](#in-development-v24)).
+**Status:** v2.3.1 is live on the Pebble App Store and the Rebble App Store (links under [Store](#store)). v2.4 is in development on `master` (see [In development](#in-development-v24)).
 
 ---
 
@@ -119,7 +119,7 @@ The concept was designed for the Pebble Time Round: a radial bar graph where fil
 Mathew Reiss built the first prototype the day the concept was posted. GitHub: [MathewReiss/radium](https://github.com/MathewReiss/radium). This repository is a fork of it, and the prototype's commits are kept in its history.
 
 **2015–2016 — Implementation and v1.0 release (MicroByte)**
-MicroByte carried the implementation forward, and Radium v1.0 was released in December 2016.
+MicroByte carried the implementation forward, and Radium v1.0 was released in December 2016. The original Radium is still listed: [Pebble App Store](https://apps.repebble.com/radium_584b212dce45dc907d00008f) · [Rebble App Store](https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f). MicroByte's v1.0 source code has not been published; the only public Radium code from that era is Mathew Reiss's prototype above.
 
 **March 2026 — Radium 2 (Sterling Ely and Claude)**
 Rebuilt, updated and improved: a full rebuild for all modern Pebble platforms. Adds color customization, 40 presets, 24h mode, 4 configurable info lines, live weather, solar ring, and health metrics.
@@ -128,8 +128,15 @@ Rebuilt, updated and improved: a full rebuild for all modern Pebble platforms. A
 
 ## Store
 
-- **Rebble:** https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926
-- **Repebble:** https://apps.repebble.com/radium-2_69a6531826cc4f0009c65926
+Radium 2:
+
+- **Pebble App Store:** https://apps.repebble.com/radium-2-radial-bar-graph_69a6531826cc4f0009c65926
+- **Rebble App Store:** https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926
+
+The original Radium (MicroByte, 2016):
+
+- **Pebble App Store:** https://apps.repebble.com/radium_584b212dce45dc907d00008f
+- **Rebble App Store:** https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f
 
 ---
 

@@ -20,8 +20,9 @@ The design originated around 2015 (Sterling Ely). First implemented by MathewRei
 | | |
 |---|---|
 | Live (public) version | v2.3.1 |
-| Store (Rebble) | https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926 |
-| Store (Repebble) | https://apps.repebble.com/radium-2_69a6531826cc4f0009c65926 (compatibility route also works: https://apps.repebble.com/69a6531826cc4f0009c65926) |
+| Store (Pebble App Store) | https://apps.repebble.com/radium-2-radial-bar-graph_69a6531826cc4f0009c65926 (older routes that reach the same listing: https://apps.repebble.com/radium-2_69a6531826cc4f0009c65926 and https://apps.repebble.com/69a6531826cc4f0009c65926) |
+| Store (Rebble App Store) | https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926 |
+| Predecessor: original Radium (MicroByte, 2016) | Pebble App Store https://apps.repebble.com/radium_584b212dce45dc907d00008f · Rebble App Store https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f · source not public (see Related Projects) |
 | Repo | https://github.com/SterlingEly/Radium2 (branch: `master`) |
 | Next public version | **v2.4** — unreleased work is on `master` (below) |
 | GitHub releases | v2.1, v2.2, v2.3, v2.3.1 (v2.3.1 release created 2026-09-28 on commit `91eda9f`) |
@@ -620,7 +621,8 @@ Before shipping any new version:
 | BarGraph2 | https://github.com/SterlingEly/BarGraph2 | Sibling watchface; rebuilds Sterling's original 2013 bar graph design |
 | Monogram | https://github.com/SterlingEly/Monogram | Sibling watchface scaffolded from this repo; custom monogram-style digits. **Deferred 2026-10-24** (TallBoy on round covers about 90% of the intent; repo kept; revival only by branching off TallBoy) |
 | PixelSampler | https://github.com/SterlingEly/PixelSampler | Developer reference tool for Pebble fonts, colors and hardware capabilities (its hardware table is the best-sourced platform reference) |
-| radium (v1) | https://github.com/MathewReiss/radium | Original Radium v1 implementation (2016) |
+| radium (prototype) | https://github.com/MathewReiss/radium | Mathew Reiss's December 2015 prototype; this repo's fork parent. MicroByte's 2016 v1.0, the version that shipped, was never published as source |
+| Radium (v1.0, store) | https://apps.repebble.com/radium_584b212dce45dc907d00008f · https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f | The original Radium listing (MicroByte, December 2016), still live on both stores |
 
 ---
 
@@ -629,8 +631,11 @@ Before shipping any new version:
 | Resource | URL |
 |----------|-----|
 | GitHub repo | https://github.com/SterlingEly/Radium2 |
-| Rebble store | https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926 |
-| Repebble store | https://apps.repebble.com/radium-2_69a6531826cc4f0009c65926 |
+| Pebble App Store (Radium 2) | https://apps.repebble.com/radium-2-radial-bar-graph_69a6531826cc4f0009c65926 |
+| Rebble App Store (Radium 2) | https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926 |
+| Pebble App Store (original Radium) | https://apps.repebble.com/radium_584b212dce45dc907d00008f |
+| Rebble App Store (original Radium) | https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f |
+| Original prototype source | https://github.com/MathewReiss/radium |
 | Open-Meteo forecast API | https://open-meteo.com/en/docs |
 | Open-Meteo air-quality API | https://open-meteo.com/en/docs/air-quality-api |
 | Pebble system fonts (LECO_60 availability) | https://developer.repebble.com/guides/app-resources/system-fonts/ |
@@ -650,6 +655,8 @@ Before shipping any new version:
 ---
 
 ## Last Updated
+
+2026-12-05 (Claude) - Store links: Radium 2's Pebble App Store link moved to its current page (`radium-2-radial-bar-graph_…`; the older routes still reach it), and the original Radium's Pebble and Rebble listings added as the predecessor in Current Status, Related Projects, External Links, README and STORE_LISTING (plus a draft credit line for the live listing). Related Projects now says `MathewReiss/radium` is the 2015 prototype and that MicroByte's shipped v1.0 has no public source. Docs only.
 
 2026-12-03 (code pass, Claude) - comments-only commit (`b822e67`) and one cleanup commit (`48f2e26`, an unused rect-only `tick_thick` assignment); added Code map, "Current state and next steps", and earlier rejected approaches. Not built in that pass; built 7/7 with SDK 4.47.3 later that day.
 
