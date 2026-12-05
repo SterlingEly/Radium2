@@ -656,6 +656,8 @@ Before shipping any new version:
 
 ## Last Updated
 
+2026-12-05 (Claude) - Live Radium 2 listing edited (description only, on Sterling's yes; no new build): credits now say the MathewReiss prototype was 2015 and MicroByte completed it in 2016, and a line links the original Radium's listing. STORE_LISTING.md's live copy matches.
+
 2026-12-05 (Claude) - Store links: Radium 2's Pebble App Store link moved to its current page (`radium-2-radial-bar-graph_…`; the older routes still reach it), and the original Radium's Pebble and Rebble listings added as the predecessor in Current Status, Related Projects, External Links, README and STORE_LISTING (plus a draft credit line for the live listing). Related Projects now says `MathewReiss/radium` is the 2015 prototype and that MicroByte's shipped v1.0 has no public source. Docs only.
 
 2026-12-03 (code pass, Claude) - comments-only commit (`b822e67`) and one cleanup commit (`48f2e26`, an unused rect-only `tick_thick` assignment); added Code map, "Current state and next steps", and earlier rejected approaches. Not built in that pass; built 7/7 with SDK 4.47.3 later that day.

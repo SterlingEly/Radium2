@@ -45,8 +45,11 @@ Pebble Classic/Steel · Pebble Time/Steel · Pebble Time Round · Pebble 2 · Pe
 
 ---
 2015: Original Radium design by Sterling Ely
-2016: Prototype implementation by MathewReiss; completed by MicroByte
+2015: Prototype implementation by MathewReiss
+2016: Completed by MicroByte
 2026: Radium 2 rebuilt by Sterling Ely & Claude (Anthropic)
+
+The original Radium (2016) is still on the store: https://apps.repebble.com/radium_584b212dce45dc907d00008f
 
 Feedback is appreciated: please hit me up at @sterlingely on Twitter/X with any bugs or feature requests!
 
@@ -102,9 +105,6 @@ Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Built for all seven 
 - FEATURES: add the new info fields and pace features listed below
 - Description and FEATURES: "40 color presets" becomes "32 color presets"; "in five rows: Dark, Dark+, Light, Color, Special" becomes "in four rows: Dark, Light, Color, Special"
 - Add the attribution line below
-- Credits: add a link to the original Radium's listing after the three credit lines, so the listing points to its predecessor (Sterling asked for this 2026-12-05). Suggested text:
-  `The original Radium (2016) is still on the store: https://apps.repebble.com/radium_584b212dce45dc907d00008f`
-  The live listing can be edited before v2.4 ships if Sterling prefers; this is the only change it needs.
 
 ### Draft release notes
 
