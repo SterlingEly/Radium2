@@ -13,6 +13,9 @@
 //   * settings saved by a pre-v2.4 page get the v2.4 info line IDs and a TempUnit.
 //   * the weather/AQI fetch, with canned API replies: missing values are left out
 //     rather than sent as 0, real zeroes go through, and failed replies send nothing.
+//   * a request that times out counts as failed, so the other reply is still sent;
+//   * sunrise/sunset come as Unix seconds (timeformat=unixtime) and are sent only as a coherent set;
+//   * a send error with an odd shape is logged without throwing.
 // ============================================================
 var assert = require('assert');
 var fs = require('fs');
@@ -86,13 +89,16 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(oldF.opened[0].settings)),
   { Line1Field: 4, Line2Field: 0, Line3Field: 8, Line4Field: 16, TempUnit: 0 });
 
 // 5. The environment fetch, with a fake location and canned API replies (no network). fetchEnvironment makes
-//    two requests (forecast, then AQI) and sends ONE message; each case gives the two replies in that order.
-function env(forecast, aqi) {
-  var replies = [forecast, aqi], sent = [];
+//    two requests side by side (forecast and AQI) and sends ONE message once both have settled. The fake
+//    XHR picks its reply by URL, so the cases don't depend on which request starts first. A reply of
+//    { timeout: true } fires ontimeout instead of onload, as a stalled request would after FETCH_TIMEOUT_MS.
+function env(forecast, aqi, urls) {
+  var sent = [];
   function XHR() {}
-  XHR.prototype.open = function () {};
+  XHR.prototype.open = function (method, url) { this.url = url; if (urls) urls.push(url); };
   XHR.prototype.send = function () {
-    var r = replies.shift();
+    var r = this.url.indexOf('air-quality') >= 0 ? aqi : forecast;
+    if (r.timeout) { this.ontimeout(); return; }
     this.status = r.status || 200;
     this.responseText = typeof r.body === 'string' ? r.body : JSON.stringify(r.body);
     this.onload();
@@ -118,13 +124,55 @@ assert.deepStrictEqual(env({ body: { current: { temperature_2m: 0, weather_code:
 assert.deepStrictEqual(env({ status: 500, body: { current: { uv_index: 5 } } }, { body: { current: { us_aqi: 42 } } }),
   [{ AqiIndex: 42 }]);
 assert.deepStrictEqual(env({ body: '{bad' }, { status: 429, body: { current: { us_aqi: 42 } } }), []);
+// A request that times out counts as failed: the other reply is still sent, whichever one stalled.
+assert.deepStrictEqual(env({ timeout: true }, { body: { current: { us_aqi: 42 } } }), [{ AqiIndex: 42 }]);
+assert.deepStrictEqual(env({ body: { current: { uv_index: 3 } } }, { timeout: true }), [{ UvIndex: 3 }]);
+assert.deepStrictEqual(env({ timeout: true }, { timeout: true }), []);
+// The forecast asks for Unix seconds, so the phone's own time zone never shifts sunrise and sunset.
+var urls = [];
+env({ body: {} }, { body: {} }, urls);
+assert.ok(urls.some(function (u) { return u.indexOf('api.open-meteo.com') >= 0 && u.indexOf('timeformat=unixtime') >= 0; }),
+  'forecast URL asks for timeformat=unixtime');
 // Solar times: a bad pair is left out, a good pair and tomorrow's sunrise go through.
 assert.deepStrictEqual(env({ body: { current: { temperature_2m: 1.49, weather_code: 3 }, daily: { sunrise: ['bad'], sunset: [null] } } },
                            { body: {} }),
   [{ WeatherTempC: 1, WeatherTempF: 35, WeatherCode: 3 }]);
+// Unix seconds, as the API now sends them.
+assert.deepStrictEqual(env({ body: { current: { uv_index: 5.4 },
+                                     daily: { sunrise: [946710000, 946796400], sunset: [946746000] } } }, { body: {} }),
+  [{ UvIndex: 5, SunriseTime: 946710000, SunsetTime: 946746000, SunriseTomorrow: 946796400 }]);
+// Strings with an explicit zone are still accepted (fallback).
 assert.deepStrictEqual(env({ body: { current: { uv_index: 5.4 },
                                      daily: { sunrise: ['2000-01-01T07:00:00Z', '2000-01-02T07:00:00Z'],
                                               sunset: ['2000-01-01T17:00:00Z'] } } }, { body: {} }),
   [{ UvIndex: 5, SunriseTime: 946710000, SunsetTime: 946746000, SunriseTomorrow: 946796400 }]);
+// An incoherent pair (sunset before sunrise) is left out, and so is tomorrow's sunrise on its own.
+assert.deepStrictEqual(env({ body: { daily: { sunrise: [946746000, 946796400], sunset: [946710000] } } },
+                           { body: { current: { us_aqi: 7 } } }), [{ AqiIndex: 7 }]);
+assert.deepStrictEqual(env({ body: { daily: { sunrise: [0, 946796400], sunset: [0] } } }, { body: {} }), []);
+// Tomorrow's sunrise that isn't after today's sunset is dropped; today's pair still goes.
+assert.deepStrictEqual(env({ body: { daily: { sunrise: [946710000, 946700000], sunset: [946746000] } } }, { body: {} }),
+  [{ SunriseTime: 946710000, SunsetTime: 946746000 }]);
+
+// 6. A send error of any shape is logged without throwing (reading err.error.message unguarded threw).
+var sandboxErr = { handlers: {} };
+(function () {
+  var sendFails = [];
+  var sb = {
+    console: { log: function () {} }, setInterval: function () {},
+    navigator: { geolocation: { getCurrentPosition: function () {} } },
+    require: function () { return { buildUrl: function () { return ''; } }; },
+    localStorage: { getItem: function () { return null; }, setItem: function () {} },
+    Pebble: {
+      addEventListener: function (name, fn) { sandboxErr.handlers[name] = fn; },
+      getActiveWatchInfo: function () { return { platform: 'basalt' }; },
+      openURL: function () {},
+      sendAppMessage: function (m, ok, fail) { [undefined, {}, { error: null }, 'nack'].forEach(function (e) { sendFails.push(e); fail(e); }); }
+    }
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/pkjs/index.js'), 'utf8'), sb);
+  sandboxErr.handlers.webviewclosed({ response: encodeURIComponent(JSON.stringify({ TempUnit: 0 })) });
+  assert.strictEqual(sendFails.length, 4);
+})();
 
 console.log('Radium 2 pkjs tests passed');

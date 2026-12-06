@@ -206,6 +206,10 @@ module.exports = {
       // Colors go too on black & white watches (the watch ignores them there), except the two that only exist in color.
       +   'for(var k in c)s[k]=K.int(c[k]);'
       +   'if(!document.querySelector(\'input[name="dunit"]\'))delete s.DistUnit;'
+      // A switch the page didn't draw (pace options on aplite, pace color on black & white) would read as 0 and turn
+      // the watch's own value off; leave it out instead so the watch keeps what it has.
+      +   'if(!document.getElementById("PaceColor"))delete s.PaceColor;'
+      +   'if(!document.getElementById("PaceMarker"))delete s.PaceMarker;'
       +   'if(!IS_COLOR){delete s.PaceMarkerColor;delete s.BattColorOverride;}'
       +   'K.close(s);}'
       + 'K.paintAll();';

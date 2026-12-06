@@ -25,29 +25,48 @@ var Settings = require('./config');
 //
 // Attribution: air-quality data is CAMS ENSEMBLE via Open-Meteo -- credit it in store/README copy.
 // ============================================================
+// How long one request may take before it counts as failed. Without a deadline a request that never answers
+// (a stalled connection fires neither onload nor onerror) would hold back the whole update.
+var FETCH_TIMEOUT_MS = 15000;
+
+// GET url and parse it as JSON. Calls exactly one of onOk(data) or onFail(reason), once, whatever happens:
+// a non-2xx status, a body that is not a JSON object, a network error or the timeout all count as failures.
 function getJSON(url, onOk, onFail) {
+  var settled = false;
+  function finish(fn, arg) { if (settled) return; settled = true; fn(arg); }
   var xhr = new XMLHttpRequest();
   xhr.onload = function() {
     // An error reply (rate limit, server error) can still be JSON; treat it as a failure, not as data.
-    if (this.status < 200 || this.status >= 300) { onFail('HTTP ' + this.status); return; }
+    if (this.status < 200 || this.status >= 300) { finish(onFail, 'HTTP ' + this.status); return; }
     var data;
-    try { data = JSON.parse(this.responseText); } catch (e) { onFail('parse: ' + e); return; }
-    if (!data || typeof data !== 'object') { onFail('not an object'); return; }
-    onOk(data);
+    try { data = JSON.parse(this.responseText); } catch (e) { finish(onFail, 'parse: ' + e); return; }
+    if (!data || typeof data !== 'object') { finish(onFail, 'not an object'); return; }
+    finish(onOk, data);
   };
-  xhr.onerror = function() { onFail('network error'); };
+  xhr.onerror = function() { finish(onFail, 'network error'); };
+  xhr.ontimeout = function() { finish(onFail, 'timeout'); };
   xhr.open('GET', url);
+  xhr.timeout = FETCH_TIMEOUT_MS;   // set after open(): some engines reject it before
   xhr.send();
+}
+
+// The text of a PebbleKit send error. The error object is not always shaped the same way, so never assume
+// e.error.message exists (reading it unguarded threw inside the error handler).
+function sendErrorText(e) {
+  return (e && e.error && e.error.message) ? e.error.message : JSON.stringify(e);
 }
 
 // A real number (not null, missing, NaN or a string). The API sends null for a value it doesn't have, and
 // Math.round(null) is 0, which would show as a real 0 degrees or 0 AQI on the watch.
 function isNumber(v) { return typeof v === 'number' && isFinite(v); }
 
-// values[i] as a Unix time in seconds, or 0 when it is missing or not a date. Open-Meteo returns local ISO
-// strings like "2026-04-07T06:23" (timezone=auto), which Date.parse reads as phone-local time.
+// values[i] as a Unix time in seconds, or 0 when it is missing or not a time. The forecast is requested with
+// timeformat=unixtime, so the API sends plain seconds. (Its default, local strings like "2026-04-07T06:23" with
+// no offset, would be read by Date.parse in the PHONE's time zone, which is wrong whenever the phone's zone differs
+// from the location's: travel, a VPN, a manually set zone.) A string is still accepted, as a fallback.
 function timestamp(values, i) {
   var v = values && values[i];
+  if (typeof v === 'number') return (isFinite(v) && v > 0) ? Math.round(v) : 0;
   if (typeof v !== 'string' || !v) return 0;
   var t = Date.parse(v);
   return isFinite(t) ? Math.round(t / 1000) : 0;
@@ -67,9 +86,14 @@ function addForecast(msg, data) {
   // UV 0 is a real reading (night); leave it out only when the API gave nothing.
   if (isNumber(current.uv_index) && current.uv_index >= 0) msg.UvIndex = Math.round(current.uv_index);
   // Solar ring: today's sunrise and sunset as a pair, plus tomorrow's sunrise when present.
+  // The watch uses these only as a set, so send them only when they make sense together: sunset after sunrise,
+  // and tomorrow's sunrise after today's sunset. Tomorrow's sunrise alone (no usable pair for today) is not sent:
+  // the watch would treat it as a full set and show a false night on a zero-length day.
   var rise = timestamp(daily.sunrise, 0), set = timestamp(daily.sunset, 0), riseTom = timestamp(daily.sunrise, 1);
-  if (rise > 0 && set > 0) { msg.SunriseTime = rise; msg.SunsetTime = set; }
-  if (riseTom > 0) msg.SunriseTomorrow = riseTom;
+  if (rise > 0 && set > rise) {
+    msg.SunriseTime = rise; msg.SunsetTime = set;
+    if (riseTom > set) msg.SunriseTomorrow = riseTom;
+  }
 }
 
 // Copies the US AQI (0-500) into msg when the reply has one.
@@ -92,6 +116,7 @@ function fetchEnvironment() {
         + '&daily=sunrise,sunset'
         + '&temperature_unit=celsius'
         + '&timezone=auto'
+        + '&timeformat=unixtime'   // sunrise/sunset as plain seconds; see timestamp()
         + '&forecast_days=2';
 
       var aqiUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality'
@@ -100,32 +125,33 @@ function fetchEnvironment() {
         + '&current=us_aqi'
         + '&timezone=auto';
 
-      // The one AppMessage, sent after both requests have finished, and only if either brought something.
-      function send() {
+      // The one AppMessage, sent after both requests have settled (answered, failed or timed out), and only if
+      // either brought something. The two run side by side, so a slow forecast never holds back the AQI.
+      var pending = 2;
+      function settle() {
+        if (--pending > 0) return;
         if (!Object.keys(msg).length) return;
         Pebble.sendAppMessage(msg, function() {
           console.log('Environment sent: ' + JSON.stringify(msg));
         }, function(e) {
-          console.log('Environment send error: ' + (e && e.error ? e.error.message : e));
-        });
-      }
-
-      function fetchAqi() {
-        getJSON(aqiUrl, function(d) {
-          addAqi(msg, d);
-          send();
-        }, function(err) {
-          console.log('AQI fetch error: ' + err);
-          send();
+          console.log('Environment send error: ' + sendErrorText(e));
         });
       }
 
       getJSON(forecastUrl, function(data) {
         addForecast(msg, data);
-        fetchAqi();
+        settle();
       }, function(err) {
         console.log('Forecast fetch error: ' + err);
-        fetchAqi();
+        settle();
+      });
+
+      getJSON(aqiUrl, function(d) {
+        addAqi(msg, d);
+        settle();
+      }, function(err) {
+        console.log('AQI fetch error: ' + err);
+        settle();
       });
     },
     function(err) {
@@ -216,7 +242,7 @@ Pebble.addEventListener('webviewclosed', function(e) {
     Pebble.sendAppMessage(settings, function() {
       console.log('Settings sent successfully');
     }, function(err) {
-      console.log('Error sending settings: ' + err.error.message);
+      console.log('Error sending settings: ' + sendErrorText(err));
     });
   }
 });
