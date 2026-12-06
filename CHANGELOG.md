@@ -9,6 +9,16 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Review fixes, batch 1 (2026-12-06; tested in `tests/pkjs.test.js`, built 7/7, emulator only)
+From the 2026-12-05 peer review. No version bump; behavior changes only where something was wrong.
+- **Weather words:** showers (WMO 80-82) read "rainy", snow showers (85-86) "snowy", thunderstorms (95-99) "stormy" and overcast (3) "cloudy".
+- **Sunrise and sunset in the right zone:** the forecast is asked for with `timeformat=unixtime`, so a phone set to another zone (travel, VPN) no longer shifts the times.
+- **No false night:** the solar ring and "til sunrise" need a coherent set (today's sunrise, then sunset, then tomorrow's sunrise). A tomorrow-only sunrise used to pass the check and show night at noon; the phone now sends only a coherent set, the watch checks it again, and saves whenever any solar value arrives.
+- **Fetches can't hang:** the forecast and air quality run side by side through one `getJSON` helper with a 15 s timeout, an error handler and a status check, and go to the watch in one message once both have finished. A send error of any shape is logged without throwing.
+- **Pace settings kept:** the aplite and black & white settings pages no longer send 0 for the pace switches they don't draw, which turned them off on every Save.
+- **Quiet Time:** no disconnect buzz while Quiet Time is on.
+- **Fewer flash writes:** settings are saved only when a settings key arrives, not on every weather message.
+
 ### Weather fetch: bad replies no longer show as 0° (2026-12-04; tested in `tests/pkjs.test.js`)
 - **A failed or partial forecast reply is skipped, not sent.** `index.js` used to send whatever the weather reply held, so a missing temperature (`null`) reached the watch as **0°**, and an error page (HTTP 429 or 500) could be parsed as data. Now `getJSON` treats a non-2xx reply or a reply that isn't a JSON object as a failure, and each value goes to the watch only when it is a real number: temperature and weather code together, UV when 0 or more, sunrise and sunset only as a pair, tomorrow's sunrise on its own. If nothing usable came back, no message is sent and the watch keeps its last good values.
 - The forecast and the air-quality fetches stay independent: one failing doesn't drop the other.

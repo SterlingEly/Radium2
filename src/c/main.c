@@ -469,11 +469,13 @@ static void prv_load_solar(void) {
   }
 }
 
-// True if any solar data is cached, even if stale.
+// True if a usable set of solar times is cached, even if stale.
 // Used for ring and info line display -- show plausible old data rather than
 // going dark. Sunrise times drift only ~1min/day so missed days are negligible.
+// "Usable" means the three times are in order: sunrise, then sunset, then tomorrow's sunrise. A tomorrow-only set
+// (today's pair missing) would otherwise read as a zero-length day and show a false night and an empty solar ring.
 static bool prv_solar_present(void) {
-  return s_sunrise_tomorrow > 0;
+  return s_sunrise > 0 && s_sunset > s_sunrise && s_sunrise_tomorrow > s_sunset;
 }
 
 // Roll a cached sunrise/sunset window forward one day at a time until "tomorrow's sunrise"
@@ -1028,14 +1030,19 @@ static void prv_fmt_dist(char *buf, size_t len) {
 }
 #endif
 
-// WMO weather code -> a short word for the weather option (TallBoy's words).
+// WMO weather code -> a short word for the weather option (TallBoy uses the same table).
+// The codes are grouped, not continuous, so each group is named on its own: 80-82 are rain SHOWERS and 85-86 snow
+// showers, not storms; only 95-99 are thunderstorms. Codes outside these groups show no word.
 static const char *prv_weather_word(int code) {
-  if (code == 0)  return "clear";
-  if (code <= 3)  return "partly cloudy";
-  if (code <= 48) return "foggy";
-  if (code <= 69) return "rainy";
-  if (code <= 79) return "snowy";
-  if (code <= 99) return "stormy";
+  if (code == 0)                return "clear";
+  if (code == 1 || code == 2)   return "partly cloudy";
+  if (code == 3)                return "cloudy";           // overcast
+  if (code == 45 || code == 48) return "foggy";
+  if (code >= 51 && code <= 67) return "rainy";            // drizzle, rain, freezing rain
+  if (code >= 71 && code <= 77) return "snowy";            // snow, snow grains
+  if (code >= 80 && code <= 82) return "rainy";            // rain showers
+  if (code >= 85 && code <= 86) return "snowy";            // snow showers
+  if (code >= 95 && code <= 99) return "stormy";           // thunderstorm, with or without hail
   return NULL;
 }
 
@@ -2150,62 +2157,68 @@ static void battery_handler(BatteryChargeState state) {
 }
 
 // Bluetooth (phone connection) changes: double vibe on disconnect; the BT info line shows a rune while disconnected.
+// The buzz respects Quiet Time (the watch's do-not-disturb), as the system's own alerts do: a phone that drops off
+// overnight shouldn't wake anyone. The rune still shows.
 static void bt_handler(bool connected) {
   s_bt_connected = connected;
-  if (!connected) vibes_double_pulse();
+  if (!connected && !quiet_time_is_active()) vibes_double_pulse();
   layer_mark_dirty(s_canvas_layer);
 }
 
 // One handler for both message sources: the config page (all settings keys) and the phone's environment fetch
-// (weather, solar, UV, AQI). Any key may be absent; only keys present are applied. Settings are re-saved every time.
+// (weather, solar, UV, AQI). Any key may be absent; only keys present are applied. Each persist blob is written only
+// when one of its own keys arrived, so the half-hourly weather update doesn't rewrite the settings in flash.
 static void inbox_received(DictionaryIterator *iter, void *context) {
   Tuple *t;
+  // Set when any key of the main settings blob arrives (the config page sends them all; the weather fetch none).
+  bool settings_changed = false;
   t = dict_find(iter, MESSAGE_KEY_BackgroundColor);
-  if (t) s_settings.BackgroundColor = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.BackgroundColor = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_OverlayColor);
-  if (t) s_settings.OverlayColor    = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.OverlayColor    = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_TimeColor);
-  if (t) s_settings.TimeColor       = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.TimeColor       = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_LitHourColor);
-  if (t) s_settings.LitHourColor    = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.LitHourColor    = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_LitMinuteColor);
-  if (t) s_settings.LitMinuteColor  = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.LitMinuteColor  = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_LitBatteryColor);
-  if (t) s_settings.LitBatteryColor = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.LitBatteryColor = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_LitStepsColor);
-  if (t) s_settings.LitStepsColor   = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.LitStepsColor   = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_DimHourColor);
-  if (t) s_settings.DimHourColor    = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.DimHourColor    = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_DimMinuteColor);
-  if (t) s_settings.DimMinuteColor  = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.DimMinuteColor  = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_DimBatteryColor);
-  if (t) s_settings.DimBatteryColor = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.DimBatteryColor = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_DimStepsColor);
-  if (t) s_settings.DimStepsColor   = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.DimStepsColor   = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_HourTipColor);
-  if (t) s_settings.HourTipColor    = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.HourTipColor    = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_MinuteTipColor);
-  if (t) s_settings.MinuteTipColor  = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.MinuteTipColor  = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_Line1Color);
-  if (t) s_settings.Line1Color      = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.Line1Color      = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_Line2Color);
-  if (t) s_settings.Line2Color      = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.Line2Color      = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_Line3Color);
-  if (t) s_settings.Line3Color      = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.Line3Color      = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_Line4Color);
-  if (t) s_settings.Line4Color      = GColorFromHEX(t->value->int32);
+  if (t) { s_settings.Line4Color      = GColorFromHEX(t->value->int32); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_Line1Field);
-  if (t) s_settings.Line1Field      = (int)t->value->int32;
+  if (t) { s_settings.Line1Field      = (int)t->value->int32; settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_Line2Field);
-  if (t) s_settings.Line2Field      = (int)t->value->int32;
+  if (t) { s_settings.Line2Field      = (int)t->value->int32; settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_Line3Field);
-  if (t) s_settings.Line3Field      = (int)t->value->int32;
+  if (t) { s_settings.Line3Field      = (int)t->value->int32; settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_Line4Field);
-  if (t) s_settings.Line4Field      = (int)t->value->int32;
+  if (t) { s_settings.Line4Field      = (int)t->value->int32; settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_StepGoal);
-  if (t) s_settings.StepGoal        = (int)t->value->int32;
+  if (t) { s_settings.StepGoal        = (int)t->value->int32; settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_OverlayMode);
   if (t) {
+    settings_changed = true;
     s_settings.OverlayMode = (int)t->value->int32;
     if (s_overlay_timer) { app_timer_cancel(s_overlay_timer); s_overlay_timer = NULL; }
     if (s_settings.OverlayMode == OVERLAY_AUTO) {
@@ -2216,13 +2229,13 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     }
   }
   t = dict_find(iter, MESSAGE_KEY_OverlaySize);
-  if (t) s_settings.OverlaySize = (int)t->value->int32;
+  if (t) { s_settings.OverlaySize = (int)t->value->int32; settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_InvertBW);
-  if (t) s_settings.InvertBW    = (t->value->int32 == 1);
+  if (t) { s_settings.InvertBW    = (t->value->int32 == 1); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_ShowRing);
-  if (t) s_settings.ShowRing    = (t->value->int32 == 1);
+  if (t) { s_settings.ShowRing    = (t->value->int32 == 1); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_RingMode);
-  if (t) s_settings.RingMode    = (int)t->value->int32;
+  if (t) { s_settings.RingMode    = (int)t->value->int32; settings_changed = true; }
 
   // Pace options live in their own persist blob
   bool pace_changed = false;
@@ -2244,13 +2257,15 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if (t) { s_info.DistKm = (t->value->int32 == 1); info_changed = true; }
   if (info_changed) prv_save_info();
 
+  // Solar times: saved whenever any of them arrived, so the cache never lags what's in memory.
+  bool solar_changed = false;
   t = dict_find(iter, MESSAGE_KEY_SunriseTime);
-  if (t) s_sunrise          = (time_t)t->value->int32;
+  if (t) { s_sunrise          = (time_t)t->value->int32; solar_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_SunsetTime);
-  if (t) s_sunset           = (time_t)t->value->int32;
+  if (t) { s_sunset           = (time_t)t->value->int32; solar_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_SunriseTomorrow);
-  if (t) s_sunrise_tomorrow = (time_t)t->value->int32;
-  if (s_sunrise != 0) prv_save_solar();
+  if (t) { s_sunrise_tomorrow = (time_t)t->value->int32; solar_changed = true; }
+  if (solar_changed) prv_save_solar();
   t = dict_find(iter, MESSAGE_KEY_WeatherTempF);
   if (t) s_weather_temp_f = (int)t->value->int32;
   t = dict_find(iter, MESSAGE_KEY_WeatherTempC);
@@ -2262,7 +2277,7 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   t = dict_find(iter, MESSAGE_KEY_AqiIndex);
   if (t) { s_aqi = (int)t->value->int32; s_aqi_ts = time(NULL); }
   update_env_fresh();
-  prv_save_settings();
+  if (settings_changed) prv_save_settings();
   layer_mark_dirty(s_canvas_layer);
 }
 
