@@ -49,6 +49,14 @@ module.exports = {
     // 2 Large (regular LECO_60 time). Emery and gabbro offer all three; gabbro defaults to Large, emery to Medium.
     // Chalk offers Small (its default) and Medium, the sizes the watch can draw there. The 144x168 rects draw Small only.
     // ----------------------------------------------------------------
+    // ----------------------------------------------------------------
+    // TIME: the hour on a 12-hour clock. LeadingZero 1 keeps "08:04" (the default), 0 drops the zero and the
+    // time recenters. Same control as TallBoy's page.
+    // ----------------------------------------------------------------
+    var time = K.caption('12-hour time')
+      + K.radios('lzero', [{ label: '08:04', value: 1 }, { label: '8:04', value: 0 }], saved('LeadingZero', 1))
+      + K.note('The clock follows your Pebble\'s 12/24-hour setting. 24-hour time always shows two digits.');
+
     var infoDisplay = K.caption('Show')
       + K.radios('overlay', [{ label: 'On', value: 0 }, { label: 'Off', value: 1 },
                              { label: 'Shake', value: 2 }, { label: '1 min', value: 3 }], saved('OverlayMode', 3))
@@ -158,6 +166,7 @@ module.exports = {
     // The page.
     // ----------------------------------------------------------------
     var body = K.header('Radium', '2')
+      + K.section('Time', time)
       + K.section('Info Display', infoDisplay)
       + K.section('Info Lines', infoLines)
       + (isColorWatch
@@ -202,7 +211,7 @@ module.exports = {
       +   'PaceColor:tog("PaceColor"),PaceMarker:tog("PaceMarker"),BattColorOverride:tog("BattColorOverride"),'
       +   'StepGoal:sel("StepGoal")||10000,'
       +   'Line1Field:sel("Line1Field"),Line2Field:sel("Line2Field"),Line3Field:sel("Line3Field"),Line4Field:sel("Line4Field"),'
-      +   'TempUnit:rad("tunit"),DistUnit:rad("dunit")};'
+      +   'TempUnit:rad("tunit"),DistUnit:rad("dunit"),LeadingZero:rad("lzero")};'
       // Colors go too on black & white watches (the watch ignores them there), except the two that only exist in color.
       +   'for(var k in c)s[k]=K.int(c[k]);'
       +   'if(!document.querySelector(\'input[name="dunit"]\'))delete s.DistUnit;'

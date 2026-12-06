@@ -51,7 +51,8 @@
             "PaceMarkerColor",
             "BattColorOverride",
             "TempUnit",
-            "DistUnit"
+            "DistUnit",
+            "LeadingZero"
         ],
         "projectType": "native",
         "resources": {

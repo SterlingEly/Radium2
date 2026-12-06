@@ -343,6 +343,9 @@ static void prv_load_pace(void) {
 //   TempC:   temperature in Celsius (default Fahrenheit, as TallBoy)
 //   DistKm:  distance in km; the default follows the watch language (miles for en_US, km otherwise), which was the
 //            only rule before v2.4
+//   NoLeadZero: 12-hour clock only: show 8:04 instead of 08:04 (default off: the zero stays). Not a unit, but another
+//            "how the text reads" choice, so it rides in this blob rather than changing RadiumSettings' layout.
+//            Appended after the first release of this blob: an older 3-byte blob loads fine and leaves it off.
 // Its absence next to saved RadiumSettings means the settings came from v2.3.x or earlier and use Radium's old IDs.
 // ------------------------------------------------------------
 #define INFO_KEY      11
@@ -351,6 +354,7 @@ typedef struct {
   uint8_t Version;
   bool    TempC;
   bool    DistKm;
+  bool    NoLeadZero;   // appended -- keep new fields at the end
 } InfoSettings;
 
 static InfoSettings s_info;
@@ -377,6 +381,7 @@ static void prv_load_info(void) {
   s_info.Version = INFO_VERSION;
   s_info.TempC   = false;
   s_info.DistKm  = (strcmp(i18n_get_system_locale(), "en_US") != 0);
+  s_info.NoLeadZero = false;   // an older, shorter blob doesn't overwrite this
   if (persist_exists(INFO_KEY)) {
     persist_read_data(INFO_KEY, &s_info, sizeof(s_info));
     return;
@@ -2135,11 +2140,19 @@ static void update_heart_rate(void) {
 }
 #endif
 
+// Writes the time text. 24-hour time always has two hour digits ("08:04", "20:04"). 12-hour time keeps the leading
+// zero ("08:04") unless the "8:04" option is on. The time is drawn centered, so the shorter string recenters by itself.
+static void prv_format_time(const struct tm *t) {
+  bool is_24h   = clock_is_24h_style();
+  int disp_hour = is_24h ? t->tm_hour : ((t->tm_hour % 12) ?: 12);
+  const char *fmt = (!is_24h && s_info.NoLeadZero) ? "%d:%02d" : "%02d:%02d";
+  snprintf(s_time_buffer, sizeof(s_time_buffer), fmt, disp_hour, t->tm_min);
+}
+
 static void tick_handler(struct tm *t, TimeUnits units_changed) {
   s_hour   = t->tm_hour;
   s_minute = t->tm_min;
-  int disp_hour = clock_is_24h_style() ? t->tm_hour : ((t->tm_hour % 12) ?: 12);
-  snprintf(s_time_buffer, sizeof(s_time_buffer), "%02d:%02d", disp_hour, t->tm_min);
+  prv_format_time(t);
   s_now_tm = *t;   // the date lines read it when they draw
   update_env_fresh();
 #if defined(PBL_HEALTH)
@@ -2255,6 +2268,9 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if (t) { s_info.TempC  = (t->value->int32 == 1); info_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_DistUnit);
   if (t) { s_info.DistKm = (t->value->int32 == 1); info_changed = true; }
+  // LeadingZero: 1 keeps "08:04" (the default), 0 shows "8:04". Reformat now rather than wait for the next minute.
+  t = dict_find(iter, MESSAGE_KEY_LeadingZero);
+  if (t) { s_info.NoLeadZero = (t->value->int32 == 0); info_changed = true; prv_format_time(&s_now_tm); }
   if (info_changed) prv_save_info();
 
   // Solar times: saved whenever any of them arrived, so the cache never lags what's in memory.
