@@ -98,6 +98,7 @@
 #define OVERLAY_SHAKE       2
 #define OVERLAY_AUTO        3        // shake to show, auto-hides after OVERLAY_AUTO_HIDE_MS
 #define OVERLAY_AUTO_HIDE_MS  60000
+#define HOLD_SAFETY_MS        1500     // longest the face keeps its last frame once it starts coming back (see "HOLD THE LAST FRAME")
 
 // Overlay sizes. The stored value 1 was called "large" through v2.3.1; it is now "medium" and
 // looks exactly the same, so existing saved settings keep working. The new Large is value 2.
@@ -1337,9 +1338,55 @@ static void draw_info_line(GContext *ctx, int field, int y, int w, int cx,
 }
 
 // ============================================================
+// HOLD THE LAST FRAME WHILE A SYSTEM WINDOW IS UP
+// ============================================================
+// Why this exists (RAD-CD-18): when a notification is dismissed, the system animates it away over the face's last
+// frame. Two things in PebbleOS make that animation show a half-drawn, out-of-date face:
+//   1. Before the animation starts, the system asks the face to redraw, but the face's window is still marked as
+//      hidden at that moment, so nothing is drawn and the animation starts from whatever frame was left behind.
+//   2. Moments later, as the face gets focus back, the system redraws the face *while the animation is copying it to
+//      the screen*. Radium's full draw is long (about 150 radial fills), so the animation shows it part way through:
+//      a cleared background, ticks reaching the center, no ring and no time.
+// The fix: from the moment the face loses focus until the system says it has focus again, the face draws nothing and
+// leaves its last finished frame in place (the window background is clear, so the system doesn't wipe it either). The
+// animation then shows a whole face. When focus is back and the animation is done, one full redraw brings the face up
+// to date in a single frame. If nothing changed while the notification was up, that redraw changes no pixels at all.
+static bool      s_hold_frame      = false;   // true from losing focus until focus is fully back
+static AppTimer *s_hold_safety     = NULL;    // ends the hold if the "focus is back" event never arrives
+
+// Ends the hold and brings the face up to date with one full draw.
+static void prv_hold_end(void *unused) {
+  s_hold_safety = NULL;
+  if (!s_hold_frame) return;
+  s_hold_frame = false;
+  layer_mark_dirty(s_canvas_layer);
+}
+
+// Focus is about to change. Losing it (a notification or other system window is coming up) starts the hold.
+static void prv_will_focus(bool in_focus) {
+  if (!in_focus) s_hold_frame = true;
+}
+
+// Focus has fully changed, which happens after the system's animation has finished. Gaining it ends the hold.
+static void prv_did_focus(bool in_focus) {
+  if (!in_focus) return;
+  if (s_hold_safety) { app_timer_cancel(s_hold_safety); s_hold_safety = NULL; }
+  prv_hold_end(NULL);
+}
+
+// Called by draw_layer when it skips a draw because of the hold. A draw only reaches the face while it is (becoming)
+// visible again, so focus is on its way back; this timer makes sure the face can never stay frozen if it doesn't come.
+static void prv_hold_arm_safety(void) {
+  if (!s_hold_safety) s_hold_safety = app_timer_register(HOLD_SAFETY_MS, prv_hold_end, NULL);
+}
+
+// ============================================================
 // MAIN DRAW
 // ============================================================
 static void draw_layer(Layer *layer, GContext *ctx) {
+  // A system window is up or animating away: keep the last finished frame (see "HOLD THE LAST FRAME" above).
+  if (s_hold_frame) { prv_hold_arm_safety(); return; }
+
 #if defined(PBL_ROUND)
   // Round: ignore Quick View entirely. Draw against the full screen and let the
   // Quick View panel simply cover the bottom of the face -- no resize, no reflow.
@@ -1423,9 +1470,11 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   // Rect wedge length: longer than the screen diagonal reach so every wedge runs off the edge (then gets clipped).
   int radius = ((w > h) ? w : h) - RING_THICK - 1;
 
+  // Background. Fill the whole layer, not just the face area: the window background is clear (see "HOLD THE LAST
+  // FRAME"), so on rect screens the strip under Quick View is ours to paint too.
   graphics_context_set_stroke_width(ctx, 0);
   graphics_context_set_fill_color(ctx, col_bg);
-  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
+  graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
 
   if (!is_round) {
     // ---- RECT ----
@@ -2394,8 +2443,15 @@ static void init(void) {
     .load   = window_load,
     .unload = window_unload,
   });
-  window_set_background_color(s_window, s_settings.BackgroundColor);
+  // Clear, so the system never wipes the face's last frame on its own; draw_layer paints the whole background itself.
+  window_set_background_color(s_window, GColorClear);
   window_stack_push(s_window, true);
+
+  // Keep the last finished frame on screen while a notification comes and goes (see "HOLD THE LAST FRAME").
+  app_focus_service_subscribe_handlers((AppFocusHandlers){
+    .will_focus = prv_will_focus,
+    .did_focus  = prv_did_focus,
+  });
 
   // Initial tick sets the time, the date (s_now_tm) and the health readings before the first draw
   time_t now = time(NULL);
@@ -2417,6 +2473,8 @@ static void init(void) {
 
 static void deinit(void) {
   if (s_overlay_timer) { app_timer_cancel(s_overlay_timer); s_overlay_timer = NULL; }
+  if (s_hold_safety)   { app_timer_cancel(s_hold_safety);   s_hold_safety   = NULL; }
+  app_focus_service_unsubscribe();
   accel_tap_service_unsubscribe();
   tick_timer_service_unsubscribe();
   battery_state_service_unsubscribe();
