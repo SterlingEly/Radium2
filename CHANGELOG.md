@@ -9,6 +9,11 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Option: 8:04 or 08:04 (2026-12-06; built 7/7, emulator only)
+Sterling's call after the review: the leading zero stays the default, and dropping it is an option.
+- **Settings → Time → 12-hour time:** "08:04" (default) or "8:04". With "8:04" a one-digit hour loses its zero and the time recenters in the overlay (it was always drawn centered). 24-hour time always shows two digits.
+- Watch: the choice rides in the info blob (`INFO_KEY`) as an appended `NoLeadZero` byte, so `RadiumSettings` keeps its layout and settings saved before this read it as off. New message key `LeadingZero` (1 keeps the zero, 0 drops it); the watch reformats the time as soon as it arrives.
+
 ### Review fixes, batch 1 (2026-12-06; tested in `tests/pkjs.test.js`, built 7/7, emulator only)
 From the 2026-12-05 peer review. No version bump; behavior changes only where something was wrong.
 - **Weather words:** showers (WMO 80-82) read "rainy", snow showers (85-86) "snowy", thunderstorms (95-99) "stormy" and overcast (3) "cloudy".
