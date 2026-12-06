@@ -9,6 +9,12 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Notification dismiss: no more half-drawn face (2026-12-06; built 7/7, emulator only)
+Sterling's report: after dismissing a notification the face flashed up half-drawn (ticks reaching the centre, no ring, no time), and didn't look like the current time.
+- **Cause (PebbleOS, not Radium's maths):** before the dismiss animation starts, the system asks the face to redraw while its window is still marked hidden, so nothing is drawn. Moments later, as focus returns, the system redraws the face while the animation is copying it to the screen, and Radium's long draw (about 150 radial fills) shows part way through.
+- **Fix:** from losing focus until focus is fully back, the face keeps its last finished frame and draws nothing; the window background is now clear so the system doesn't wipe that frame either, and `draw_layer` paints the whole background itself. When the animation is done, one full redraw brings the face up to date in a single frame. A 1.5 s safety timer ends the hold if the focus event never comes.
+- **What you see now:** a whole face slides in. If the time didn't change while the notification was up, nothing changes after. If it did, the face slides in as it was when the notification arrived and steps to the current time in one frame as the animation ends.
+
 ### Option: 8:04 or 08:04 (2026-12-06; built 7/7, emulator only)
 Sterling's call after the review: the leading zero stays the default, and dropping it is an option.
 - **Settings → Time → 12-hour time:** "08:04" (default) or "8:04". With "8:04" a one-digit hour loses its zero and the time recenters in the overlay (it was always drawn centered). 24-hour time always shows two digits.
