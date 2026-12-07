@@ -82,8 +82,14 @@
 // Sunrise/sunset are astronomical and never age out; temperature keeps its old behavior.
 #define ENV_MAX_AGE       (3 * 3600)
 
-// Pace needs a meaningful "typical steps so far" to compare against. Early in the day
-// that number is tiny and the percentage swings wildly, so below this floor pace is hidden.
+// Pace needs something real to compare. Just after midnight both today's steps and a typical day's steps so far
+// are tiny, and the percentage swings wildly (20 steps against a typical 5 reads as 400%). So pace is hidden until
+// EITHER number reaches this floor: puttering after midnight stays neutral, but a real walk earlier than usual
+// (1,000 steps at 7am against a typical 150) shows its color straight away (Sterling, 2026-12-06: he likes the
+// face turning blue when he's active earlier than usual). Until typical-by-now itself reaches the floor, the floor
+// stands in for it as the yardstick, so an early walk reads as a sensible multiple (1,000 steps against a typical
+// 150 is 333%, blue) rather than a runaway one (666%, violet). From then on nothing changes: once typical-by-now
+// passes 300 the colors are exactly what they always were. TallBoy uses the same rule and floor.
 #define PACE_MIN_EXPECTED 300
 
 // Info-line fit (v2.4): every option has up to four text forms, longest first (WEDNESDAY -> WED, typ 4,200 -> typ 4.2k,
@@ -551,10 +557,14 @@ static void update_env_fresh(void) {
 }
 
 #if defined(PBL_HEALTH)
-// Steps today as a percentage of typical-by-now. -1 when there is nothing trustworthy to compare.
+// Steps today as a percentage of typical-by-now. -1 when there is nothing trustworthy to compare: no history
+// (typical 0 or unavailable), or both numbers still under PACE_MIN_EXPECTED. Typical-by-now below that floor is
+// measured against the floor instead (see PACE_MIN_EXPECTED).
 static int prv_pace_pct(void) {
-  if (s_steps_expected < PACE_MIN_EXPECTED) return -1;
-  int pct = (s_steps * 100) / s_steps_expected;
+  if (s_steps_expected <= 0) return -1;
+  if (s_steps_expected < PACE_MIN_EXPECTED && s_steps < PACE_MIN_EXPECTED) return -1;
+  int yardstick = (s_steps_expected < PACE_MIN_EXPECTED) ? PACE_MIN_EXPECTED : s_steps_expected;
+  int pct = (s_steps * 100) / yardstick;
   return (pct > 999) ? 999 : pct;
 }
 #endif
