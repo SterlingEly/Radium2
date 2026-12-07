@@ -39,6 +39,7 @@
 #define SETTINGS_KEY      8          // bumped v2.3: added RingMode
 #define SOLAR_KEY         9          // separate persist key for solar timestamps
 #define PACE_KEY          10         // separate persist key for pace options (keeps RadiumSettings layout untouched)
+#define WEATHER_KEY       12         // the last weather reading and when it arrived (11 is INFO_KEY, below)
 #define DEFAULT_STEP_GOAL 10000
 // Per-platform geometry, defined explicitly for each screen (Sterling, 2026-11-04): aim for parity
 // across platforms, tweak per platform as needed.
@@ -78,8 +79,9 @@
 #endif
 #define MARKER_EXTRA      (RING_GAP / 2) // pace notch length = ring + half the gap (Sterling, 2026-11-04)
 
-// UV / AQI age out after this long without a phone update ("hide > mislead").
-// Sunrise/sunset are astronomical and never age out; temperature keeps its old behavior.
+// Weather, UV and AQI age out after this long without a phone update ("hide > mislead"): the temperature and its
+// icon read "--" rather than pass off an old reading as current (weather joined UV and AQI on 2026-12-07; before,
+// a temperature stayed up for as long as the face ran). Sunrise/sunset are astronomical and never age out.
 #define ENV_MAX_AGE       (3 * 3600)
 
 // Pace needs something real to compare. Just after midnight both today's steps and a typical day's steps so far
@@ -433,9 +435,10 @@ static time_t s_sunrise          = 0;
 static time_t s_sunset           = 0;
 static time_t s_sunrise_tomorrow = 0;
 
-static int  s_weather_temp_f = INT_MIN;  // INT_MIN = not yet received
-static int  s_weather_temp_c = INT_MIN;
-static int  s_weather_code   = 0;
+static int    s_weather_temp_f = INT_MIN;  // INT_MIN = not yet received
+static int    s_weather_temp_c = INT_MIN;
+static int    s_weather_code   = 0;
+static time_t s_weather_ts     = 0;        // when the watch received that reading; drives the 3h age-out
 
 // UV and AQI: -1 = never received (0 is a real reading). Timestamps drive the 3h age-out.
 static int    s_uv_index = -1;
@@ -476,6 +479,28 @@ static void prv_load_solar(void) {
     s_sunset           = c.sunset;
     s_sunrise_tomorrow = c.sunrise_tomorrow;
   }
+}
+
+// ============================================================
+// WEATHER CACHE  (persisted at WEATHER_KEY, separate from settings)
+// ============================================================
+// The last reading and when it arrived, so a relaunch (a notification, a trip through the menu, a settings save)
+// shows the temperature again at once instead of "--" until the phone's next fetch. It still ages out after
+// ENV_MAX_AGE from when it first arrived, relaunch or not.
+typedef struct { int16_t temp_f; int16_t temp_c; int16_t code; time_t ts; } WeatherCache;
+
+static void prv_save_weather(void) {
+  WeatherCache c = { (int16_t)s_weather_temp_f, (int16_t)s_weather_temp_c, (int16_t)s_weather_code, s_weather_ts };
+  persist_write_data(WEATHER_KEY, &c, sizeof(c));
+}
+
+static void prv_load_weather(void) {
+  WeatherCache c = { 0, 0, 0, 0 };
+  if (persist_read_data(WEATHER_KEY, &c, sizeof(c)) != (int)sizeof(c) || c.ts <= 0) return;
+  s_weather_temp_f = c.temp_f;
+  s_weather_temp_c = c.temp_c;
+  s_weather_code   = c.code;
+  s_weather_ts     = c.ts;
 }
 
 // True if a usable set of solar times is cached, even if stale.
@@ -1068,7 +1093,7 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
   const struct tm *t = &s_now_tm;
   int  temp      = s_info.TempC ? s_weather_temp_c : s_weather_temp_f;
   char unit      = s_info.TempC ? 'C' : 'F';
-  bool have_temp = (s_weather_temp_f != INT_MIN);
+  bool have_temp = (s_weather_temp_f != INT_MIN) && prv_env_fresh(s_weather_ts);   // none yet, or over 3h old
   char a[16], b[16], c[16], d[16];
   int  secs;
   bool is_day;
@@ -2356,12 +2381,15 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   t = dict_find(iter, MESSAGE_KEY_SunriseTomorrow);
   if (t) { s_sunrise_tomorrow = (time_t)t->value->int32; solar_changed = true; }
   if (solar_changed) prv_save_solar();
+  // Weather: a reading always carries its temperature, so its arrival stamps the time and saves the cache.
+  bool weather_changed = false;
   t = dict_find(iter, MESSAGE_KEY_WeatherTempF);
-  if (t) s_weather_temp_f = (int)t->value->int32;
+  if (t) { s_weather_temp_f = (int)t->value->int32; weather_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_WeatherTempC);
-  if (t) s_weather_temp_c = (int)t->value->int32;
+  if (t) { s_weather_temp_c = (int)t->value->int32; weather_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_WeatherCode);
-  if (t) s_weather_code = (int)t->value->int32;
+  if (t) { s_weather_code = (int)t->value->int32; weather_changed = true; }
+  if (weather_changed) { s_weather_ts = time(NULL); prv_save_weather(); }
   t = dict_find(iter, MESSAGE_KEY_UvIndex);
   if (t) { s_uv_index = (int)t->value->int32; s_uv_ts = time(NULL); }
   t = dict_find(iter, MESSAGE_KEY_AqiIndex);
@@ -2451,10 +2479,7 @@ static void init(void) {
   prv_load_info();     // after the settings: converts pre-v2.4 line fields
   prv_load_pace();
   prv_load_solar();
-
-  s_weather_temp_f = INT_MIN;
-  s_weather_temp_c = INT_MIN;
-  s_weather_code   = 0;
+  prv_load_weather();   // the last reading, if any; prv_field_forms hides it once it is over ENV_MAX_AGE old
 
   if (s_settings.OverlayMode == OVERLAY_AUTO) {
     s_show_overlay  = true;
