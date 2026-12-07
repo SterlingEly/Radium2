@@ -1028,9 +1028,12 @@ static void prv_fmt_k(char *buf, size_t len, int n) {
 }
 #endif
 
-// A clock time as "6:23am", or "6:23a" when short_ampm. Sun times are always 12-hour, as before v2.4.
+// A clock time for the sun lines, following the watch's 12/24h setting like the big time does (the face never
+// forces either). 12h: "6:23am", or "6:23a" when short_ampm. 24h: "06:23" and "18:23" (short_ampm has nothing to
+// shorten). Before 2026-12-07 sun times were always 12-hour.
 static void prv_fmt_clock(char *buf, size_t len, time_t when, bool short_ampm) {
   struct tm *lt = localtime(&when);
+  if (clock_is_24h_style()) { snprintf(buf, len, "%02d:%02d", lt->tm_hour, lt->tm_min); return; }
   int h = lt->tm_hour % 12; if (h == 0) h = 12;
   const char *ap = (lt->tm_hour >= 12) ? (short_ampm ? "p" : "pm") : (short_ampm ? "a" : "am");
   snprintf(buf, len, "%d:%02d%s", h, lt->tm_min, ap);
