@@ -102,63 +102,86 @@ function addAqi(msg, data) {
   if (isNumber(aqi) && aqi >= 0) msg.AqiIndex = Math.round(aqi);
 }
 
+// The last place the phone reported, kept so a failed location request (no fix indoors, location briefly off)
+// still brings weather and sun times for where the watch most likely is, instead of nothing. Only latitude and
+// longitude are kept, on the phone, rounded to about 1 km, which is all the forecast needs.
+var LAST_POS_KEY = 'radium2_last_position';
+
+function saveLastPosition(lat, lon) {
+  try {
+    localStorage.setItem(LAST_POS_KEY, JSON.stringify({ lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 }));
+  } catch (e) { /* storage full or unavailable: the next fix tries again */ }
+}
+
+function loadLastPosition() {
+  var p = null;
+  try { p = JSON.parse(localStorage.getItem(LAST_POS_KEY) || 'null'); } catch (e) { return null; }
+  return (p && isNumber(p.lat) && isNumber(p.lon)) ? p : null;
+}
+
 function fetchEnvironment() {
   navigator.geolocation.getCurrentPosition(
     function(pos) {
-      var lat = pos.coords.latitude;
-      var lon = pos.coords.longitude;
-      var msg = {};
-
-      var forecastUrl = 'https://api.open-meteo.com/v1/forecast'
-        + '?latitude='  + lat
-        + '&longitude=' + lon
-        + '&current=temperature_2m,weather_code,uv_index'
-        + '&daily=sunrise,sunset'
-        + '&temperature_unit=celsius'
-        + '&timezone=auto'
-        + '&timeformat=unixtime'   // sunrise/sunset as plain seconds; see timestamp()
-        + '&forecast_days=2';
-
-      var aqiUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality'
-        + '?latitude='  + lat
-        + '&longitude=' + lon
-        + '&current=us_aqi'
-        + '&timezone=auto';
-
-      // The one AppMessage, sent after both requests have settled (answered, failed or timed out), and only if
-      // either brought something. The two run side by side, so a slow forecast never holds back the AQI.
-      var pending = 2;
-      function settle() {
-        if (--pending > 0) return;
-        if (!Object.keys(msg).length) return;
-        Pebble.sendAppMessage(msg, function() {
-          console.log('Environment sent: ' + JSON.stringify(msg));
-        }, function(e) {
-          console.log('Environment send error: ' + sendErrorText(e));
-        });
-      }
-
-      getJSON(forecastUrl, function(data) {
-        addForecast(msg, data);
-        settle();
-      }, function(err) {
-        console.log('Forecast fetch error: ' + err);
-        settle();
-      });
-
-      getJSON(aqiUrl, function(d) {
-        addAqi(msg, d);
-        settle();
-      }, function(err) {
-        console.log('AQI fetch error: ' + err);
-        settle();
-      });
+      saveLastPosition(pos.coords.latitude, pos.coords.longitude);
+      fetchEnvironmentAt(pos.coords.latitude, pos.coords.longitude);
     },
     function(err) {
-      console.log('Geolocation error: ' + err.message);
+      var last = loadLastPosition();
+      console.log('Geolocation error: ' + (err && err.message) + (last ? '; using the last known position' : ''));
+      if (last) fetchEnvironmentAt(last.lat, last.lon);
     },
     { timeout: 15000, maximumAge: 300000 }
   );
+}
+
+// Fetch the forecast (temperature, weather, UV, sun times) and air quality for one place and send what came back.
+function fetchEnvironmentAt(lat, lon) {
+  var msg = {};
+
+  var forecastUrl = 'https://api.open-meteo.com/v1/forecast'
+    + '?latitude='  + lat
+    + '&longitude=' + lon
+    + '&current=temperature_2m,weather_code,uv_index'
+    + '&daily=sunrise,sunset'
+    + '&temperature_unit=celsius'
+    + '&timezone=auto'
+    + '&timeformat=unixtime'   // sunrise/sunset as plain seconds; see timestamp()
+    + '&forecast_days=2';
+
+  var aqiUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality'
+    + '?latitude='  + lat
+    + '&longitude=' + lon
+    + '&current=us_aqi'
+    + '&timezone=auto';
+
+  // The one AppMessage, sent after both requests have settled (answered, failed or timed out), and only if
+  // either brought something. The two run side by side, so a slow forecast never holds back the AQI.
+  var pending = 2;
+  function settle() {
+    if (--pending > 0) return;
+    if (!Object.keys(msg).length) return;
+    Pebble.sendAppMessage(msg, function() {
+      console.log('Environment sent: ' + JSON.stringify(msg));
+    }, function(e) {
+      console.log('Environment send error: ' + sendErrorText(e));
+    });
+  }
+
+  getJSON(forecastUrl, function(data) {
+    addForecast(msg, data);
+    settle();
+  }, function(err) {
+    console.log('Forecast fetch error: ' + err);
+    settle();
+  });
+
+  getJSON(aqiUrl, function(d) {
+    addAqi(msg, d);
+    settle();
+  }, function(err) {
+    console.log('AQI fetch error: ' + err);
+    settle();
+  });
 }
 
 // ============================================================
