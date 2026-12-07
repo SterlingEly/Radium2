@@ -9,6 +9,16 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Design calls (2026-12-07; built 7/7, emulator only)
+- **Battery level colors** recolor only the lit part of the battery ring; the unfilled track keeps the theme's color.
+- **Pace after midnight:** hidden until today's steps or typical-by-now reaches 300; until typical reaches 300, 300 is the yardstick, so an early walk shows its color at once. No change once typical passes 300. Same rule as TallBoy.
+- **Sun times follow the watch's 12/24h setting** (18:23 in 24h mode). Before, always 12-hour.
+- **Weather ages out after 3 hours** like UV and AQI ("--"), and the last reading survives a relaunch.
+- **Lost phone always shows:** the Bluetooth rune takes a spare info line, and with the overlay hidden it sits in a small disc at the centre.
+- **Phone side:** a failed location fix falls back to the last position that worked.
+- **Settings:** the aplite ring choice reads "Battery"; the black & white theme is two radios (White on black / Black on white) like the siblings; lighter helper text.
+- Checked in the emulator on all seven platforms (24h and 12h sun times, weather across a relaunch and after 4 hours, the rune on line 4 and at rest, battery colors at 40%). Not yet on a watch.
+
 ### Notification dismiss: no more half-drawn face (2026-12-06; built 7/7, emulator only)
 Sterling's report: after dismissing a notification the face flashed up half-drawn (ticks reaching the centre, no ring, no time), and didn't look like the current time.
 - **Cause (PebbleOS, not Radium's maths):** before the dismiss animation starts, the system asks the face to redraw while its window is still marked hidden, so nothing is drawn. Moments later, as focus returns, the system redraws the face while the animation is copying it to the screen, and Radium's long draw (about 150 radial fills) shows part way through.

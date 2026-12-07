@@ -61,7 +61,7 @@ Sterling increments the version number **only on official store releases.** Ever
 - Both **default on** (Sterling's decision, 2026-10-13, committed by him in `main.c`; the settings page shows them checked to match). Apply only in Steps & Battery ring mode, and fall back silently (preset color / no marker) when there is no usable typical-steps history. A freshly set-up watch has no history, so pace shows nothing for about a week.
 - **Pace marker color** (color platforms, added 2026-10-14): a color picker on the settings page (`PaceMarkerColor`). Until the config page has sent one (`MarkerSet` false) the marker follows `TimeColor`; choosing a preset in the config page sets the picker to that preset's time-text color. B&W platforms have no picker.
 
-**Battery ring color override** (color platforms, added 2026-10-14; `BattColorOverride`, **default off**): an optional setting that colors the battery **ring** by level — ≤20% red, ≤50% yellow, otherwise green. It applies to the ring only and only in Steps & Battery mode; the info-line battery text keeps the theme's line colors (an earlier version that also recolored the info line was rejected by Sterling). On light backgrounds (`prv_is_light`: R+G+B ≥ 6 of 9) the bright hues wash out, so `prv_batt_level_colors` uses darker lit colors (DarkCandyAppleRed / WindsorTan / JaegerGreen) and forces the unfilled track to a pale tint of the same hue (Melon / PastelYellow / MintGreen); on dark backgrounds the lit colors are Red / Yellow / Green and the track is a dark shade (BulgarianRose / ArmyGreen / DarkGreen). B&W platforms have no such option.
+**Battery ring color override** (color platforms, added 2026-10-14; `BattColorOverride`, **default off**): an optional setting that colors the battery **ring** by level — ≤20% red, ≤50% yellow, otherwise green. It applies to the ring only and only in Steps & Battery mode; the info-line battery text keeps the theme's line colors (an earlier version that also recolored the info line was rejected by Sterling). On light backgrounds (`prv_is_light`: R+G+B ≥ 6 of 9) the bright hues wash out, so `prv_batt_level_color` uses darker lit colors (DarkCandyAppleRed / WindsorTan / JaegerGreen); on dark backgrounds the lit colors are Red / Yellow / Green. Since 2026-12-07 it recolors the **lit arc only**, like the pace override: the unfilled track keeps the theme's dim color (Sterling, 2026-12-06: "the less we can mess with a theme with an override the better"). Before, it also replaced the track with a pale tint (light themes) or dark shade (dark themes) of the level's hue. B&W platforms have no such option.
 
 **Ring and gap (gabbro):** `RING_THICK` is **8** and `RING_GAP` is **6** on gabbro (Sterling, 2026-10-17; it was 6 / 4 after 2026-10-14, and 6 / 2 before). Everywhere else they stay 6 / 2. On gabbro the ring spans radius 122..130 and the ticks end at 130 − 8 − 6 = 116. Both are per-platform `#define`s; making thickness/gap user-configurable is still only a candidate. `MARKER_EXTRA` (gabbro 3, others 2) sets how far the pace notch reaches past the ring: ring + 3 = halfway across gabbro's 6px gap (Sterling, 2026-10-17).
 
@@ -270,7 +270,7 @@ All health data is polled once per minute from `tick_handler`. No background `he
 ### Pace system (v2.4)
 
 - `s_steps_expected` = `health_service_sum_averaged(StepCount, start_of_today, now, HealthServiceTimeScopeWeekly)` — same-weekday average up to now; `-1` when unavailable.
-- `prv_pace_pct()` = steps ÷ typical ×100 (capped 999); `-1` when typical < `PACE_MIN_EXPECTED` (300) — early in the day the typical number is tiny and the percentage meaningless.
+- `prv_pace_pct()` = steps ÷ yardstick ×100 (capped 999). `-1` when there is no history, or while **both** today's steps and typical-by-now are under `PACE_MIN_EXPECTED` (300), so puttering after midnight stays neutral. The yardstick is typical-by-now, or 300 while typical is still under 300, so an early walk shows at once at a sensible multiple (1,000 steps against a typical 150 reads 333%, blue). Changed 2026-12-07 (before: hidden whenever typical < 300, which delayed the colors on early walks; Sterling likes the face turning blue when he's active earlier than usual). Same rule in TallBoy.
 - Pace color applies only when `s_pace.PaceColor && !solar_active && pace >= 0`; marker only when `s_pace.PaceMarker && !solar_active && StepGoal > 0 && typical >= PACE_MIN_EXPECTED`.
 - Pace options live in their own persist blob (`PACE_KEY=10`), **not** in `RadiumSettings`, so adding them never changed the settings layout or reset anyone's saved settings:
 
@@ -288,12 +288,12 @@ Fields were appended, so an older 2-byte blob loads fine and the new fields keep
 
 ### Battery ring color override (v2.4)
 
-`if (s_pace.BattColors && !solar_active) prv_batt_level_colors(s_battery, prv_is_light(col_bg), &col_batt, &col_dbatt);` — ring only, color platforms only, Steps & Battery mode only (solar mode's right side is "day"). See Current Status for the palettes. The info-line battery text is intentionally **not** affected.
+`if (s_pace.BattColors && !solar_active) col_batt = prv_batt_level_color(s_battery, prv_is_light(col_bg));` (lit arc only; `col_dbatt` stays the theme's) — ring only, color platforms only, Steps & Battery mode only (solar mode's right side is "day"). See Current Status for the palettes. The info-line battery text is intentionally **not** affected.
 
 ### UV / AQI (v2.4)
 
 - JS sends `UvIndex` (forecast API `current=uv_index`) and `AqiIndex` (air-quality API `current=us_aqi`). `-1` on the watch = never received (UV 0 is a real reading).
-- Both carry a receive timestamp and **hide ("--") after 3 hours** without an update (`ENV_MAX_AGE`). Sunrise/sunset never age out. Temperature keeps its older behavior (no age-out).
+- Both carry a receive timestamp and **hide ("--") after 3 hours** without an update (`ENV_MAX_AGE`). Sunrise/sunset never age out. Since 2026-12-07 the temperature and weather icon age out too, and the last reading is saved with its receive time (`WEATHER_KEY` 12), so a relaunch shows it at once and it still hides 3 hours after it arrived.
 - US AQI runs 0–500, so the text can be three digits ("AQI 142").
 - Attribution: Open-Meteo requires crediting the CAMS ENSEMBLE data provider for air-quality data — add to store/README copy before release.
 
@@ -332,7 +332,7 @@ Fields were appended, so an older 2-byte blob loads fine and the new fields keep
 #define DEFAULT_STEP_GOAL    10000
 // RING_THICK, RING_GAP, MARKER_W and the overlay radii are set per platform at the top of main.c
 // (see "Ring and gap, per platform"); MARKER_EXTRA is RING_GAP / 2.
-#define ENV_MAX_AGE          (3*3600)   // UV/AQI age-out
+#define ENV_MAX_AGE          (3*3600)   // weather/UV/AQI age-out
 #define PACE_MIN_EXPECTED    300        // below this, pace is hidden
 
 #define OVERLAY_ALWAYS_ON    0
@@ -551,7 +551,7 @@ Start here when continuing the face.
 | Quick View shrank/moved the face on round platforms | v2.4 (unreleased) |
 | Aplite config page showed color pickers and hid invert (`applyPlatform`) — regression present in v2.3.1 | v2.4 (unreleased) |
 | Solar mode with no cached data drew steps with night geometry | v2.4 (unreleased) |
-| Battery override washed out on light themes (now darker lit colors + pale track) | v2.4 (unreleased) |
+| Battery override washed out on light themes (now darker lit colors; since 2026-12-07 the track keeps the theme's color) | v2.4 (unreleased) |
 | Config page pre-checked Medium on gabbro although the C default is Large | v2.4 (unreleased; `eb63576`) |
 
 ### Active traps
@@ -606,7 +606,7 @@ Before shipping any new version:
 3. HR shows a live BPM (not `--`) on emery
 4. UV and AQI lines show values after the phone connects, and read `--` after 3 hours without an update
 5. Pace: with *Color steps by pace* on, the steps arc color tracks pace; fill length still matches steps ÷ goal; the marker sits at typical ÷ goal in the chosen marker color; both disappear cleanly with no history or in solar mode
-6. Battery ring override: off by default; when on, ring colors follow ≤20/≤50/else on a dark theme and on a light theme (darker lit color, pale track), and the info-line battery text is unchanged
+6. Battery ring override: off by default; when on, ring colors follow ≤20/≤50/else on a dark theme and on a light theme (darker lit color), only the lit arc changes (the track keeps the theme's dim color), and the info-line battery text is unchanged
 7. Solar ring transitions at sunrise/sunset; selecting Sunrise & Sunset before any data arrives shows a normal steps ring
 8. Config page saves and restores all settings across watchface restart; aplite shows the B&W section
 9. BT disconnect indicator appears on phone disconnect
