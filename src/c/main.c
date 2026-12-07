@@ -2080,6 +2080,14 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     int f2 = s_settings.Line2Field;
     int f3 = s_settings.Line3Field;
     int f4 = s_settings.Line4Field;
+    // A lost phone always shows (Sterling, 2026-12-06). If no line already shows Bluetooth, the rune takes the
+    // bottom spare slot (line 4), or the top one (line 1) when only that is free; with all four lines in use it
+    // doesn't show here. Connected, nothing changes.
+    if (!s_bt_connected && f1 != FIELD_BT && f2 != FIELD_BT && f3 != FIELD_BT && f4 != FIELD_BT
+        && f1 != FIELD_BATT_BT && f2 != FIELD_BATT_BT && f3 != FIELD_BATT_BT && f4 != FIELD_BATT_BT) {
+      if (f4 == FIELD_NONE)      f4 = FIELD_BT;
+      else if (f1 == FIELD_NONE) f1 = FIELD_BT;
+    }
 #ifdef DEBUG_FIELDS
   #if DEBUG_FIELDS == 2
     f1 = FIELD_NONE;  f2 = FIELD_DEBUG;  f3 = FIELD_DEBUG;  f4 = FIELD_NONE;
@@ -2125,6 +2133,13 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     graphics_context_set_stroke_width(ctx, 1);
     graphics_draw_circle(ctx, GPoint(cx, cy), overlay_r);
 #endif
+  } else if (!s_bt_connected) {
+    // At rest (overlay hidden, as in the default "1 min" mode) a lost phone shows as the Bluetooth rune in a small
+    // disc of the overlay color where the ticks meet, so it reads without a shake. It goes when the phone is back.
+    int r = large ? 16 : 12;   // just room for the rune and a clear margin, so it reads against the rays
+    graphics_context_set_fill_color(ctx, col_obg);
+    graphics_fill_circle(ctx, GPoint(cx, cy), r);
+    draw_bt_icon(ctx, cx - (large ? 5 : 4), cy - (large ? 8 : 5), col_time, large);   // the rune's own box, centred
   }
 }
 
