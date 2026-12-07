@@ -158,8 +158,8 @@ module.exports = {
               + 'Colors &rarr; Lit &rarr; Outer Ring.'))
       + (isColorWatch
           ? K.toggle('BattColorOverride', 'Battery level colors', saved('BattColorOverride', 0))
-            + K.note('Red up to 20%, yellow up to 50%, green above. Battery ring only. On light themes it uses darker '
-              + 'colors and a pale unfilled track.')
+            + K.note('Red up to 20%, yellow up to 50%, green above. Battery ring only, and only the lit part: the '
+              + 'unfilled track keeps your theme\'s color. On light themes it uses darker shades.')
           : '');
 
     // ----------------------------------------------------------------

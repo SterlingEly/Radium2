@@ -295,7 +295,8 @@ static void prv_load_settings(void) {
 // v2.4 additions (appended -- an old 2-byte blob loads fine, new fields keep these defaults):
 //   MarkerSet/MarkerColor: custom pace-marker color; until the config page sends one the marker
 //                          follows TimeColor (themes set it to the hour/minute color, usually white)
-//   BattColors:            OPTIONAL battery RING color override (default OFF): <=20% red, <=50% yellow, else green
+//   BattColors:            OPTIONAL battery RING color override (default OFF): <=20% red, <=50% yellow, else green.
+//                          Like PaceColor it recolors the lit arc only; the unlit track keeps the theme's dim color.
 // ------------------------------------------------------------
 typedef struct {
   bool   PaceColor;
@@ -308,25 +309,21 @@ typedef struct {
 static PaceSettings s_pace = { true, true, false, false, { 0 } };
 
 // Battery ring color override (color platforms only): 0-20 red, 21-50 yellow, 51-100 green.
-// Ring only -- info line text keeps the theme's line colors. On light backgrounds the bright
-// hues wash out, so darker lit colors are used AND the unfilled track is forced to a pale tint
-// of the same hue (on dark backgrounds the track becomes a dark shade of it).
+// Ring only -- info line text keeps the theme's line colors. It recolors the LIT arc only, the same as the pace
+// override: the unlit track keeps the theme's dim color, so an override changes as little of the theme as it can
+// (Sterling, 2026-12-06: "the less we can mess with a theme with an override the better"). Until then it also
+// replaced the unlit track with a tint of the level's hue. On light backgrounds the bright hues wash out, so a
+// darker shade of each is used there.
 #if defined(PBL_COLOR)
 static bool prv_is_light(GColor c) {
   return (c.r + c.g + c.b) >= 6;   // each channel 0..3
 }
 
-static void prv_batt_level_colors(int pct, bool light_bg, GColor *lit, GColor *dim) {
+static GColor prv_batt_level_color(int pct, bool light_bg) {
   int lvl = (pct <= 20) ? 0 : (pct <= 50) ? 1 : 2;
-  if (light_bg) {
-    static const uint8_t lit_l[3] = { GColorDarkCandyAppleRedARGB8, GColorWindsorTanARGB8, GColorJaegerGreenARGB8 };
-    static const uint8_t dim_l[3] = { GColorMelonARGB8, GColorPastelYellowARGB8, GColorMintGreenARGB8 };
-    lit->argb = lit_l[lvl];  dim->argb = dim_l[lvl];
-  } else {
-    static const uint8_t lit_d[3] = { GColorRedARGB8, GColorYellowARGB8, GColorGreenARGB8 };
-    static const uint8_t dim_d[3] = { GColorBulgarianRoseARGB8, GColorArmyGreenARGB8, GColorDarkGreenARGB8 };
-    lit->argb = lit_d[lvl];  dim->argb = dim_d[lvl];
-  }
+  static const uint8_t lit_l[3] = { GColorDarkCandyAppleRedARGB8, GColorWindsorTanARGB8, GColorJaegerGreenARGB8 };
+  static const uint8_t lit_d[3] = { GColorRedARGB8, GColorYellowARGB8, GColorGreenARGB8 };
+  return (GColor){ .argb = light_bg ? lit_l[lvl] : lit_d[lvl] };
 }
 #endif
 
@@ -1836,7 +1833,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     // Optional battery color override (Steps & Battery mode only; solar mode's right side is "day").
 #if defined(PBL_COLOR)
     if (s_pace.BattColors && !solar_active) {
-      prv_batt_level_colors(s_battery, prv_is_light(col_bg), &col_batt, &col_dbatt);
+      col_batt = prv_batt_level_color(s_battery, prv_is_light(col_bg));   // lit arc only; col_dbatt stays the theme's
     }
 #endif
 
