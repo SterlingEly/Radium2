@@ -17,7 +17,7 @@ Radial bar graph watchface. Hours and minutes as arcs, battery and steps on the 
 A radial bar graph watchface.
 Time and energy flowing around your wrist — hours and minutes as arcs, with battery & steps or sunrise & sunset on the outer ring.
 
-The left half of the face fills with hour blocks, sweeping clockwise from the bottom. The right half fills with minute ticks: 60 individual marks in groups of five, lighting up clockwise from the top. The outer ring tracks step count toward your daily goal on the left side and battery level on the right — or switch to Solar Ring mode, where the right arc shows daylight remaining and the left arc counts down to sunrise.
+The left half of the face fills with hour blocks, sweeping clockwise from the bottom. The right half fills with minute ticks: 60 individual marks in groups of five, lighting up clockwise from the top. The outer ring tracks step count toward your daily goal on the left side and battery level on the right — or switch to the Sunrise & Sunset ring, where the right arc shows daylight remaining and the left arc counts down to sunrise.
 
 In the center, an optional overlay shows the time and up to four configurable information lines — mix and match day, date, weather, steps, distance, active calories, battery %, Bluetooth status, sunrise/sunset times, and more however you like. Shake to dismiss it and see the full radial display: a pure starburst of glowing geometry. Shake again to bring it back. (Or set the overlay to always-on or always-off in settings.)
 
@@ -27,7 +27,7 @@ Radium 2 is a complete rebuild of the original Radium watchface, designed for Pe
 FEATURES:
 - Radial bar graph display — hours on the left, minutes on the right
 - 24h mode: each hour slot splits into two half-segments
-- Optional outer ring: step count (left half) and battery level (right half), or Solar Ring mode (daylight remaining / time until sunrise)
+- Optional outer ring: step count (left half) and battery level (right half), or Sunrise & Sunset (daylight remaining / time until sunrise)
 - Four configurable info lines: day, date, weather, steps, distance, calories, battery %, Bluetooth status, heart rate, sunrise, sunset, daylight duration, or none
 - Live weather from Open-Meteo — no account or API key required
 - Bluetooth alert: BT rune appears and watch vibrates when phone connection is lost

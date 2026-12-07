@@ -144,12 +144,13 @@ module.exports = {
 
     // ----------------------------------------------------------------
     // OUTER RING: on or off, what it shows, and the pace and battery options.
-    // Ring mode values match main.c: 0 steps & battery, 1 sunrise & sunset. Pace needs Health (not aplite); pace
-    // color and battery colors need a color screen. Pace options default on, battery colors off, as on the watch.
+    // Ring mode values match main.c: 0 steps & battery, 1 sunrise & sunset. Aplite has no step counter, so its first
+    // choice is called just "Battery" there (the steps half stays empty). Pace needs Health (not aplite); pace color
+    // and battery colors need a color screen. Pace options default on, battery colors off, as on the watch.
     // ----------------------------------------------------------------
     var outerRing = K.toggle('ShowRing', 'Show outer ring', saved('ShowRing', isAplite ? 0 : 1))
       + K.note('When hidden, the tick art reaches the screen edge.')
-      + K.radios('ringmode', [{ label: 'Steps & Battery', value: 0 }, { label: 'Sunrise & Sunset', value: 1 }], saved('RingMode', 0))
+      + K.radios('ringmode', [{ label: isAplite ? 'Battery' : 'Steps & Battery', value: 0 }, { label: 'Sunrise & Sunset', value: 1 }], saved('RingMode', 0))
       + (isAplite ? ''
           : (isColorWatch ? K.toggle('PaceColor', 'Color steps by pace', saved('PaceColor', 1)) : '')
             + K.toggle('PaceMarker', 'Pace marker on ring', saved('PaceMarker', 1))

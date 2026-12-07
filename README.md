@@ -23,7 +23,7 @@ The face works on two levels. With the overlay on, it reads like a normal watchf
 - **Radial time display** — right half: 60 minute ticks in groups of 5. Left half: 12 hour blocks (or 24 in 24h mode, each block split in two)
 - **Overlay modes** — Always On, Shake, 1 min auto-hide, or Always Off (pure art mode)
 - **4 configurable info lines** — Day, Date, Day+Date, Steps, Distance, Calories, Temp °F, Temp °C, Battery, Bluetooth status, Heart rate, Sunrise, Sunset, Daylight duration, or None
-- **Solar Ring mode** — outer ring tracks daylight remaining and time until sunrise instead of steps and battery; stays alive on cached data if the phone disconnects
+- **Sunrise & Sunset ring** — outer ring tracks daylight remaining and time until sunrise instead of steps and battery; stays alive on cached data if the phone disconnects
 - **Live weather** — current conditions from Open-Meteo via phone, displayed with a custom icon
 - **Outer ring** — battery level on the right, step count on the left, both filling from 6 o'clock toward 12
 - **Leading tick highlights** — current hour and minute ticks glow brighter, independently colorable
