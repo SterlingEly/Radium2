@@ -172,7 +172,7 @@ module.exports = {
       + K.section('Info Lines', infoLines)
       + (isColorWatch
           ? K.section('Presets', K.presetGrid(presetRows)) + K.section('Colors', colorTree)
-          : K.section('Display', K.toggle('InvertBW', 'Invert (white background, black ticks)', saved('InvertBW', 0))))
+          : K.section('Display', K.caption('Theme') + K.radios('inv', [{ label: 'White on black', value: 0 }, { label: 'Black on white', value: 1 }], saved('InvertBW', 0) ? 1 : 0)))
       + K.section('Outer Ring', outerRing)
       + (isAplite ? '' : K.section('Health', K.slider('StepGoal', 'Daily step goal', 1000, 30000, 500, saved('StepGoal', 10000))));
 
@@ -206,9 +206,10 @@ module.exports = {
       +   'LitHourColor:p.lH,LitMinuteColor:p.lM,LitBatteryColor:p.lB,LitStepsColor:p.lS,'
       +   'DimHourColor:p.dH,DimMinuteColor:p.dM,DimBatteryColor:p.dB,DimStepsColor:p.dS,HourTipColor:p.tH,MinuteTipColor:p.tM};'
       +   'for(var k in m)COLORS[k]=m[k];K.paintAll();}'
-      // Invert only shows on black & white watches; elsewhere the saved value is sent back as it was.
+      // The theme radios (white on black / black on white, the same two as every sibling face since 2026-12-07) only
+      // show on black & white watches; elsewhere the saved value is sent back as it was.
       + 'function save(){var c=COLORS,s={OverlayMode:rad("overlay"),RingMode:rad("ringmode"),'
-      +   'InvertBW:document.getElementById("InvertBW")?tog("InvertBW"):SAVED_INVERT,ShowRing:tog("ShowRing"),OverlaySize:rad("osize"),'
+      +   'InvertBW:document.querySelector(\'input[name="inv"]\')?rad("inv"):SAVED_INVERT,ShowRing:tog("ShowRing"),OverlaySize:rad("osize"),'
       +   'PaceColor:tog("PaceColor"),PaceMarker:tog("PaceMarker"),BattColorOverride:tog("BattColorOverride"),'
       +   'StepGoal:sel("StepGoal")||10000,'
       +   'Line1Field:sel("Line1Field"),Line2Field:sel("Line2Field"),Line3Field:sel("Line3Field"),Line4Field:sel("Line4Field"),'
