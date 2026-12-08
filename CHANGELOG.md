@@ -9,6 +9,13 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Launch animation (2026-12-08; built 7/7, emulator only)
+Designed with Sterling on emulator previews.
+- **The face builds itself when it opens:** the hour slots, minute ticks and outer ring start unlit and fill clockwise on one slow, fast, slow curve. The hour and minute tips run two extra laps past their fill, and everything lands together 2.85 s in.
+- **The ring follows the same curve:** battery and daylight drain from full to their level, steps fill from empty, and the pace notch rolls in from the start of the steps arc. Colors stay at their real values throughout.
+- **The info circle grows in** from the centre after a short pause (about 4 s after opening), if the display mode shows it at launch. In "1 min" mode the minute counts from then.
+- Shakes are ignored during the launch. The grow-in borrows a little memory while it runs and simply pops in whole if the watch can't spare it.
+
 ### Design calls (2026-12-07; built 7/7, emulator only)
 - **Battery level colors** recolor only the lit part of the battery ring; the unfilled track keeps the theme's color.
 - **Pace after midnight:** hidden until today's steps or typical-by-now reaches 300; until typical reaches 300, 300 is the yardstick, so an early walk shows its color at once. No change once typical passes 300. Same rule as TallBoy.

@@ -108,6 +108,17 @@
 #define OVERLAY_AUTO_HIDE_MS  60000
 #define HOLD_SAFETY_MS        1500     // longest the face keeps its last frame once it starts coming back (see "HOLD THE LAST FRAME")
 
+// Launch animation (see "LAUNCH ANIMATION"). Times in ms from the moment the face opens. Tuned with Sterling on
+// emulator previews, 2026-12-08: the ticks and the outer ring fill, the tips run two extra laps, everything lands
+// together 2.85 s in, and the info circle grows in after a short pause.
+#define LAUNCH_FRAME_MS   33       // ~30 frames a second
+#define LAUNCH_T_UNLIT    150      // the face shows unlit before anything moves
+#define LAUNCH_T_FILL     2700     // the whole motion, fill plus the extra laps, on one slow-fast-slow curve
+#define LAUNCH_LAPS       2        // extra laps the tips run past their fill before landing
+#define LAUNCH_T_HOLD     900      // the landed ring alone, before the info circle grows in
+#define LAUNCH_T_GROW     250      // the info circle growing in (with a slight overshoot)
+#define LAUNCH_T_TOTAL    (LAUNCH_T_UNLIT + LAUNCH_T_FILL + LAUNCH_T_HOLD + LAUNCH_T_GROW)
+
 // Overlay sizes. The stored value 1 was called "large" through v2.3.1; it is now "medium" and
 // looks exactly the same, so existing saved settings keep working. The new Large is value 2.
 // Circle radii are 60 / 70 / 90 (Large moved from 80 to 90 on 2026-10-17); icons are TallBoy's (12px / 16px).
@@ -1416,6 +1427,203 @@ static void prv_hold_arm_safety(void) {
 }
 
 // ============================================================
+// LAUNCH ANIMATION
+// ============================================================
+// When the face opens it builds itself instead of popping in: the minute ticks, the hour slots and the outer ring
+// (steps, battery or daylight) start unlit and fill clockwise. The minute and hour tips keep going past their fill
+// for LAUNCH_LAPS extra laps, each as a lone lit tip running round the dial, and every part lands on the same frame.
+// After a short pause the info circle grows in from the centre, if the overlay mode shows it at launch.
+//
+// One motion curve drives everything (smootherstep: slow, fast, slow), so the parts never change speed against
+// each other; each just covers its own distance in the same time. The battery and daylight arcs drain from full to
+// their value, the steps arc and the pace notch fill from empty, and their colors stay at their real values.
+// Shakes are ignored until the launch is over, so raising the wrist can't toggle the overlay mid-launch.
+//
+// The animation is a timer that redraws the face every LAUNCH_FRAME_MS. Each frame is placed by the real time since
+// launch, not by a frame count, so a slow draw drops a frame instead of stretching the animation.
+
+// What one frame of the launch shows. When no launch is running, prv_launch_frame() gives the finished face.
+typedef struct {
+  int minutes;       // lit minute ticks, 0..60
+  int hour_units;    // lit hour units: slots in 12h mode (1..12), half slots in 24h mode (0..23)
+  int min_tip;       // minute tick lit as a lone tip during the extra laps, or -1 for the usual tip
+  int hour_tip;      // hour unit lit as a lone tip during the extra laps, or -1 for the usual tip
+  int ring;          // outer ring and pace notch progress, 0..1000
+  int overlay;       // info circle size, per mille of its full radius: 0 = not shown yet, ~1100 at the overshoot
+} LaunchFrame;
+
+static bool      s_launch_on    = false;   // a launch is running
+static int       s_launch_ms    = 0;       // ms since launch, as of the last frame
+static time_t    s_launch_sec0  = 0;       // when the launch started (seconds and ms)
+static uint16_t  s_launch_ms0   = 0;
+static AppTimer *s_launch_timer = NULL;
+
+// Hour units lit by the real time: one slot per hour in 12h mode (12 at noon and midnight), one half slot per hour
+// in 24h mode (each slot is two hours).
+static int prv_hour_units_now(void) {
+  return clock_is_24h_style() ? s_hour : ((s_hour % 12) ?: 12);
+}
+
+// Smootherstep, 6x^5 - 15x^4 + 10x^3: starts and ends at rest with no jolt and peaks at about 1.9x the average
+// speed halfway. x is progress in 0..10000 (fine steps, so ~30 frames a second move evenly); returns 0..1000.
+// Worked as x^3 * (6x^2 - 15x + 10) with every product under 2^31, accurate to within 2 (the SDK can't link
+// 64-bit division). Cutting each power of x down to 0..1000 before the next one, as an earlier lab version did,
+// loses so much that the curve stalls for a frame and even steps back, which shows as a stutter.
+static int prv_ease_smoother(int x) {
+  int x2 = x * x / 10000, x3 = x2 * x / 10000;          // x^2 and x^3, 0..10000
+  int poly = x * (6 * x - 150000) / 10000 + 100000;    // 6x^2 - 15x + 10, in units of 1/10000 (1..10)
+  return x3 * poly / 100000;                           // 0..1000
+}
+
+// Ease-out with a slight overshoot (about 10%) and settle, for the info circle growing in. x and result 0..1000.
+static int prv_ease_back_out(int x) {
+  int u = x - 1000;                                    // -1000..0
+  return 1000 + 27 * ((u * u / 1000) * u / 1000) / 10 + 17 * (u * u / 1000) / 10;   // 1 + 2.7u^3 + 1.7u^2
+}
+
+static void prv_launch_frame(LaunchFrame *lf) {
+  int min_end  = s_minute;                     // where each fill lands: the real time
+  int hour_end = prv_hour_units_now();
+  int hour_lap = clock_is_24h_style() ? 24 : 12;   // hour units in one lap of the dial
+
+  lf->minutes = min_end;  lf->hour_units = hour_end;  lf->min_tip = lf->hour_tip = -1;
+  lf->ring = 1000;  lf->overlay = 1000;
+  if (!s_launch_on) return;                    // the finished face
+
+  // Motion: one curve over LAUNCH_T_FILL. Each tip travels its fill plus LAUNCH_LAPS laps, in 1/1000 units.
+  int t  = s_launch_ms - LAUNCH_T_UNLIT;
+  int x  = (t <= 0) ? 0 : (t >= LAUNCH_T_FILL ? 10000 : t * 10000 / LAUNCH_T_FILL);
+  int e  = prv_ease_smoother(x);
+  int pm = (min_end  + 60       * LAUNCH_LAPS) * e;
+  int ph = (hour_end + hour_lap * LAUNCH_LAPS) * e;
+  lf->minutes    = (pm >= min_end  * 1000) ? min_end  : (pm + 500) / 1000;
+  lf->hour_units = (ph >= hour_end * 1000) ? hour_end : (ph + 500) / 1000;
+  // Past its fill, a tip runs on alone over the lit dial until it lands back on its real place.
+  if (x < 10000 && pm > min_end  * 1000) lf->min_tip  = ((pm + 500) / 1000 + 59) % 60;
+  if (x < 10000 && ph > hour_end * 1000) lf->hour_tip = ((ph + 500) / 1000 + hour_lap - 1) % hour_lap;
+  lf->ring = e;
+
+  // Info circle: nothing until the landed ring has had its pause, then it grows in.
+  int g = s_launch_ms - LAUNCH_T_UNLIT - LAUNCH_T_FILL - LAUNCH_T_HOLD;
+  lf->overlay = (g <= 0) ? 0 : (g >= LAUNCH_T_GROW ? 1000 : prv_ease_back_out(g * 1000 / LAUNCH_T_GROW));
+}
+
+// ---- Iris: the info circle reveals its contents as it grows --------------------------------------------------
+// The circle is drawn at its full layout with only the disc scaled, so its time and lines would show outside a
+// small disc. To reveal them through the growing disc instead, the face under the circle is saved before the circle
+// is drawn, and after the frame is finished every pixel outside the disc is put back. Needs one byte a pixel (one
+// bit on black-and-white screens) for the square around the circle, held only while the circle grows. If the heap
+// can't spare it, the circle simply appears whole once grown.
+static uint8_t *s_iris_buf = NULL;
+static int      s_iris_cx, s_iris_cy, s_iris_R, s_iris_r;
+static GRect    s_iris_clip;                   // only pixels inside this are put back (keeps the ring strips clean)
+static bool     s_iris_saved = false;
+
+static void prv_iris_free(void) {
+  free(s_iris_buf);
+  s_iris_buf = NULL;
+}
+
+static int prv_iris_px(GBitmapFormat fmt, const GBitmapDataRowInfo *row, int x) {
+  return (fmt == GBitmapFormat1Bit) ? (row->data[x >> 3] >> (x & 7)) & 1 : row->data[x];
+}
+
+// Allocates the save buffer for an iris of radius R. False if it can't (or the screen format is unknown).
+static bool prv_iris_alloc(GContext *ctx, int R) {
+  if (s_iris_buf) return true;
+  GBitmap *fb = graphics_capture_frame_buffer(ctx);
+  if (!fb) return false;
+  GBitmapFormat fmt = gbitmap_get_format(fb);
+  graphics_release_frame_buffer(ctx, fb);
+  int side  = 2 * R + 1;
+  int bytes = (fmt == GBitmapFormat1Bit) ? (side * side + 7) / 8
+            : (fmt == GBitmapFormat8Bit || fmt == GBitmapFormat8BitCircular) ? side * side : 0;
+  if (bytes == 0 || (int)heap_bytes_free() < bytes + 4096) return false;   // keep a margin for the rest of the face
+  s_iris_buf = malloc(bytes);
+  return s_iris_buf != NULL;
+}
+
+// Saves the face within radius R of (cx, cy). r is this frame's disc radius; clip is where the face may be put back.
+static void prv_iris_save(GContext *ctx, int cx, int cy, int R, int r, GRect clip) {
+  GBitmap *fb = graphics_capture_frame_buffer(ctx);
+  if (!fb) return;
+  GBitmapFormat fmt = gbitmap_get_format(fb);
+  GRect b = gbitmap_get_bounds(fb);
+  int side = 2 * R + 1;
+  memset(s_iris_buf, 0, (fmt == GBitmapFormat1Bit) ? (side * side + 7) / 8 : side * side);
+  for (int y = cy - R; y <= cy + R; y++) {
+    if (y < 0 || y >= b.size.h) continue;
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
+    for (int x = cx - R; x <= cx + R; x++) {
+      if (x < row.min_x || x > row.max_x) continue;
+      int i = (y - cy + R) * side + (x - cx + R);
+      if (fmt == GBitmapFormat1Bit) s_iris_buf[i >> 3] |= prv_iris_px(fmt, &row, x) << (i & 7);
+      else                          s_iris_buf[i] = row.data[x];
+    }
+  }
+  graphics_release_frame_buffer(ctx, fb);
+  s_iris_cx = cx;  s_iris_cy = cy;  s_iris_R = R;  s_iris_r = r;  s_iris_clip = clip;  s_iris_saved = true;
+}
+
+// Puts the saved face back outside the disc (but inside the circle of radius R, which stays clear of the ring).
+static void prv_iris_restore(GContext *ctx) {
+  if (!s_iris_saved) return;
+  s_iris_saved = false;
+  GBitmap *fb = graphics_capture_frame_buffer(ctx);
+  if (!fb) return;
+  GBitmapFormat fmt = gbitmap_get_format(fb);
+  GRect b = gbitmap_get_bounds(fb);
+  int cx = s_iris_cx, cy = s_iris_cy, R = s_iris_R, r = s_iris_r, side = 2 * R + 1;
+  GRect c = s_iris_clip;
+  for (int y = cy - R; y <= cy + R; y++) {
+    if (y < 0 || y >= b.size.h || y < c.origin.y || y >= c.origin.y + c.size.h) continue;
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
+    int dy = y - cy;
+    for (int x = cx - R; x <= cx + R; x++) {
+      if (x < row.min_x || x > row.max_x || x < c.origin.x || x >= c.origin.x + c.size.w) continue;
+      int dx = x - cx, d2 = dx * dx + dy * dy;
+      if (d2 <= r * r || d2 > R * R) continue;
+      int i = (y - cy + R) * side + (x - cx + R);
+      if (fmt == GBitmapFormat1Bit) {
+        uint8_t bit = 1 << (x & 7);
+        if ((s_iris_buf[i >> 3] >> (i & 7)) & 1) row.data[x >> 3] |= bit; else row.data[x >> 3] &= ~bit;
+      } else {
+        row.data[x] = s_iris_buf[i];
+      }
+    }
+  }
+  graphics_release_frame_buffer(ctx, fb);
+}
+
+// Advances the launch: records the time since launch, redraws, and schedules the next frame until it's over.
+static void prv_launch_step(void *unused) {
+  s_launch_timer = NULL;
+  time_t sec;  uint16_t ms;
+  time_ms(&sec, &ms);
+  s_launch_ms = (int)(sec - s_launch_sec0) * 1000 + (int)ms - (int)s_launch_ms0;
+  if (s_launch_ms >= LAUNCH_T_TOTAL) {
+    s_launch_on = false;                         // the finished face from here on
+    prv_iris_free();
+  } else {
+    s_launch_timer = app_timer_register(LAUNCH_FRAME_MS, prv_launch_step, NULL);
+  }
+  layer_mark_dirty(s_canvas_layer);
+}
+
+static void prv_launch_start(void) {
+  time_ms(&s_launch_sec0, &s_launch_ms0);
+  s_launch_ms = 0;
+  s_launch_on = true;
+  s_launch_timer = app_timer_register(LAUNCH_FRAME_MS, prv_launch_step, NULL);
+}
+
+static void prv_launch_stop(void) {
+  if (s_launch_timer) { app_timer_cancel(s_launch_timer); s_launch_timer = NULL; }
+  s_launch_on = false;
+  prv_iris_free();
+}
+
+// ============================================================
 // MAIN DRAW
 // ============================================================
 static void draw_layer(Layer *layer, GContext *ctx) {
@@ -1453,6 +1661,17 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 #endif
   bool large = (osize >= OVERLAY_MEDIUM);
   bool xl    = (osize == OVERLAY_LARGE);
+
+  // What this frame shows: the launch animation's in-between values, or the finished face (see "LAUNCH ANIMATION").
+  LaunchFrame lf;
+  prv_launch_frame(&lf);
+  bool is_24h_face = clock_is_24h_style();
+  // Hour fill from lit hour units: 12h, one slot per unit; 24h, two units (hours) per slot, the odd one a half slot.
+  int hour_slots = is_24h_face ? lf.hour_units / 2 : lf.hour_units;
+  int hour_half  = is_24h_face ? lf.hour_units % 2 : 0;
+  int hour_tip   = (lf.hour_tip >= 0) ? lf.hour_tip : lf.hour_units - 1;   // hour unit lit as the tip, -1 = none
+  int min_tip    = (lf.min_tip  >= 0) ? lf.min_tip  : lf.minutes - 1;      // minute tick lit as the tip, -1 = none
+  (void)hour_tip; (void)min_tip;   // tips are drawn on color screens only
 
 #if defined(PBL_BW)
   GColor bw_lit    = s_settings.InvertBW ? GColorBlack     : GColorWhite;
@@ -1517,17 +1736,12 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     // the ring strips and the screen edge clip them. Minute group g spans degrees 3+15g .. 3+15g+9 (0 = 12 o'clock,
     // clockwise). On color screens each group is split into five 1-degree minute ticks by drawing 1-degree
     // background-colored cuts between them; B&W screens draw 2-degree ticks with no cuts.
-    int filled_groups = s_minute / 5;
-    int partial_min   = s_minute % 5;
+    int filled_groups = lf.minutes / 5;
+    int partial_min   = lf.minutes % 5;
     int first_empty   = filled_groups + (partial_min > 0 ? 1 : 0);
 
 #if defined(PBL_COLOR)
-    int tip_deg = 0;
-    if (s_minute > 0) {
-      tip_deg = (partial_min > 0)
-        ? 3 + 15*filled_groups + 2*(partial_min - 1)
-        : 3 + 15*(filled_groups - 1) + 2*4;
-    }
+    int tip_deg = 3 + 15*(min_tip / 5) + 2*(min_tip % 5);   // minute i: group i/5, tick i%5 within it
 #endif
 
     // Dim (unlit) minute groups
@@ -1591,25 +1805,20 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 
 #if defined(PBL_COLOR)
     // Leading minute tip
-    if (s_minute > 0) {
+    if (min_tip >= 0) {
       graphics_context_set_fill_color(ctx, col_min_tip);
       draw_wedge(ctx, cx, cy, radius,
                  DEG_TO_TRIGANGLE(tip_deg), DEG_TO_TRIGANGLE(tip_deg + 1));
     }
 #endif
 
-    bool is_24h       = clock_is_24h_style();
-    int  filled_slots = is_24h ? (s_hour / 2) : ((s_hour % 12) ?: 12);
-    int  filled_half  = s_hour % 2;
+    bool is_24h       = is_24h_face;
+    int  filled_slots = hour_slots;
+    int  filled_half  = hour_half;
 
 #if defined(PBL_COLOR)
-    int hour_tip_slot;
-    if (!is_24h) {
-      hour_tip_slot = (filled_slots > 0) ? (filled_slots - 1) : 0;
-    } else {
-      hour_tip_slot = (filled_half == 1) ? filled_slots
-                    : (filled_slots > 0 ? filled_slots - 1 : 0);
-    }
+    // The tip's slot; in 24h mode an even unit is the first half of its slot and an odd unit the second half.
+    int hour_tip_slot = is_24h ? hour_tip / 2 : hour_tip;
 #endif
 
     // Dim hour slots. Hour slot h spans 183+15h .. 183+15h+9 degrees (the minute rhythm mirrored onto the left
@@ -1657,23 +1866,12 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 
 #if defined(PBL_COLOR)
     // Leading hour tip
-    if (s_hour > 0 || is_24h) {
-      if (!is_24h && filled_slots > 0) {
-        graphics_context_set_fill_color(ctx, col_hour_tip);
-        int a = 183 + 15*hour_tip_slot;
-        draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 9));
-      } else if (is_24h) {
-        int a = 183 + 15*hour_tip_slot;
-        if (filled_half == 1) {
-          graphics_context_set_fill_color(ctx, col_hour_tip);
-          draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 3));
-        } else if (filled_slots > 0) {
-          graphics_context_set_fill_color(ctx, col_hour);
-          draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a),     DEG_TO_TRIGANGLE(a + 3));
-          graphics_context_set_fill_color(ctx, col_hour_tip);
-          draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a + 6), DEG_TO_TRIGANGLE(a + 9));
-        }
-      }
+    if (hour_tip >= 0) {
+      int a = 183 + 15*hour_tip_slot;
+      graphics_context_set_fill_color(ctx, col_hour_tip);
+      if (!is_24h)               draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a),     DEG_TO_TRIGANGLE(a + 9));
+      else if (hour_tip % 2 == 0) draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a),     DEG_TO_TRIGANGLE(a + 3));
+      else                        draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a + 6), DEG_TO_TRIGANGLE(a + 9));
     }
     // Trailing gap cuts (keep slots separated)
     graphics_context_set_fill_color(ctx, col_bg);
@@ -1705,38 +1903,30 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
                            DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 1));
     }
-    if (s_minute > 0) {
-      graphics_context_set_fill_color(ctx, col_min);
-      for (int i = 0; i < s_minute; i++) {
-        int a = 3 + 2*i + 5*(i/5);
-        graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
-                             DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 1));
-      }
-#if defined(PBL_COLOR)
-      // Recolor the last lit tick as leading tip
-      graphics_context_set_fill_color(ctx, col_min_tip);
-      {
-        int i = s_minute - 1;
-        int a = 3 + 2*i + 5*(i/5);
-        graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
-                             DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 1));
-      }
-#endif
+    graphics_context_set_fill_color(ctx, col_min);
+    for (int i = 0; i < lf.minutes; i++) {
+      int a = 3 + 2*i + 5*(i/5);
+      graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
+                           DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 1));
     }
+#if defined(PBL_COLOR)
+    // Recolor the tip: the last lit tick, or the lone tip during the launch's extra laps
+    if (min_tip >= 0) {
+      graphics_context_set_fill_color(ctx, col_min_tip);
+      int a = 3 + 2*min_tip + 5*(min_tip/5);
+      graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
+                           DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 1));
+    }
+#endif
 
     {
-      bool is_24h       = clock_is_24h_style();
-      int  filled_slots = is_24h ? (s_hour / 2) : ((s_hour % 12) ?: 12);
-      int  filled_half  = s_hour % 2;
+      bool is_24h       = is_24h_face;
+      int  filled_slots = hour_slots;
+      int  filled_half  = hour_half;
 
 #if defined(PBL_COLOR)
-      int hour_tip_slot;
-      if (!is_24h) {
-        hour_tip_slot = (filled_slots > 0) ? (filled_slots - 1) : 0;
-      } else {
-        hour_tip_slot = (filled_half == 1) ? filled_slots
-                      : (filled_slots > 0 ? filled_slots - 1 : 0);
-      }
+      // The tip's slot; in 24h mode an even unit is the first half of its slot and an odd unit the second half.
+      int hour_tip_slot = is_24h ? hour_tip / 2 : hour_tip;
 #endif
 
       graphics_context_set_fill_color(ctx, col_dhour);
@@ -1785,34 +1975,35 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       }
 
 #if defined(PBL_COLOR)
-      if (!is_24h) {
-        if (filled_slots > 0) {
-          graphics_context_set_fill_color(ctx, col_hour_tip);
-          int a = 183 + 15*hour_tip_slot;
-          graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
-                               DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 9));
-        }
-      } else {
+      if (hour_tip >= 0) {
         int a = 183 + 15*hour_tip_slot;
-        if (filled_half == 1) {
-          graphics_context_set_fill_color(ctx, col_hour_tip);
-          graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
-                               DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 3));
-        } else if (filled_slots > 0) {
-          graphics_context_set_fill_color(ctx, col_hour);
-          graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
-                               DEG_TO_TRIGANGLE(a),     DEG_TO_TRIGANGLE(a + 3));
-          graphics_context_set_fill_color(ctx, col_hour_tip);
-          graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
-                               DEG_TO_TRIGANGLE(a + 6), DEG_TO_TRIGANGLE(a + 9));
-        }
+        int a0 = a, a1 = a + 9;                                  // 12h: the whole slot
+        if (is_24h) { if (hour_tip % 2 == 0) a1 = a + 3; else a0 = a + 6; }   // 24h: its half
+        graphics_context_set_fill_color(ctx, col_hour_tip);
+        graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
+                             DEG_TO_TRIGANGLE(a0), DEG_TO_TRIGANGLE(a1));
       }
 #endif
     }
   }
 
   int overlay_r = xl ? OVERLAY_LARGE_R : (large ? OVERLAY_MEDIUM_R : OVERLAY_SMALL_R);
-  if (prv_overlay_visible()) {
+  // During the launch the info circle waits, then grows in through the iris (see "LAUNCH ANIMATION").
+  bool overlay_on = prv_overlay_visible() && lf.overlay > 0;
+  if (overlay_on && lf.overlay != 1000) {
+    int R = overlay_r + overlay_r / 8;                       // room for the overshoot
+    if (prv_iris_alloc(ctx, R)) {
+      // Put the face back only inside the tick area, so the cleared strips around a rect ring stay clear.
+      GRect clip = show_ring && !is_round ? GRect(RING_THICK + RING_GAP, RING_THICK + RING_GAP,
+                                                  w - 2 * (RING_THICK + RING_GAP), h - 2 * (RING_THICK + RING_GAP))
+                                          : GRect(0, 0, w, h);
+      overlay_r = overlay_r * lf.overlay / 1000;
+      prv_iris_save(ctx, cx, cy, R, overlay_r, clip);
+    } else {
+      overlay_on = (lf.overlay >= 1000);                     // no room for the iris: it appears whole once grown
+    }
+  }
+  if (overlay_on) {
     graphics_context_set_fill_color(ctx, col_obg);
     graphics_fill_circle(ctx, GPoint(cx, cy), overlay_r);
   }
@@ -1894,6 +2085,20 @@ static void draw_layer(Layer *layer, GContext *ctx) {
         && s_steps_expected >= PACE_MIN_EXPECTED) {
       marker_pct = (s_steps_expected * 100) / s_settings.StepGoal;
       if (marker_pct > 100) marker_pct = 100;
+    }
+
+    // Launch: the ring builds with the ticks (see "LAUNCH ANIMATION"). Battery and daylight drain from full to their
+    // value, steps fill from empty, and the pace notch rolls in from the start of the steps arc (hidden until then).
+    // An arc that is empty for real stays empty. Colors were set above from the real values, so they hold steady.
+    if (lf.ring < 1000) {
+      if (solar_active) {
+        if (right_pct > 0) right_pct = 100 - (100 - right_pct) * lf.ring / 1000;
+        if (left_pct  > 0) left_pct  = 100 - (100 - left_pct)  * lf.ring / 1000;
+      } else {
+        right_pct = 100 - (100 - right_pct) * lf.ring / 1000;
+        left_pct  = left_pct * lf.ring / 1000;
+      }
+      if (marker_pct >= 0) marker_pct = (lf.ring == 0) ? -1 : marker_pct * lf.ring / 1000;
     }
 
     if (is_round) {
@@ -2036,7 +2241,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     }
   }
 
-  if (prv_overlay_visible()) {
+  if (overlay_on) {
     // Per-size overlay metrics (all px). The nudges are hand-tuned vertical corrections for how each LECO
     // font sits in its text box. Small and Medium were tuned on device; Large was tuned on a gabbro watch
     // on 2026-10-16/17 (see the notes inside the Large block).
@@ -2158,7 +2363,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     graphics_context_set_stroke_width(ctx, 1);
     graphics_draw_circle(ctx, GPoint(cx, cy), overlay_r);
 #endif
-  } else if (!s_bt_connected) {
+  } else if (!s_bt_connected && lf.overlay > 0) {
     // At rest (overlay hidden, as in the default "1 min" mode) a lost phone shows as the Bluetooth rune in a small
     // disc of the overlay color where the ticks meet, so it reads without a shake. It goes when the phone is back.
     int r = large ? 16 : 12;   // just room for the rune and a clear margin, so it reads against the rays
@@ -2166,6 +2371,8 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     graphics_fill_circle(ctx, GPoint(cx, cy), r);
     draw_bt_icon(ctx, cx - (large ? 5 : 4), cy - (large ? 8 : 5), col_time, large);   // the rune's own box, centred
   }
+
+  prv_iris_restore(ctx);   // launch only: the face back outside the growing info circle
 }
 
 // ============================================================
@@ -2407,6 +2614,7 @@ static void prv_overlay_auto_hide(void *context) {
 
 // Shake (wrist flick): toggles the overlay in Shake mode, or shows it for OVERLAY_AUTO_HIDE_MS in the 1-minute mode.
 static void accel_tap_handler(AccelAxisType axis, int32_t direction) {
+  if (s_launch_on) return;   // raising the wrist during the launch shouldn't toggle the overlay
   if (s_settings.OverlayMode == OVERLAY_SHAKE) {
     s_show_overlay = !s_show_overlay;
     layer_mark_dirty(s_canvas_layer);
@@ -2482,8 +2690,9 @@ static void init(void) {
   prv_load_weather();   // the last reading, if any; prv_field_forms hides it once it is over ENV_MAX_AGE old
 
   if (s_settings.OverlayMode == OVERLAY_AUTO) {
+    // The minute counts from when the info circle has grown in at the end of the launch.
     s_show_overlay  = true;
-    s_overlay_timer = app_timer_register(OVERLAY_AUTO_HIDE_MS, prv_overlay_auto_hide, NULL);
+    s_overlay_timer = app_timer_register(OVERLAY_AUTO_HIDE_MS + LAUNCH_T_TOTAL, prv_overlay_auto_hide, NULL);
   } else {
     s_show_overlay = (s_settings.OverlayMode != OVERLAY_OFF);
   }
@@ -2516,12 +2725,15 @@ static void init(void) {
   s_bt_connected = connection_service_peek_pebble_app_connection();
   app_message_register_inbox_received(inbox_received);
   app_message_open(768, 64);   // inbox fits a full settings dict (33 keys) plus margin; outbox is unused
+
+  prv_launch_start();          // the face builds itself (see "LAUNCH ANIMATION")
 #ifdef DEBUG_MEASURE
   prv_debug_measure();
 #endif
 }
 
 static void deinit(void) {
+  prv_launch_stop();
   if (s_overlay_timer) { app_timer_cancel(s_overlay_timer); s_overlay_timer = NULL; }
   if (s_hold_safety)   { app_timer_cancel(s_hold_safety);   s_hold_safety   = NULL; }
   app_focus_service_unsubscribe();
