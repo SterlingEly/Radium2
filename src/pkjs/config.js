@@ -61,6 +61,7 @@ module.exports = {
       + K.radios('overlay', [{ label: 'On', value: 0 }, { label: 'Off', value: 1 },
                              { label: 'Shake', value: 2 }, { label: '1 min', value: 3 }], saved('OverlayMode', 3))
       + K.note('Shake: a shake shows or hides the info. 1 min: the info shows for a minute when the face opens and after each shake.')
+      + '<div id="osize-wrap">'
       + (hasSizeChoice
           ? K.caption('Overlay size')
             + K.radios('osize', [{ label: 'Small', value: 0 }, { label: 'Medium', value: 1 }, { label: 'Large', value: 2 }],
@@ -69,7 +70,8 @@ module.exports = {
             ? K.caption('Overlay size')
               + K.radios('osize', [{ label: 'Small', value: 0 }, { label: 'Medium', value: 1 }],
                          Math.min(saved('OverlaySize', 0), 1))
-            : '');
+            : '')
+      + '</div>';
 
     // ----------------------------------------------------------------
     // INFO LINES: four lines, outer top, inner top, inner bottom, outer bottom. Combos only fit the inner two.
@@ -154,7 +156,11 @@ module.exports = {
     // ----------------------------------------------------------------
     var outerRing = K.toggle('ShowRing', 'Show outer ring', saved('ShowRing', isAplite ? 0 : 1))
       + K.note('When hidden, the tick art reaches the screen edge.')
+      // Everything below the switch only matters with the ring on, and the pace and battery options only on the steps
+      // & battery ring; the page script (relevance()) hides what doesn't apply as the choices change.
+      + '<div id="ring-opts">'
       + K.radios('ringmode', [{ label: isAplite ? 'Battery' : 'Steps & Battery', value: 0 }, { label: 'Sunrise & Sunset', value: 1 }], saved('RingMode', 0))
+      + '<div id="steps-ring-opts">'
       + (isAplite ? ''
           : (isColorWatch ? K.toggle('PaceColor', 'Color steps by pace', saved('PaceColor', 1)) : '')
             + K.toggle('PaceMarker', 'Pace marker on ring', saved('PaceMarker', 1))
@@ -165,7 +171,8 @@ module.exports = {
           ? K.toggle('BattColorOverride', 'Battery level colors', saved('BattColorOverride', 1))
             + K.note('Red up to 20%, yellow up to 50%, green above. Battery ring only, and only the lit part: the '
               + 'unfilled track keeps your theme\'s color. On light themes it uses darker shades.')
-          : '');
+          : '')
+      + '</div></div>';
 
     // ----------------------------------------------------------------
     // The page.
@@ -173,12 +180,12 @@ module.exports = {
     var body = K.header('Radium', '2')
       + K.section('Time', time)
       + K.section('Info Display', infoDisplay)
-      + K.section('Info Lines', infoLines)
+      + K.section('Info Lines', infoLines, 'info-lines')
       + (isColorWatch
           ? K.section('Presets', K.presetGrid(presetRows)) + K.section('Colors', colorTree)
           : K.section('Display', K.caption('Theme') + K.radios('inv', [{ label: 'White on black', value: 0 }, { label: 'Black on white', value: 1 }], saved('InvertBW', 0) ? 1 : 0)))
       + K.section('Outer Ring', outerRing)
-      + (isAplite ? '' : K.section('Health', K.slider('StepGoal', 'Daily step goal', 1000, 30000, 500, saved('StepGoal', 10000))));
+      + (isAplite ? '' : K.section('Health', K.slider('StepGoal', 'Daily step goal', 1000, 30000, 500, saved('StepGoal', 10000)), 'health'));
 
     // Page script: color data, the mixed swatches, presets, and save. Keys sent on save are the AppMessage keys in
     // package.json; index.js forwards the object to the watch unchanged.
@@ -227,7 +234,16 @@ module.exports = {
       +   'if(!document.getElementById("PaceMarker"))delete s.PaceMarker;'
       +   'if(!IS_COLOR){delete s.PaceMarkerColor;delete s.BattColorOverride;}'
       +   'K.close(s);}'
-      + 'K.paintAll();';
+      // Hide what the current choices make irrelevant (Sterling, 2026-12-09: "options that are not relevant ... should
+      // be hidden"): with the info Off, its size and lines; with the ring off, its options; on the sunrise & sunset
+      // ring, the pace and battery options and the step goal, which only the steps ring uses. Hidden controls keep
+      // their values and are still saved, so switching back restores them.
+      + 'function vis(id,on){var e=document.getElementById(id);if(e)e.style.display=on?"":"none";}'
+      + 'function relevance(){var info=rad("overlay")!==1,ring=tog("ShowRing")===1,steps=ring&&rad("ringmode")===0;'
+      +   'vis("osize-wrap",info);vis("info-lines",info);vis("ring-opts",ring);vis("steps-ring-opts",steps);vis("health",steps);}'
+      + 'Array.prototype.forEach.call(document.querySelectorAll(\'input[name="overlay"],input[name="ringmode"],#ShowRing\'),'
+      +   'function(e){e.addEventListener("change",relevance);});'
+      + 'relevance();K.paintAll();';
 
     return K.dataUrl(K.page({
       title: 'Radium 2',

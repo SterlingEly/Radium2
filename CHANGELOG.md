@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Settings that don't apply are hidden (2026-12-09; page script tested in jsdom)
+- **The settings page hides what can't show**, at Sterling's word: "options that are not relevant for a particular face should be hidden". With the info overlay Off, the overlay size and the Info Lines section hide. With the ring off, the ring options hide; with the sun ring, the step-ring options (pace, battery) and the Health section hide. Hidden settings keep their values and are still saved, so turning a feature back on restores them.
+
 ### Four info lines by default (2026-12-09; built 7/7, emulator only)
 - **All four info lines are on by default**, set to Sterling's everyday layout: temperature, day and date, a typical day's steps by now, and today's steps below it (on aplite, which has no step counter, battery and the Bluetooth rune). Until now only day and date showed. Saved settings carry over, so only new installs (or a reset) see the change.
 
