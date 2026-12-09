@@ -10,6 +10,7 @@
 //     page never opened);
 //   * odd replies from the page never throw, save or send;
 //   * a normal save is stored and sent unchanged;
+//   * a save the watch doesn't take is sent again on the next 'ready', and only until it lands;
 //   * settings saved by a pre-v2.4 page get the v2.4 info line IDs and a TempUnit.
 //   * the weather/AQI fetch, with canned API replies: missing values are left out
 //     rather than sent as 0, real zeroes go through, and failed replies send nothing.
@@ -22,8 +23,11 @@ var fs = require('fs');
 var path = require('path');
 var vm = require('vm');
 
-function load(stored) {
-  var h = { handlers: {}, sent: [], saved: [], opened: [] };
+// stored: the saved settings ('radium2_settings'). extra: any other keys to start with, e.g. a pending flag.
+// h.ack decides whether the fake watch accepts each message (true by default).
+function load(stored, extra) {
+  var h = { handlers: {}, sent: [], saved: [], opened: [], ack: true, store: Object.assign({}, extra || {}) };
+  if (stored !== undefined) h.store.radium2_settings = stored;
   var sandbox = {
     console: { log: function () {} },
     setInterval: function () {},
@@ -33,8 +37,9 @@ function load(stored) {
       return { buildUrl: function (p, s) { return JSON.stringify({ platform: p, settings: s }); } };
     },
     localStorage: {
-      getItem: function () { return stored; },
-      setItem: function (k, v) { stored = v; h.saved.push(v); }
+      getItem: function (k) { return (k in h.store) ? h.store[k] : null; },
+      setItem: function (k, v) { h.store[k] = v; if (k === 'radium2_settings') h.saved.push(v); },
+      removeItem: function (k) { delete h.store[k]; }
     },
     Pebble: {
       addEventListener: function (name, fn) { h.handlers[name] = fn; },
@@ -42,7 +47,10 @@ function load(stored) {
       openURL: function (u) { h.opened.push(JSON.parse(u)); },
       // JSON round trip: objects made inside the sandbox have a different
       // Object prototype, which deepStrictEqual would treat as a difference.
-      sendAppMessage: function (m) { h.sent.push(JSON.parse(JSON.stringify(m))); }
+      sendAppMessage: function (m, ok, fail) {
+        h.sent.push(JSON.parse(JSON.stringify(m)));
+        if (h.ack) { if (ok) ok(); } else if (fail) fail({ error: 'NACK' });
+      }
     }
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/pkjs/index.js'), 'utf8'), sandbox);
@@ -76,6 +84,22 @@ assert.deepStrictEqual(h.sent.pop(), settings);
 var again = load(h.saved[0]);
 again.handlers.showConfiguration();
 assert.deepStrictEqual(JSON.parse(JSON.stringify(again.opened[0].settings)), settings);
+
+// 3b. A save the watch doesn't take (away or busy) stays pending: it is sent again when the face next starts
+//     with the phone connected, and once the watch accepts it nothing more is resent (RAD-LUM-01).
+var away = load(null);
+away.ack = false;
+away.handlers.webviewclosed({ response: encodeURIComponent(JSON.stringify(settings)) });
+assert.strictEqual(away.store.radium2_settings_pending, '1', 'pending after a refused send');
+var back = load(away.store.radium2_settings, { radium2_settings_pending: '1' });
+back.handlers.ready();
+assert.deepStrictEqual(back.sent[0], settings, 'resent on ready');
+assert.strictEqual(back.store.radium2_settings_pending, undefined, 'cleared once accepted');
+var later = load(back.store.radium2_settings);
+later.handlers.ready();
+assert.strictEqual(later.sent.length, 0, 'nothing resent once delivered');
+// A save the watch takes straight away leaves nothing pending.
+assert.strictEqual(h.store.radium2_settings_pending, undefined);
 
 // 4. Settings saved before v2.4 (no TempUnit): the info line IDs are converted the same way the watch
 //    converts its copy, and "Temp (C)" (old 6) turns on Celsius. Other keys are untouched.

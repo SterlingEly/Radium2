@@ -9,6 +9,11 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Unsent settings retry, honest "--" for missing health (2026-12-09; built 7/7, emulator only)
+- **Settings saved while the watch is out of reach now arrive later.** The phone marks them pending and sends them again when the face next opens or on its 30-minute refresh, until the watch accepts them. Same idea TallBoy and Bar Graph already use. (Fixes RAD-LUM-01.)
+- **Missing health data shows "--", not a false zero.** When steps, distance or calories aren't available (no Health permission, no data yet), those lines read "--" instead of 0, 0.0mi or 0cal. Total and split calories hide rather than show half a sum, and the steps ring stays empty. Heart rate with calories still shows the bpm alone. (Fixes RAD-LUM-04.)
+- Checked: phone tests cover pending, resend and clear; basalt emulator with all health forced missing shows four "--" lines. Not yet on a watch.
+
 ### Launch animation (2026-12-08; built 7/7, emulator only)
 Designed with Sterling on emulator previews.
 - **The face builds itself when it opens:** the hour slots, minute ticks and outer ring start unlit and fill clockwise on one slow, fast, slow curve. The hour and minute tips run two extra laps past their fill, and everything lands together 2.85 s in.

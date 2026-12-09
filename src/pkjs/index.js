@@ -185,13 +185,42 @@ function fetchEnvironmentAt(lat, lon) {
 }
 
 // ============================================================
+// SETTINGS DELIVERY
+// ============================================================
+// A Save stores the settings on the phone straight away, but the watch only gets them if it is connected and
+// accepts the message. Until it does, 'radium2_settings_pending' stays set, and the settings are sent again when
+// the face next starts with the phone connected ('ready') and at each 30-minute refresh. Before this (RAD-LUM-01,
+// fixed 2026-12-09), a Save made while the watch was away was kept by the page but never reached the watch.
+// TallBoy and Bar Graph do the same job by sending their settings on every 'ready'.
+var PENDING_KEY = 'radium2_settings_pending';
+
+function sendSettings(settings) {
+  Pebble.sendAppMessage(settings, function() {
+    try { localStorage.removeItem(PENDING_KEY); } catch (e) {}
+    console.log('Settings sent successfully');
+  }, function(err) {
+    console.log('Error sending settings (will retry): ' + sendErrorText(err));
+  });
+}
+
+// Sends the saved settings if the last Save hasn't reached the watch yet.
+function sendPendingSettings() {
+  var pending = null;
+  try { pending = localStorage.getItem(PENDING_KEY); } catch (e) {}
+  if (!pending) return;
+  var saved = loadSaved();
+  if (saved) sendSettings(saved);
+}
+
+// ============================================================
 // PEBBLEKIT JS LIFECYCLE
 // ============================================================
 Pebble.addEventListener('ready', function() {
   console.log('PebbleKit JS ready');
+  sendPendingSettings();   // first, so a Save made while the watch was away lands before the weather
   fetchEnvironment();
-  // Refresh weather + solar + UV + AQI every 30 minutes
-  setInterval(fetchEnvironment, 30 * 60 * 1000);
+  // Refresh weather + solar + UV + AQI every 30 minutes, and retry any settings that haven't landed yet
+  setInterval(function() { sendPendingSettings(); fetchEnvironment(); }, 30 * 60 * 1000);
 });
 
 // True for a plain settings object. JSON.parse also returns null, numbers,
@@ -262,10 +291,7 @@ Pebble.addEventListener('webviewclosed', function(e) {
     try { settings = JSON.parse(decodeURIComponent(e.response)); } catch (err) { return; }
     if (!isSettingsObject(settings)) return;
     localStorage.setItem('radium2_settings', JSON.stringify(settings));
-    Pebble.sendAppMessage(settings, function() {
-      console.log('Settings sent successfully');
-    }, function(err) {
-      console.log('Error sending settings: ' + sendErrorText(err));
-    });
+    localStorage.setItem(PENDING_KEY, '1');   // cleared once the watch accepts them (see SETTINGS DELIVERY)
+    sendSettings(settings);
   }
 });

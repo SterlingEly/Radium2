@@ -434,6 +434,8 @@ static int  s_steps_expected = -1;
 
 #if defined(PBL_HEALTH)
 // The rest of the health readings exist only where Pebble Health does (every platform but aplite).
+// Steps, distance and both calorie counts are -1 when Health can't give them (permission off, no data yet); their
+// lines then read "--" instead of a made-up 0, and a real 0 still reads 0 (RAD-LUM-04, 2026-12-09).
 static int  s_distance_m        = 0;
 static int  s_calories          = 0;    // active kcal today
 static int  s_calories_resting  = 0;    // resting kcal today, for the total and split calorie options
@@ -597,7 +599,7 @@ static void update_env_fresh(void) {
 // (typical 0 or unavailable), or both numbers still under PACE_MIN_EXPECTED. Typical-by-now below that floor is
 // measured against the floor instead (see PACE_MIN_EXPECTED).
 static int prv_pace_pct(void) {
-  if (s_steps_expected <= 0) return -1;
+  if (s_steps_expected <= 0 || s_steps < 0) return -1;
   if (s_steps_expected < PACE_MIN_EXPECTED && s_steps < PACE_MIN_EXPECTED) return -1;
   int yardstick = (s_steps_expected < PACE_MIN_EXPECTED) ? PACE_MIN_EXPECTED : s_steps_expected;
   int pct = (s_steps * 100) / yardstick;
@@ -1207,11 +1209,13 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
 #if defined(PBL_HEALTH)
     // ---- Activity ----
     case FIELD_STEPS:
+      if (s_steps < 0) return LINE_NODATA;
       *icon = ICON_STEPS;
       prv_fmt_steps(a, sizeof(a), s_steps);
       FORM(fb, "%s", a);
       return LINE_TEXT;
     case FIELD_DISTANCE:
+      if (s_distance_m < 0) return LINE_NODATA;
       *icon = ICON_STEPS;
       prv_fmt_dist(a, sizeof(a));
       FORM(fb, "%s", a);
@@ -1237,12 +1241,14 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
       FORM(fb, "day %s", b);
       return LINE_TEXT;
     case FIELD_STEPS_DIST:
+      if (s_steps < 0) return LINE_NODATA;
       *icon = ICON_STEPS;
       prv_fmt_steps(a, sizeof(a), s_steps);  prv_fmt_dist(b, sizeof(b));
       if (s_distance_m > 0) FORM(fb, "%s" DOT "%s", a, b);
       FORM(fb, "%s", a);
       return LINE_TEXT;
     case FIELD_STEPS_TYPICAL:
+      if (s_steps < 0) return LINE_NODATA;
       *icon = ICON_STEPS;
       prv_fmt_steps(a, sizeof(a), s_steps);
       if (s_steps_expected >= PACE_MIN_EXPECTED) {
@@ -1262,15 +1268,18 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
       return LINE_TEXT;
 
     case FIELD_CALORIES:
+      if (s_calories < 0) return LINE_NODATA;
       *icon = ICON_FLAME;
       FORM(fb, "%dcal", s_calories);
       return LINE_TEXT;
-    case FIELD_CAL_TOTAL:
+    case FIELD_CAL_TOTAL:   // either part missing would make half a total look whole
+      if (s_calories < 0 || s_calories_resting < 0) return LINE_NODATA;
       if (s_calories + s_calories_resting <= 0) return LINE_NODATA;
       *icon = ICON_FLAME;
       FORM(fb, "%dcal", s_calories + s_calories_resting);
       return LINE_TEXT;
     case FIELD_CAL_SPLIT:
+      if (s_calories < 0 || s_calories_resting < 0) return LINE_NODATA;
       if (s_calories + s_calories_resting <= 0) return LINE_NODATA;
       *icon = ICON_FLAME;
       if (s_calories_resting > 0) FORM(fb, "%d + %dcal", s_calories, s_calories_resting);
@@ -1284,6 +1293,12 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
       else                  FORM(fb, "--");   // no reading (yet): the heart stays so the line keeps its place
       return LINE_TEXT;
     case FIELD_CAL_HEART:
+      if (s_calories < 0) {   // no calorie data: the heart rate alone, or "--" if there is none either
+        if (s_heart_rate <= 0) return LINE_NODATA;
+        *icon = ICON_HEART;
+        FORM(fb, "%dbpm", s_heart_rate);
+        return LINE_TEXT;
+      }
       *icon = ICON_FLAME;
       if (s_heart_rate > 0) FORM(fb, "%dcal" DOT "%dbpm", s_calories, s_heart_rate);
       FORM(fb, "%dcal", s_calories);
@@ -2054,7 +2069,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     } else {
       // Steps & Battery mode (default), or solar selected but no data yet
       right_pct = s_battery;
-      left_pct  = (s_settings.StepGoal > 0)
+      left_pct  = (s_settings.StepGoal > 0 && s_steps > 0)   // no step data (-1) draws an empty arc
         ? (s_steps * 100) / s_settings.StepGoal : 0;
       if (left_pct > 100) left_pct = 100;
     }
@@ -2388,18 +2403,18 @@ static void update_steps_health(void) {
 
   mask = health_service_metric_accessible(HealthMetricStepCount, start, now);
   s_steps = (mask & HealthServiceAccessibilityMaskAvailable)
-    ? (int)health_service_sum_today(HealthMetricStepCount) : 0;
+    ? (int)health_service_sum_today(HealthMetricStepCount) : -1;
 
   mask = health_service_metric_accessible(HealthMetricWalkedDistanceMeters, start, now);
   s_distance_m = (mask & HealthServiceAccessibilityMaskAvailable)
-    ? (int)health_service_sum_today(HealthMetricWalkedDistanceMeters) : 0;
+    ? (int)health_service_sum_today(HealthMetricWalkedDistanceMeters) : -1;
 
   mask = health_service_metric_accessible(HealthMetricActiveKCalories, start, now);
   s_calories = (mask & HealthServiceAccessibilityMaskAvailable)
-    ? (int)health_service_sum_today(HealthMetricActiveKCalories) : 0;
+    ? (int)health_service_sum_today(HealthMetricActiveKCalories) : -1;
   mask = health_service_metric_accessible(HealthMetricRestingKCalories, start, now);
   s_calories_resting = (mask & HealthServiceAccessibilityMaskAvailable)
-    ? (int)health_service_sum_today(HealthMetricRestingKCalories) : 0;
+    ? (int)health_service_sum_today(HealthMetricRestingKCalories) : -1;
 
   // Typical steps by now: same-weekday average over up to 4 past weeks (SDK handles the
   // averaging). Feeds pace %, the pace color, the pace marker and the "typical" line.
