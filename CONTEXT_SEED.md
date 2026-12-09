@@ -177,7 +177,7 @@ typedef struct {
 **Dark (0–7):** Scarlet, Ember, Volt, Classic, Radium, Cobalt, Violet, Slate  
 **Light (8–15):** Ruby, Amber, Sepia, Jade, Sapphire, Lavender, Rose, Paper  
 **Color (16–23):** Crimson, Flame, Solar, Forest, Teal, Sky, Midnight, Plum  
-**Special (24–31):** Inferno, Rainbow, GoldEye, Poison, Aurora, Ocean, Neon, Prism
+**Special (24–31):** Inferno, Rainbow, GoldEye, Poison, Aurora, Ocean, Neon, Fire & Ice (Prism until 2026-12-09)
 
 All presets define all 17 color slots. Radium (green hours, cyan minutes, white tips) is the default. This list was out of date before 2026-12-04; `settings_kit.js` (`THEMES`, shared by every face since 2026-12-04) is the source of truth.
 

@@ -430,7 +430,7 @@ Each row runs in spectrum order (red, orange, yellow, green, blue, purple, neutr
 **Dark (0–7):** Scarlet, Ember, Volt, Classic, Radium, Cobalt, Violet, Slate
 **Light (8–15):** Ruby, Amber, Sepia, Jade, Sapphire, Lavender, Rose, Paper
 **Color (16–23):** Crimson, Flame, Solar, Forest, Teal, Sky, Midnight, Plum
-**Special (24–31):** Inferno, Rainbow, GoldEye, Poison, Aurora, Ocean, Neon, Prism
+**Special (24–31):** Inferno, Rainbow, GoldEye, Poison, Aurora, Ocean, Neon, Fire & Ice (Prism until 2026-12-09)
 
 Radium (slot 4, the firmware default in `prv_default_settings()`; called Radium+ before 2026-12-04): green hours/battery over `#005500`, cyan minutes/steps over `#005555`, white tips, info lines `#AAFFFF` outer / `#AAFFAA` inner.
 Classic (slot 3): the original all-green Radium with mint (`#AAFFAA`) tips, the only preset whose tips are not the time color.
