@@ -9,6 +9,10 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
+### Current time after a notification (2026-12-09; built 7/7, emulator only)
+- **A notification that stays up across a minute no longer brings the old time back with it.** Since 2026-12-06 the face holds its last finished frame while a notification is up, so the dismiss animation shows a whole face instead of a half-drawn one (RAD-CD-18). When the minute changed meanwhile, that frame showed the old time, which stepped to now as the animation ended. Now a minute that ticks during the hold repaints just the info circle (its disc, the time and the info lines) as focus comes back, quick enough that the animation slides in the current time. The ticks and the ring outside the circle can lag one minute until the animation ends; with the circle hidden the face waits for the full redraw as before.
+- Checked: gabbro emulator, notification up from 07:59:50 to past 08:00: 08:00 slides in whole. Basalt's fold animation doesn't show the face, and it ends on 08:00. Not yet on a watch.
+
 ### Black and white 24h: split hour slots (2026-12-09; built 7/7, emulator only)
 - On aplite, diorite and flint in 24h mode, each two-hour slot is now cut in two like on color watches: an unlit slot shows two thin halves, a lit slot two solid bars with background between them. Before, unlit slots were whole gray wedges and the lit halves sat on top of them. Minutes stay a solid filling bar. Sterling compared both at 06:30, 18:30 and 22:37 and kept the split. (RAD-CD-03.)
 

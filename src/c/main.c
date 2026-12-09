@@ -1412,7 +1412,16 @@ static void draw_info_line(GContext *ctx, int field, int y, int w, int cx,
 // leaves its last finished frame in place (the window background is clear, so the system doesn't wipe it either). The
 // animation then shows a whole face. When focus is back and the animation is done, one full redraw brings the face up
 // to date in a single frame. If nothing changed while the notification was up, that redraw changes no pixels at all.
+//
+// The time can change under the notification, though, and then the held frame shows the old time. So a minute that
+// ticks during the hold marks the frame stale, and the next draw request during the hold (the system's redraw as focus
+// comes back) repaints only the info circle (its disc, the time and the info lines) over the held frame. That is a
+// handful of fills and text runs rather than the full draw, short enough that the dismiss animation picks up the new
+// time whole, early in the slide, instead of the old time stepping to now at the end. The ticks and the ring outside
+// the circle can be one minute behind for the length of the animation; the full redraw when focus is back fixes them.
+// With the circle hidden there is nothing cheap to repaint, so the frame waits for that full redraw as before.
 static bool      s_hold_frame      = false;   // true from losing focus until focus is fully back
+static bool      s_hold_stale      = false;   // the minute changed during the hold: the held circle shows an old time
 static AppTimer *s_hold_safety     = NULL;    // ends the hold if the "focus is back" event never arrives
 
 // Ends the hold and brings the face up to date with one full draw.
@@ -1420,6 +1429,7 @@ static void prv_hold_end(void *unused) {
   s_hold_safety = NULL;
   if (!s_hold_frame) return;
   s_hold_frame = false;
+  s_hold_stale = false;
   layer_mark_dirty(s_canvas_layer);
 }
 
@@ -1642,8 +1652,16 @@ static void prv_launch_stop(void) {
 // MAIN DRAW
 // ============================================================
 static void draw_layer(Layer *layer, GContext *ctx) {
-  // A system window is up or animating away: keep the last finished frame (see "HOLD THE LAST FRAME" above).
-  if (s_hold_frame) { prv_hold_arm_safety(); return; }
+  // A system window is up or animating away: keep the last finished frame (see "HOLD THE LAST FRAME" above). If the
+  // minute changed under it and the info circle shows, repaint just the circle over the held frame: `circle_only`
+  // skips the background, the ticks and the ring below, and the next full draw (when focus is back) redoes them.
+  bool circle_only = false;
+  if (s_hold_frame) {
+    prv_hold_arm_safety();
+    if (!s_hold_stale || !prv_overlay_visible() || s_launch_on) return;
+    circle_only  = true;
+    s_hold_stale = false;   // one repaint is enough until the next minute
+  }
 
 #if defined(PBL_ROUND)
   // Round: ignore Quick View entirely. Draw against the full screen and let the
@@ -1743,9 +1761,11 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   // FRAME"), so on rect screens the strip under Quick View is ours to paint too.
   graphics_context_set_stroke_width(ctx, 0);
   graphics_context_set_fill_color(ctx, col_bg);
-  graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
+  if (!circle_only) graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
 
-  if (!is_round) {
+  if (circle_only) {
+    // Repainting only the info circle over the held frame (see the top of draw_layer): no ticks.
+  } else if (!is_round) {
     // ---- RECT ----
     // Ticks are triangles from the screen center (draw_wedge) cut long enough to reach the corners; the overlay,
     // the ring strips and the screen edge clip them. Minute group g spans degrees 3+15g .. 3+15g+9 (0 = 12 o'clock,
@@ -2037,7 +2057,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 
 #if !defined(PBL_ROUND)
   // Erase ring area corners so tick radials don't bleed into ring padding
-  if (show_ring) {
+  if (show_ring && !circle_only) {
     int strip = RING_THICK + RING_GAP;
     graphics_context_set_fill_color(ctx, col_bg);
     graphics_fill_rect(ctx, GRect(0,         0,         w,     strip), 0, GCornerNone);
@@ -2047,7 +2067,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   }
 #endif
 
-  if (show_ring) {
+  if (show_ring && !circle_only) {
     // Solar mode only counts as active when solar data exists; otherwise the ring falls back to
     // Steps & Battery (values AND geometry -- previously the steps value was drawn with solar-night geometry).
     bool solar_active = (s_settings.RingMode == RING_SOLAR && prv_solar_present());
@@ -2483,6 +2503,7 @@ static void prv_format_time(const struct tm *t) {
 }
 
 static void tick_handler(struct tm *t, TimeUnits units_changed) {
+  if (s_hold_frame) s_hold_stale = true;   // a notification is up: its held frame now shows an old time
   s_hour   = t->tm_hour;
   s_minute = t->tm_min;
   prv_format_time(t);
