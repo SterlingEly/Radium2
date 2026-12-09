@@ -9,8 +9,8 @@
 
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
-### Black and white 24h: split hour slots (2026-12-09; built 7/7, emulator only, on trial)
-- On aplite, diorite and flint in 24h mode, each two-hour slot is now cut in two like on color watches: an unlit slot shows two thin halves, a lit slot two solid bars with background between them. Before, unlit slots were whole gray wedges and the lit halves sat on top of them. Minutes stay a solid filling bar. Sterling is trying it; this is one self-contained commit so it can be reverted cleanly. (RAD-CD-03.)
+### Black and white 24h: split hour slots (2026-12-09; built 7/7, emulator only)
+- On aplite, diorite and flint in 24h mode, each two-hour slot is now cut in two like on color watches: an unlit slot shows two thin halves, a lit slot two solid bars with background between them. Before, unlit slots were whole gray wedges and the lit halves sat on top of them. Minutes stay a solid filling bar. Sterling compared both at 06:30, 18:30 and 22:37 and kept the split. (RAD-CD-03.)
 
 ### Unsent settings retry, honest "--" for missing health (2026-12-09; built 7/7, emulator only)
 - **Settings saved while the watch is out of reach now arrive later.** The phone marks them pending and sends them again when the face next opens or on its 30-minute refresh, until the watch accepts them. Same idea TallBoy and Bar Graph already use. (Fixes RAD-LUM-01.)
