@@ -177,8 +177,8 @@ The conversation ported TallBoy's pace idea to Radium (2026-10-13). It did not d
 - **Shake is the only switcher.** A wrist shake (flick) toggles or reveals the overlay. Touch does nothing in this face, including on the touchscreen watches (emery, gabbro). The code listens with `accel_tap_service`, which is Pebble's name for the shake/flick event, not a screen tap.
 - **Shake / overlay modes.**
   - Stored values: 0 Always On, 1 Always Off, 2 Shake (toggle), 3 "1 min" (shake shows the overlay for 60 s, then back to art).
-  - The code and the config page currently default to **Shake (2)**, and the overlay starts visible.
-  - On 2026-12-04 Sterling described the "1 min" mode as the intended default. Changing the default is a visible behavior change and has not been made.
+  - Through v2.3.1 the code and the config page defaulted to **Shake (2)**, with the overlay starting visible.
+  - On 2026-12-04 Sterling described the "1 min" mode as the intended default, and it became the default the same day (v2.4 dev, unreleased): the info shows for a minute when the face opens and after each shake.
   - Sterling also referred to a debug shake-to-cycle mode. No such mode was found in the current code or its history **(unsure what it refers to; ask before building it)**.
 - **Bold fonts.** Pebble has no bold LECO 42. A fake-bold Medium (3×3 overstrike) was tried on 2026-10-14 and removed at Sterling's request. Bold LECO 60 for Large was tried and rejected as too heavy (2026-10-16).
 - **Measure on a device before judging fit.** Sterling's 2026-11-06 recollection of a one-character date overflow did not match the measurements; he agreed it was probably wrong.

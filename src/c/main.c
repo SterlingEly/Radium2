@@ -2206,7 +2206,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       graphics_fill_rect(ctx, GRect(w-t,    0,   t,      h), 0, GCornerNone);
       graphics_fill_rect(ctx, GRect(cx+gap, h-t, half_w, t), 0, GCornerNone);
 
-      // Right half: battery/day fill -- origin at (cx+gap, bottom), CW toward 12
+      // Right half: battery/day fill -- origin at (cx+gap, bottom), counter-clockwise (6 -> 3 -> 12) toward 12
       {
         int filled = total * right_pct / 100;
         graphics_context_set_fill_color(ctx, col_batt);
@@ -2772,7 +2772,7 @@ static void init(void) {
   });
   s_bt_connected = connection_service_peek_pebble_app_connection();
   app_message_register_inbox_received(inbox_received);
-  app_message_open(768, 64);   // inbox fits a full settings dict (33 keys) plus margin; outbox is unused
+  app_message_open(768, 64);   // inbox fits a full settings message (41 keys at most, about 450 bytes as integers) plus margin; outbox is unused
 
   prv_launch_start();          // the face builds itself (see "LAUNCH ANIMATION")
 #ifdef DEBUG_MEASURE

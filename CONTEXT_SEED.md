@@ -101,7 +101,7 @@ typedef struct {
 - Background: black; Overlay: black
 - Color watches: lit = GColorMintGreen, dim = GColorDarkGray, text = white
 - B&W watches: lit = white, dim = DarkGray
-- OverlayMode: OVERLAY_SHAKE (overlay starts visible on boot, shake toggles)
+- OverlayMode: OVERLAY_SHAKE (overlay starts visible on boot, shake toggles). *Superseded: the default is OVERLAY_AUTO ("1 min") since 2026-12-04; see PROJECT_CONTEXT.md.*
 - ShowRing: true
 
 ---
@@ -222,7 +222,7 @@ All presets define all 17 color slots. Radium (green hours, cyan minutes, white 
 ## 11. DESIGN PHILOSOPHY
 
 - **Radial bar graph:** The watchface IS a bar graph, arranged radially. Minutes = top half, hours = bottom half. Pure geometric data visualization, no hands or numerals.
-- **Overlay duality:** Shake toggles center circle with day/time/date. Pure art mode without it.
+- **Overlay duality:** Shake toggles center circle with day/time/date. Pure art mode without it. *(Shake-mode wording from early 2026; 1 min is the default since 2026-12-04.)*
 - **Nine-year backstory:** Core part of the store identity.
 - **Ring toggle:** ShowRing=false → pure starburst mode, ticks reach screen edge.
 

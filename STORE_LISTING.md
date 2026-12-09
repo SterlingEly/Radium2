@@ -105,6 +105,8 @@ Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Built for all seven 
 - FEATURES: add the new info fields and pace features listed below
 - Description and FEATURES: "40 color presets" becomes "32 color presets"; "in five rows: Dark, Dark+, Light, Color, Special" becomes "in four rows: Dark, Light, Color, Special"
 - Add the attribution line below
+- Description: "Shake to dismiss it and see the full radial display" and FEATURES "Shake to toggle info overlay on/off" describe the old Shake default; say the overlay shows for a minute at launch and after each shake (1 min is the v2.4 default), and that Shake mode toggles it
+- Credits: "Prototype implementation by MathewReiss" becomes "Prototype implementation by Mathew Reiss" (one spelling everywhere)
 
 ### Draft release notes
 
@@ -114,7 +116,8 @@ Bigger overlay, more info, and a pace-aware ring.
 - New info line fields: UV Index, Air Quality (US AQI), Step Pace %, Typical Steps, Light Left (daylight remaining, or time to sunrise at night), and Sleep
 - Pace on the outer ring: the steps arc can take a color that shows how today compares with your typical day, and an optional notch marks where a typical day would have put you
 - Optional battery level colors (red / yellow / green) on the battery ring, on color watches
-- Thicker outer ring on Pebble Round 2
+- Thicker outer ring on Pebble Round 2, and a thinner one on Pebble Time Round and the 144×168 Pebbles
+- In 1 min mode the info also shows for a minute when the face opens
 - Info icons redrawn to match the TallBoy watchface
 - Weather, UV and air quality now arrive in a single update, so one failed request no longer blocks the others
 - *(Proposed by Claude 2026-12-04; not reviewed by Sterling.)* Info lines fit themselves: each line shows the longest version that fits the circle, so long lines shorten only when they have to

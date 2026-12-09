@@ -7,9 +7,9 @@ Read this before making any code changes.
 
 ## Purpose
 
-Radium 2 is a Pebble watchface built around a radial bar graph concept. The entire screen is a starburst of wedge-shaped tick marks radiating from center — minutes on the right half (filling clockwise from 12 o'clock), hours on the left half (filling clockwise from 6 o'clock). An optional center overlay shows digital time and up to four configurable info lines. A Solar Ring mode tracks daylight instead of steps and battery.
+Radium 2 is a Pebble watchface built around a radial bar graph concept. The entire screen is a starburst of wedge-shaped tick marks radiating from center — minutes on the right half (filling clockwise from 12 o'clock), hours on the left half (filling clockwise from 6 o'clock). An optional center overlay shows digital time and up to four configurable info lines. A Sunrise & Sunset ring (called the solar ring in the code) tracks daylight instead of steps and battery.
 
-The design originated around 2015 (Sterling Ely). First implemented by MathewReiss and MicroByte. Radium 2 is a from-scratch rebuild by Sterling Ely and Claude (2026), targeting all seven Pebble platforms.
+The design originated around 2015 (Sterling Ely). First implemented by Mathew Reiss (prototype) and MicroByte (v1.0). Radium 2 is a from-scratch rebuild by Sterling Ely and Claude (2026), targeting all seven Pebble platforms.
 
 ---
 
@@ -151,7 +151,7 @@ tests/
 | `src/pkjs/index.js` | Phone side. Every 30 min: location, then Open-Meteo forecast (temp, weather code, UV, sunrise/sunset today and tomorrow) and air-quality (US AQI), sent as one AppMessage. Opens the config page and relays its result to the watch; keeps a copy in localStorage. Damaged saved settings or an odd page reply fall back safely (tested by `tests/pkjs.test.js`). |
 | `src/pkjs/settings_kit.js` | The settings kit shared with TallBoy, Bar Graph 2 and Monogram (identical copies; version 2): the info-line catalog and `infoSelect`, page building blocks (sections, radios, toggles, color rows, the color tree), the 32 shared presets (`THEMES`, `THEME_ROWS`), `page()` and `dataUrl()`. Change it in one face and copy it to the others. |
 | `src/pkjs/config.js` | Builds the config page as a `data:` URL on the settings kit: the kit's 32 presets in four rows, a 64-color picker with cascading group swatches, grouped info-line pickers shared with TallBoy (combos on the inner lines only; options the watch can't show are left out), temperature and distance units, overlay mode/size, ring mode, pace and battery options, step goal. Sections shown depend on the platform string from index.js. |
-| `package.json` | Manifest: UUID, 39 message keys, 7 target platforms, Health/Location/Internet permissions. `version` lags the store (2.3.0 vs live 2.3.1). |
+| `package.json` | Manifest: UUID, 41 message keys, 7 target platforms, Health/Location/Internet permissions. `version` lags the store (2.3.0 vs live 2.3.1). |
 | `wscript` | Standard SDK build script (CloudPebble generates its own). |
 | `assets/banner.py`, `assets/banner_mockup.py` | Scripts that render the store banner and mockup images (not part of the build). |
 
@@ -235,8 +235,8 @@ tests/
 ### Outer ring — rect
 
 - Constants: `RING_THICK` and `RING_GAP` per platform (emery 6 / 4; 144x168 4 / 3; see "Ring and gap, per platform"), a fixed 5 px split gap at 12 and 6 o'clock (`gap`), `half_w=cx-gap`, `total=half_w+h+half_w`
-- Battery / day (right): left-anchored at `(cx+gap, h-t)`, fills CW — bottom → right → top
-- Steps (left): right-anchored, fills CCW — bottom → left → top
+- Battery / day (right): left-anchored at `(cx+gap, h-t)`, fills counter-clockwise — bottom → right → top (6 → 3 → 12 on a clock face)
+- Steps (left): right-anchored, fills clockwise — bottom → left → top (6 → 9 → 12)
 - Solar night (left): anchored at 12-end, fills toward 6 — opposite of steps
 - Pace marker: a 3px notch along the steps path at `total * (typical ÷ goal)`, protruding `MARKER_EXTRA` (`RING_GAP / 2`: emery 2, 144x168 1) px inward (into the ring gap strip), drawn in the marker color (`TimeColor` unless a custom marker color has been set)
 
@@ -260,11 +260,10 @@ All health data is polled once per minute from `tick_handler`. No background `he
 
 ```c
 #if defined(PBL_HEALTH)
-  update_steps_health();   // steps, distance, calories, typical-steps (weekly avg), sleep; then update_pace_buffers()
+  update_steps_health();   // steps, distance, calories, typical steps (weekly avg), sleep
   update_heart_rate();     // HR via health_service_metric_aggregate_averaged_accessible
-#else
-  update_steps_buffer();   // aplite: format zero-initialized steps
 #endif
+// aplite has no Health: no poll, and the step values stay at "no data" ("--")
 ```
 
 **HR SDK quirk:** `health_service_metric_accessible()` always reports `HealthMetricHeartRateBPM` unavailable. Use `health_service_metric_aggregate_averaged_accessible(metric, now, now, HealthAggregationAvg, HealthServiceTimeScopeOnce)`, then `health_service_peek_current_value()`.
@@ -299,7 +298,10 @@ Fields were appended, so an older 2-byte blob loads fine and the new fields keep
 - US AQI runs 0–500, so the text can be three digits ("AQI 142").
 - Attribution: Open-Meteo requires crediting the CAMS ENSEMBLE data provider for air-quality data — add to store/README copy before release.
 
-### Solar ring system
+### Sunrise & Sunset ring (the solar ring in the code)
+
+The settings page and README call it the Sunrise & Sunset ring; `solar` in identifiers and older notes means the same thing.
+
 
 - `SOLAR_KEY=9` — separate persist key, independent of the settings struct
 - On boot: always restore cached data regardless of age — stale solar data is still useful
@@ -490,27 +492,29 @@ Sterling's taste and reactions, dated:
 
 ## Current state and next steps (2026-12-03)
 
+> **Partly superseded (2026-12-09).** The current open list is "Known issues (2026-12-09)" below. Items here that have since been done are struck through with where they landed; the rest is kept as the 2026-12-03 record.
+
 Start here when continuing the face.
 
 **Latest work and how far it got.**
 - 2026-11-08: fit-or-shrink info lines (`10b3ebd`) were pushed to `master`. They were built for all seven platforms on 2026-12-03 (SDK 4.47.3, with the build fix `60f5fbb`). The device test started the night they were written has no recorded result, so on-watch behavior is unverified.
-- 2026-11-07: decided but not built: Radium gets the same info-line options as TallBoy, including TallBoy's combo lines; the pickers are grouped by topic (Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device last); unusable options are hidden everywhere.
+- 2026-11-07: decided (built since, in `ec8711b`, v2.4 dev, 2026-12-04): Radium gets the same info-line options as TallBoy, including TallBoy's combo lines; the pickers are grouped by topic (Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device last); unusable options are hidden everywhere.
 - 2026-12-03: comment and cleanup pass on the code (no behavior change; built 7/7 with SDK 4.47.3 the same day; see CHANGELOG).
 - 2026-12-03: settings-path fix on the phone side with `tests/pkjs.test.js`, and the orientation in the comments and docs corrected (minutes right, hours left).
 
 **Open questions.**
 1. Which of the extra combo ideas to add beyond TallBoy's set (steps · distance, heart · steps or calories · heart, daylight left · sunset, temp · AQI). Proposed, not answered.
 2. When a saved choice becomes hidden at a size, keep it selected with "(unavailable at this size)" or drop it? Proposed: keep it; not confirmed.
-3. Chalk (Time Round): the watch code supports a Medium overlay there, but the config page only offers sizes on emery and gabbro, so chalk always saves Small. Offer Medium on chalk, or leave it? Design call.
+3. ~~Chalk (Time Round): the watch code supports a Medium overlay there, but the config page only offers sizes on emery and gabbro, so chalk always saves Small. Offer Medium on chalk, or leave it? Design call.~~ Done 2026-12-04 (`ec8711b`): chalk offers Small (default) and Medium.
 4. Is `INFO_FIT_MARGIN` = 0 right, or should lines keep a few px from the circle edge? Settle on device.
 5. Older open items: whether Medium should move to `LECO_38_BOLD_NUMBERS`; whether emery should also ignore Quick View; whether emery's Large at radius 90 is acceptable.
 
 **Work in progress.** No unfinished code; `docs/wip/` is empty. Plans: `docs/info-line-curation-plan.md`.
 
 **Bugs and risks found in the 2026-12-03 code pass (not fixed; none is a clear, small, safe fix).**
-- The heart-rate field is offered on every platform, including those without a sensor (it shows "--"). Covered by the planned "hide unusable options" work.
+- ~~The heart-rate field is offered on every platform, including those without a sensor (it shows "--"). Covered by the planned "hide unusable options" work.~~ Done 2026-12-04 (`ec8711b`): new heart-rate choices are offered only on emery and diorite; a choice saved earlier stays selected and is marked unavailable.
 - `DRAW_ICON_TEXT` measures text in a 200 × 20 box even for 28 px Gothic 24 lines, while `prv_fit` measures in 400 × 40. It works on device; noted as an inconsistency to watch if an icon line ever measures 0 wide.
-- Every AppMessage (including the 30-minute weather update) re-saves the settings blob. Harmless, but it is a flash write every 30 minutes.
+- ~~Every AppMessage (including the 30-minute weather update) re-saves the settings blob. Harmless, but it is a flash write every 30 minutes.~~ Fixed 2026-12-06 (review batch 1): settings are saved only when a settings key arrives.
 - ~~`index.js` parses the config page result without a try/catch~~ fixed 2026-12-03 (`81071fc`), written fresh on `master` with `tests/pkjs.test.js`. The `lumen/pebble-audit-2026-12-02` review branch predates the Dec 3 work and is probably stale; check anything else in it against `master` before using it.
 - `package.json` version is 2.3.0 while the store shows 2.3.1; set at release time.
 
@@ -518,10 +522,12 @@ Start here when continuing the face.
 
 **Next step, in order.**
 1. Build and run the current `master` on emulators for all seven platforms, then on a watch, and check the switch points above.
-2. Build the combo fields (new IDs from 22, inner or Large slots only, dropping trailing parts rather than overflowing) and the grouped, filtered pickers.
+2. ~~Build the combo fields (new IDs from 22, inner or Large slots only, dropping trailing parts rather than overflowing) and the grouped, filtered pickers.~~ Done 2026-12-04 (`ec8711b`).
 3. Release prep for v2.4: CAMS/Open-Meteo attribution in the listing, release notes, version number.
 
 ## Open items and decisions (info lines, as of 2026-12-03)
+
+> **Partly superseded (2026-12-09):** items 2 and 3 were built on 2026-12-04 (`ec8711b`: combos, grouped and filtered pickers, saved-but-hidden choices kept with an unavailable note). Items 1 and 5 wait on the wrist test.
 
 1. Device-check `10b3ebd`: switch points (Wednesday in an outer slot, two-digit sunrise hour, 5-digit typical steps); Medium outer lines within 1-3 px (calories, heart rate, daylight, sleep); Quick View on rects. Sterling's 2026-11-07 test result was not recorded.
 2. Radium combo fields: not built. Sterling asked for TallBoy's combo lines to be pulled in first (so both faces offer the same options), then Claude's suggestions; likely Large and/or inner slots only. New IDs start at 22. Each combo needs measuring (the audit has widths) and its own fit rule: drop trailing fields rather than overflow.
@@ -530,6 +536,18 @@ Start here when continuing the face.
 5. Chalk and 144x168 ring/gap 4/3 and marker values still need a device look.
 
 ---
+
+## Known issues (2026-12-09)
+
+Brought current in the 2026-12-09 docs pass; review ids in brackets point to the review sections at the end of this file.
+- **Not yet on a watch.** Everything on `master` since v2.3.1 runs in the emulator only, apart from the overlay and ring looks on a Pebble Round 2. The wrist test is deferred until the review rounds settle.
+- **After a notification, if the minute changed under it:** the time and info in the center slide in current, but the ticks and ring show the old minute until the slide ends (about half a second). Accepted trade-off of the 2026-12-09 fix (RAD-CD-18; see CHANGELOG).
+- **Migration order** (RAD-CD-09): the pre-v2.4 info-line conversion writes the converted lines before the marker that says it ran; a crash in between could convert twice. Write the marker first, or both in one write.
+- **Steps over 999,999** (ARLO-RAD-10) get only one comma. Lowest priority.
+- **Aplite ring name** (RAD-CD-14, design): the ring picker offers "Steps & Battery" on aplite, which has no step data. Could read "Battery" there; not decided.
+- **Icon-line measuring** (2026-12-03 code pass): `DRAW_ICON_TEXT` measures in a 200 × 20 box while `prv_fit` uses 400 × 40. Works on device; watch it if an icon line ever measures 0 wide.
+- **Settings page keyboard focus** (shared kit, BG2-LUM-03): presets and swatches can't be reached by keyboard yet; planned for one later kit pass.
+- **Release prep:** the store listing still needs the CAMS / Open-Meteo credit (README has it); `package.json` still says 2.3.0; aplite's app size against v2.4 has not been checked in CloudPebble.
 
 ## Known Bugs / Known Traps
 
@@ -657,6 +675,8 @@ Before shipping any new version:
 ---
 
 ## Last Updated
+
+2026-12-09 (Claude) - Docs pass at Sterling's request: "Known issues (2026-12-09)" added and superseded notes marked; message-key count, health snippet and ring directions corrected; Sunrise & Sunset as the one name for the sun ring; settings note under Show; settings kit v3. Earlier the same day: B&W 24h split slots, unsent-settings retry, honest "--" health, and the current time after a notification. No version bump; emulator only.
 
 2026-12-05 (Claude) - Live Radium 2 listing edited (description only, on Sterling's yes; no new build): credits now say the MathewReiss prototype was 2015 and MicroByte completed it in 2016, and a line links the original Radium's listing. STORE_LISTING.md's live copy matches.
 

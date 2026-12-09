@@ -60,7 +60,7 @@ module.exports = {
     var infoDisplay = K.caption('Show')
       + K.radios('overlay', [{ label: 'On', value: 0 }, { label: 'Off', value: 1 },
                              { label: 'Shake', value: 2 }, { label: '1 min', value: 3 }], saved('OverlayMode', 3))
-      + K.note('1 min shows the time alone at rest and the info for a minute after a shake. Shake toggles it.')
+      + K.note('Shake: a shake shows or hides the info. 1 min: the info shows for a minute when the face opens and after each shake.')
       + (hasSizeChoice
           ? K.caption('Overlay size')
             + K.radios('osize', [{ label: 'Small', value: 0 }, { label: 'Medium', value: 1 }, { label: 'Large', value: 2 }],

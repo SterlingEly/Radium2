@@ -7,6 +7,11 @@
 
 ## v2.4 (unreleased)
 
+### Docs pass, settings kit v3 (2026-12-09)
+- **Docs brought current:** a known-issues list in `PROJECT_CONTEXT.md` with superseded notes marked, 41 message keys everywhere, the health-poll snippet, ring fill directions (battery fills counter-clockwise, steps clockwise; the drawing was always right), the 1 min default in README and design notes, Mathew Reiss's name spelled one way, heart-rate models named, one name (Sunrise & Sunset) for the sun ring, and the v2.4 draft notes in `STORE_LISTING.md`.
+- **Settings page:** the note under Show now says what Shake and 1 min each do, and that 1 min also shows the info for a minute when the face opens.
+- **Settings kit v3** (shared with TallBoy, Bar Graph 2 and Monogram): a platform the page doesn't recognize is no longer offered heart rate; it is still offered color and Health. diorite stays a heart-rate platform on purpose, since the phone can't tell a Pebble 2 HR from a Pebble 2 SE.
+
 Not yet released. Sterling has looked at the overlay and ring on a Pebble Round 2 (2026-10-16 / 17); nothing else is device-tested yet.
 
 ### Current time after a notification (2026-12-09; built 7/7, emulator only)
@@ -122,6 +127,9 @@ From the 2026-12-05 peer review. No version bump; behavior changes only where so
 - On other platforms Large is treated as Medium (the font does not exist there)
 
 ### New info-line fields
+
+*The field numbers below are the original ones. The 2026-12-04 renumbering (shared with TallBoy) moved them: UV 22, AQI 29, Pace 9, Typical 8, Light Left 23, Sleep 28; the old numbers now mean other options. Saved lines are converted once on load. See the `FIELD_*` list under "Critical Constants / Message Keys" in `PROJECT_CONTEXT.md`.*
+
 - **UV Index** (`FIELD_UV` 15) — "UV 5", sun icon. From the Open-Meteo forecast request (`current=uv_index`)
 - **Air Quality** (`FIELD_AQI` 16) — "AQI 42", new haze icon. US AQI (0–500) from the Open-Meteo air-quality API (`current=us_aqi`)
 - **Step Pace %** (`FIELD_PACE` 17) — steps so far vs. a typical day, e.g. "112%"
@@ -161,7 +169,7 @@ From the 2026-12-05 peer review. No version bump; behavior changes only where so
 
 ### Data fetch
 - One location lookup, then forecast then air-quality, then a **single** AppMessage to the watch (was: separate fetch + message per data source). A failure in one request no longer blocks the other
-- New message keys appended: `UvIndex`, `AqiIndex`, `PaceColor`, `PaceMarker`, `PaceMarkerColor`, `BattColorOverride` (39 total)
+- New message keys appended: `UvIndex`, `AqiIndex`, `PaceColor`, `PaceMarker`, `PaceMarkerColor`, `BattColorOverride` (39 total then; 41 since `TempUnit` and `DistUnit` on 2026-12-04)
 
 ### Bug fixes
 - Large-overlay option now actually appears on gabbro (Pebble Round 2): `index.js` never passed `'gabbro'` to the config page. (The v2.3.1 entry below claimed this was fixed; only emery was.) Saves made while the option was hidden stored "Small", so it may show Small until set again
