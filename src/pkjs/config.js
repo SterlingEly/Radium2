@@ -78,7 +78,9 @@ module.exports = {
     // ----------------------------------------------------------------
     var lang = '';
     try { lang = (navigator.language || '').toLowerCase(); } catch (e) {}
-    var lineDefaults = [0, 1, 2, 0];
+    // Four lines by default (2026-12-09, Sterling): temperature, day, date, steps (battery on aplite, which has no
+    // step counter). IDs as in main.c FIELD_*; keep in step with prv_default_settings().
+    var lineDefaults = [4, 1, 2, isAplite ? 15 : 6];
     var infoLines = '';
     for (var n = 1; n <= 4; n++) {
       infoLines += K.field('Line ' + n, K.infoSelect('Line' + n + 'Field', saved('Line' + n + 'Field', lineDefaults[n - 1]),

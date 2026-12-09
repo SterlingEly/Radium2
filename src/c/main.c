@@ -283,10 +283,18 @@ static void prv_default_settings(void) {
   s_settings.ShowRing    = true;
 #endif
   s_settings.RingMode    = RING_STEPS_BATTERY;
-  s_settings.Line1Field  = FIELD_NONE;
+  // All four info lines on by default (Sterling, 2026-12-09: "That's how I want to release it as well as
+  // visualize the full themes"); until then only day and date. Outer lines take single values (combos are too
+  // wide there): weather on top, steps below. Aplite has no step counter, so its bottom line is battery.
+  // Keep in step with lineDefaults in src/pkjs/config.js.
+  s_settings.Line1Field  = FIELD_TEMP;
   s_settings.Line2Field  = FIELD_DAY;
   s_settings.Line3Field  = FIELD_DATE;
-  s_settings.Line4Field  = FIELD_NONE;
+#if defined(PBL_PLATFORM_APLITE)
+  s_settings.Line4Field  = FIELD_BATTERY;
+#else
+  s_settings.Line4Field  = FIELD_STEPS;
+#endif
 #if defined(PBL_PLATFORM_GABBRO)
   s_settings.OverlaySize = OVERLAY_LARGE;   // gabbro defaults to Large (Sterling, 2026-10-17); saved settings still win
 #elif defined(PBL_PLATFORM_EMERY)

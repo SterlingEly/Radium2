@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Four info lines by default (2026-12-09; built 7/7, emulator only)
+- **All four info lines are on by default**, at Sterling's word: temperature, day, date and steps (battery on aplite, which has no step counter). Until now only day and date showed. Saved settings carry over, so only new installs (or a reset) see the change.
+
 ### Battery level colors on by default (2026-12-09; built 7/7)
 - **Battery level colors are on by default** on color watches, at Sterling's word, like the pace options (color steps by pace, pace marker), which already were. Saved settings carry over, so only new installs (or a reset) see the change; anyone can still turn it off.
 

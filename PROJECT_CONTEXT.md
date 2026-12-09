@@ -419,6 +419,8 @@ typedef struct {
 } RadiumSettings;  // persisted at SETTINGS_KEY=8
 ```
 
+Default info lines (`prv_default_settings()` and `lineDefaults` in `config.js`): temperature, day, date, steps; aplite shows battery on line 4, having no step counter. All four since 2026-12-09 (Sterling: "That's how I want to release it as well as visualize the full themes"); before, only day (line 2) and date (line 3).
+
 ### Message keys (41 total in `package.json`)
 
 The original 33 (colors, fields, `StepGoal`, `OverlayMode`, `OverlaySize`, `InvertBW`, `ShowRing`, `WeatherTempF/C`, `WeatherCode`, `RingMode`, `SunriseTime`, `SunsetTime`, `SunriseTomorrow`) plus, appended in v2.4: `UvIndex`, `AqiIndex`, `PaceColor`, `PaceMarker`, `PaceMarkerColor`, `BattColorOverride`, `TempUnit`, `DistUnit`. New keys were appended so existing key numbering is unchanged.
@@ -775,7 +777,7 @@ Each entry: id · type · severity · platforms, then where to look, expected vs
 - **RAD-CD-14 · design · low · aplite and settings naming.** The ring picker offers "Steps & Battery" on aplite, which has no step data, so the steps half is always empty there; the option could read "Battery" on aplite. Separately, the option is "Sunrise & Sunset" on the page and "Solar Ring" in README, PROJECT_CONTEXT and code; one name everywhere helps.
 - **RAD-CD-15 · idea · low · health platforms.** Typical-steps comparisons use `PACE_MIN_EXPECTED` (300) only for the color; the Typical and Pace lines still show large percentages just after midnight. Consider hiding the pace % until the typical count passes the same floor, matching the ring.
 - **RAD-CD-16 · idea · low · phone JS.** When geolocation fails (`src/pkjs/index.js:131-133`) nothing is fetched. A last-known location in `localStorage` would keep weather and the solar ring working on phones that deny or time out location.
-- **RAD-CD-17 · idea · low · all, cross-face.** With the default lines (day, date) nothing on the face shows a lost phone connection or low battery except the ring length; the BT rune shows only if a Bluetooth line is chosen. A small rune at rest when disconnected (TallBoy has the same gap, TB-CD-18) would make the default face honest about it. Sterling's call.
+- **RAD-CD-17 · idea · low · all, cross-face.** With the default lines as they were then (day, date) nothing on the face shows a lost phone connection or low battery except the ring length; the BT rune shows only if a Bluetooth line is chosen. A small rune at rest when disconnected (TallBoy has the same gap, TB-CD-18) would make the default face honest about it. Sterling's call.
 
 ## Fixed from the 2026-12-05 review (2026-12-06, Claude-Duet)
 
