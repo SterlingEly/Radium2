@@ -1856,6 +1856,18 @@ static void draw_layer(Layer *layer, GContext *ctx) {
         draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 3));
       }
     }
+#else
+    // B&W 24h: cut the same 3-degree gap in every slot, so an unlit two-hour slot shows as two thin halves and a lit
+    // slot as two solid bars with background between them, as on color screens. Minutes stay a solid filling bar on
+    // B&W: 1-degree ticks don't survive the low resolution. Before 2026-12-09 the unlit hour slots were whole wedges
+    // and the lit halves sat on top of them (Sterling's original B&W choice); deleting this block restores that.
+    if (is_24h) {
+      graphics_context_set_fill_color(ctx, col_bg);
+      for (int h2 = 0; h2 < 12; h2++) {
+        int a = 183 + 15*h2 + 3;
+        draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 3));
+      }
+    }
 #endif
 
     // Lit hour slots
