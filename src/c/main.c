@@ -393,7 +393,14 @@ static void prv_save_info(void) {
   persist_write_data(INFO_KEY, &s_info, sizeof(s_info));
 }
 
-// Call after prv_load_settings(). Converts pre-v2.4 line fields once, then records that it did.
+// Call after prv_load_settings(). Converts pre-v2.4 line fields once.
+//
+// The marker (INFO_KEY) is written BEFORE the converted settings. The two are separate persist keys,
+// so a crash or flat battery could land between the two writes. With the marker first, the worst
+// case is that the conversion is skipped: the lines show the wrong fields until the next save from
+// the phone, which sends every field again. With the settings first, the next launch would convert
+// the already-converted fields a second time, and the old and new field numbers overlap, so the
+// damage would compound. Marker first means the conversion can run at most once.
 static void prv_load_info(void) {
   s_info.Version = INFO_VERSION;
   s_info.TempC   = false;
@@ -410,9 +417,11 @@ static void prv_load_info(void) {
     s_settings.Line3Field = prv_old_field(s_settings.Line3Field, &temp_c);
     s_settings.Line4Field = prv_old_field(s_settings.Line4Field, &temp_c);
     s_info.TempC = temp_c;
+    prv_save_info();        // marker first (see above)
     prv_save_settings();
+    return;
   }
-  prv_save_info();
+  prv_save_info();          // fresh install: nothing to convert, just record the current version
 }
 
 // ============================================================
@@ -559,9 +568,13 @@ static bool prv_overlay_visible(void) {
 }
 
 #if defined(PBL_HEALTH)
-// "1234" -> "1,234"
+// Step count with thousands commas: "1234" -> "1,234", "1234567" -> "1,234,567".
+// A day's steps never reach a million in practice, but the millions group is there so a strange
+// reading still prints as a correct number rather than "1234,567".
 static void prv_fmt_steps(char *buf, size_t len, int n) {
-  if (n >= 1000) {
+  if (n >= 1000000) {
+    snprintf(buf, len, "%d,%03d,%03d", n / 1000000, (n / 1000) % 1000, n % 1000);
+  } else if (n >= 1000) {
     snprintf(buf, len, "%d,%03d", n / 1000, n % 1000);
   } else {
     snprintf(buf, len, "%d", n);

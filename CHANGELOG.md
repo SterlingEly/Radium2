@@ -7,6 +7,10 @@
 
 ## v2.4 (unreleased)
 
+### Cleanups (2026-12-09; built 7/7, emulator only)
+- **Settings conversion runs at most once:** on the first launch after v2.4, the marker that says the old info-line fields were converted is now written before the converted settings. A crash between the two writes could otherwise convert them twice (RAD-CD-09).
+- **Steps in the millions** get both commas (`1,234,567`), not one (ARLO-RAD-10).
+
 ### Docs pass, settings kit v3 (2026-12-09)
 - **Docs brought current:** a known-issues list in `PROJECT_CONTEXT.md` with superseded notes marked, 41 message keys everywhere, the health-poll snippet, ring fill directions (battery fills counter-clockwise, steps clockwise; the drawing was always right), the 1 min default in README and design notes, Mathew Reiss's name spelled one way, heart-rate models named, one name (Sunrise & Sunset) for the sun ring, and the v2.4 draft notes in `STORE_LISTING.md`.
 - **Settings page:** the note under Show now says what Shake and 1 min each do, and that 1 min also shows the info for a minute when the face opens.

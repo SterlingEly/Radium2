@@ -542,8 +542,6 @@ Start here when continuing the face.
 Brought current in the 2026-12-09 docs pass; review ids in brackets point to the review sections at the end of this file.
 - **Not yet on a watch.** Everything on `master` since v2.3.1 runs in the emulator only, apart from the overlay and ring looks on a Pebble Round 2. The wrist test is deferred until the review rounds settle.
 - **After a notification, if the minute changed under it:** the time and info in the center slide in current, but the ticks and ring show the old minute until the slide ends (about half a second). Accepted trade-off of the 2026-12-09 fix (RAD-CD-18; see CHANGELOG).
-- **Migration order** (RAD-CD-09): the pre-v2.4 info-line conversion writes the converted lines before the marker that says it ran; a crash in between could convert twice. Write the marker first, or both in one write.
-- **Steps over 999,999** (ARLO-RAD-10) get only one comma. Lowest priority.
 - **Aplite ring name** (RAD-CD-14, design): the ring picker offers "Steps & Battery" on aplite, which has no step data. Could read "Battery" there; not decided.
 - **Icon-line measuring** (2026-12-03 code pass): `DRAW_ICON_TEXT` measures in a 200 × 20 box while `prv_fit` uses 400 × 40. Works on device; watch it if an icon line ever measures 0 wide.
 - **Settings page keyboard focus** (shared kit, BG2-LUM-03): presets and swatches can't be reached by keyboard yet; planned for one later kit pass.
