@@ -544,7 +544,7 @@ Brought current in the 2026-12-09 docs pass; review ids in brackets point to the
 - **After a notification, if the minute changed under it:** the time and info in the center slide in current, but the ticks and ring show the old minute until the slide ends (about half a second). Accepted trade-off of the 2026-12-09 fix (RAD-CD-18; see CHANGELOG).
 - **Aplite ring name** (RAD-CD-14, design): the ring picker offers "Steps & Battery" on aplite, which has no step data. Could read "Battery" there; not decided.
 - **Icon-line measuring** (2026-12-03 code pass): `DRAW_ICON_TEXT` measures in a 200 × 20 box while `prv_fit` uses 400 × 40. Works on device; watch it if an icon line ever measures 0 wide.
-- **Settings page keyboard focus** (shared kit, BG2-LUM-03): presets and swatches can't be reached by keyboard yet; planned for one later kit pass.
+- **Settings page keyboard focus** (shared kit, BG2-LUM-02): fixed in kit 4 (2026-12-09). Presets, swatches, fold rows and palette cells take Tab, Enter and Space, Escape closes the picker, and focus shows an outline. Checked by parsing the page only; not yet tried in a phone browser or screen reader.
 - **Release prep:** the store listing still needs the CAMS / Open-Meteo credit (README has it); `package.json` still says 2.3.0; aplite's app size against v2.4 has not been checked in CloudPebble.
 
 ## Known Bugs / Known Traps

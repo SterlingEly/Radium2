@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Settings page keyboard use, kit 4 (2026-12-09; page script parsed, not browser-tested)
+- **Every color control works from a keyboard:** presets, row swatches, fold rows and the 64 palette cells are now focusable buttons with labels. Enter or Space picks, Escape closes the picker, and focus goes back to the swatch that opened it. Fold rows report open or closed (BG2-LUM-02, C11).
+
 ### Cleanups (2026-12-09; built 7/7, emulator only)
 - **Settings conversion runs at most once:** on the first launch after v2.4, the marker that says the old info-line fields were converted is now written before the converted settings. A crash between the two writes could otherwise convert them twice (RAD-CD-09).
 - **Steps in the millions** get both commas (`1,234,567`), not one (ARLO-RAD-10).
