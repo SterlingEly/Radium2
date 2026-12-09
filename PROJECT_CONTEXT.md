@@ -419,7 +419,7 @@ typedef struct {
 } RadiumSettings;  // persisted at SETTINGS_KEY=8
 ```
 
-Default info lines (`prv_default_settings()` and `lineDefaults` in `config.js`): temperature, day, date, steps; aplite shows battery on line 4, having no step counter. All four since 2026-12-09 (Sterling: "That's how I want to release it as well as visualize the full themes"); before, only day (line 2) and date (line 3).
+Default info lines (`prv_default_settings()` and `lineDefaults` in `config.js`): temperature, day and date, typical steps by now, steps (Sterling's everyday layout, from his own watch); aplite, having no step counter, takes battery and the Bluetooth rune on lines 3 and 4. All four since 2026-12-09 (Sterling: "That's how I want to release it as well as visualize the full themes"); before, only day (line 2) and date (line 3).
 
 ### Message keys (41 total in `package.json`)
 

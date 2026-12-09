@@ -284,15 +284,18 @@ static void prv_default_settings(void) {
 #endif
   s_settings.RingMode    = RING_STEPS_BATTERY;
   // All four info lines on by default (Sterling, 2026-12-09: "That's how I want to release it as well as
-  // visualize the full themes"); until then only day and date. Outer lines take single values (combos are too
-  // wide there): weather on top, steps below. Aplite has no step counter, so its bottom line is battery.
+  // visualize the full themes"), set to Sterling's own everyday layout: temperature on top, day and date under
+  // it, then a typical day's steps by this time above today's steps, as on his own watch.
+  // Until then only day and date showed.
+  // Aplite has no step counter, so its bottom lines are battery and the Bluetooth rune (blank while connected).
   // Keep in step with lineDefaults in src/pkjs/config.js.
   s_settings.Line1Field  = FIELD_TEMP;
-  s_settings.Line2Field  = FIELD_DAY;
-  s_settings.Line3Field  = FIELD_DATE;
+  s_settings.Line2Field  = FIELD_DAY_DATE;
 #if defined(PBL_PLATFORM_APLITE)
-  s_settings.Line4Field  = FIELD_BATTERY;
+  s_settings.Line3Field  = FIELD_BATTERY;
+  s_settings.Line4Field  = FIELD_BT;
 #else
+  s_settings.Line3Field  = FIELD_TYPICAL;
   s_settings.Line4Field  = FIELD_STEPS;
 #endif
 #if defined(PBL_PLATFORM_GABBRO)
