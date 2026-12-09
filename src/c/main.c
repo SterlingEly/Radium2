@@ -314,7 +314,8 @@ static void prv_load_settings(void) {
 // v2.4 additions (appended -- an old 2-byte blob loads fine, new fields keep these defaults):
 //   MarkerSet/MarkerColor: custom pace-marker color; until the config page sends one the marker
 //                          follows TimeColor (themes set it to the hour/minute color, usually white)
-//   BattColors:            OPTIONAL battery RING color override (default OFF): <=20% red, <=50% yellow, else green.
+//   BattColors:            OPTIONAL battery RING color override (default ON since 2026-12-09, Sterling; OFF before):
+//                          <=20% red, <=50% yellow, else green.
 //                          Like PaceColor it recolors the lit arc only; the unlit track keeps the theme's dim color.
 // ------------------------------------------------------------
 typedef struct {
@@ -325,7 +326,7 @@ typedef struct {
   GColor MarkerColor;
 } PaceSettings;
 
-static PaceSettings s_pace = { true, true, false, false, { 0 } };
+static PaceSettings s_pace = { true, true, true, false, { 0 } };   // PaceColor, PaceMarker, BattColors on
 
 // Battery ring color override (color platforms only): 0-20 red, 21-50 yellow, 51-100 green.
 // Ring only -- info line text keeps the theme's line colors. It recolors the LIT arc only, the same as the pace

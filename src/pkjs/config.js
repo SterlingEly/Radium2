@@ -146,7 +146,8 @@ module.exports = {
     // OUTER RING: on or off, what it shows, and the pace and battery options.
     // Ring mode values match main.c: 0 steps & battery, 1 sunrise & sunset. Aplite has no step counter, so its first
     // choice is called just "Battery" there (the steps half stays empty). Pace needs Health (not aplite); pace color
-    // and battery colors need a color screen. Pace options default on, battery colors off, as on the watch.
+    // and battery colors need a color screen. Pace options and battery colors default on, as on the watch (battery
+    // colors since 2026-12-09, Sterling; off before).
     // ----------------------------------------------------------------
     var outerRing = K.toggle('ShowRing', 'Show outer ring', saved('ShowRing', isAplite ? 0 : 1))
       + K.note('When hidden, the tick art reaches the screen edge.')
@@ -158,7 +159,7 @@ module.exports = {
               + 'Steps &amp; Battery ring only. The marker shows where a typical day would put you; its color is under '
               + 'Colors &rarr; Lit &rarr; Outer Ring.'))
       + (isColorWatch
-          ? K.toggle('BattColorOverride', 'Battery level colors', saved('BattColorOverride', 0))
+          ? K.toggle('BattColorOverride', 'Battery level colors', saved('BattColorOverride', 1))
             + K.note('Red up to 20%, yellow up to 50%, green above. Battery ring only, and only the lit part: the '
               + 'unfilled track keeps your theme\'s color. On light themes it uses darker shades.')
           : '');

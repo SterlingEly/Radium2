@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Battery level colors on by default (2026-12-09; built 7/7)
+- **Battery level colors are on by default** on color watches, at Sterling's word, like the pace options (color steps by pace, pace marker), which already were. Saved settings carry over, so only new installs (or a reset) see the change; anyone can still turn it off.
+
 ### Fire & Ice preset (2026-12-09; built 7/7, page script tested)
 - **Fire & Ice replaces Prism** as the last preset in the Special row, at Sterling's request: orange hours and amber battery against cyan minutes and blue steps, white time, no purple. Prism was already red against cyan, so the two were merged into one. A preset only fills in colors, so anyone using Prism keeps their colors.
 
