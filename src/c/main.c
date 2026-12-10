@@ -2502,11 +2502,15 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 #endif
   } else if (!s_bt_connected && lf.overlay > 0) {
     // At rest (overlay hidden, as in the default "1 min" mode) a lost phone shows as the Bluetooth rune in a small
-    // disc of the overlay color where the ticks meet, so it reads without a shake. It goes when the phone is back.
-    int r = large ? 16 : 12;   // just room for the rune and a clear margin, so it reads against the rays
+    // disc of the overlay color at the bottom center of where the overlay would be, so it reads without a shake
+    // and leaves the center, where the ticks meet, clear (Sterling, 2026-12-10). It goes when the phone is back.
+    // Two thirds of the overlay radius down keeps the whole disc inside the overlay circle at every size
+    // (Small 60: disc ends at 52; Medium 70: 63; Large 90: 76), near where the bottom info line would sit.
+    int r  = large ? 16 : 12;              // just room for the rune and a clear margin, so it reads against the rays
+    int dy = overlay_r * 2 / 3;            // disc center below the face center
     graphics_context_set_fill_color(ctx, col_obg);
-    graphics_fill_circle(ctx, GPoint(cx, cy), r);
-    draw_bt_icon(ctx, cx - (large ? 5 : 4), cy - (large ? 8 : 5), col_time, large);   // the rune's own box, centred
+    graphics_fill_circle(ctx, GPoint(cx, cy + dy), r);
+    draw_bt_icon(ctx, cx - (large ? 5 : 4), cy + dy - (large ? 8 : 5), col_time, large);   // the rune's own box, centred
   }
 
   prv_iris_restore(ctx);   // launch only: the face back outside the growing info circle

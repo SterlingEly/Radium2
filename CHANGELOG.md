@@ -7,6 +7,10 @@
 
 ## v2.4 (unreleased)
 
+### Lost-phone mark moves to the bottom, "Day/night left" (2026-12-10; built 7/7, emulator only)
+- **The lost-phone mark at rest left the center**, at Sterling's word ("move BT icon for radium to… bottom center of overlay"). With the overlay hidden, the Bluetooth rune's small disc now sits at the bottom center of where the overlay would be (two thirds of its radius below center, so the disc stays inside it at every size), leaving the center, where the ticks meet, clear. With the overlay showing, nothing changed: the rune takes a spare info line.
+- **"Light left" is now "Day/night left"** in the info line pickers (and "UV · day/night left"), at Sterling's word: after sunset the line counts the time to sunrise, so the old name only told half of it. Settings kit 7; the line itself draws as before.
+
 ### Info line pickers have section headings (2026-12-10; page script tested)
 - Settings kit 6, at Sterling's request: each group in an info line picker starts with a greyed, unselectable line such as "── ACTIVITY ──", instead of an `<optgroup>`, whose labels the Pebble app's picker doesn't draw on every phone.
 

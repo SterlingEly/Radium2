@@ -42,7 +42,7 @@ Not yet released; not yet device-tested.
 
 - **Three overlay sizes** (Pebble Time 2 and Pebble Round 2) — Small, Medium (the old "large") and a new Large with the biggest system time font
 - **Overlay polish** — 60 / 70 / 90 px circles (Small / Medium / Large), TallBoy's icon set and spacing, and a bold time font on Small only (Medium and Large use the regular cuts)
-- **New info lines** — UV index, air quality (US AQI), step pace %, typical steps, light left (daylight remaining / time to sunrise), sleep
+- **New info lines** — UV index, air quality (US AQI), step pace %, typical steps, day/night left (daylight remaining / time to sunrise), sleep
 - **Pace on the outer ring** — optionally color the steps arc by how you are pacing against a typical day (red → orange → yellow → green → blue → violet → magenta), and optionally show a marker where a typical day would have put you, in a color you choose (Colors → Lit → Outer Ring). The ring still fills by your step goal
 - **Battery ring colors** (color watches, off by default) — optionally color the battery ring red / yellow / green by charge level (≤20% / ≤50% / above), with darker shades on light themes. Recolors only the lit part of the battery ring; the unfilled track keeps the theme's color
 - **Per-platform ring and gap** — Pebble Round 2 8 px ring / 6 px gap (Large overlay is the default there); Pebble Time 2 6 / 4; Pebble Time Round and the 144×168 watches 4 / 3. The 144×168 watches offer the Small overlay only

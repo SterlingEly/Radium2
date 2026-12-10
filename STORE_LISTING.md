@@ -113,7 +113,7 @@ Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Built for all seven 
 #### v2.4
 Bigger overlay, more info, and a pace-aware ring.
 - New Large overlay size on Pebble Time 2 and Round 2: a big 60-point time with the same info lines. Pick Small, Medium or Large in settings. (The old "Large" setting is now Medium, with exactly the same look.) Large is the default on Round 2
-- New info line fields: UV Index, Air Quality (US AQI), Step Pace %, Typical Steps, Light Left (daylight remaining, or time to sunrise at night), and Sleep
+- New info line fields: UV Index, Air Quality (US AQI), Step Pace %, Typical Steps, Day/Night Left (daylight remaining, or time to sunrise at night), and Sleep
 - Pace on the outer ring: the steps arc can take a color that shows how today compares with your typical day, and an optional notch marks where a typical day would have put you
 - Optional battery level colors (red / yellow / green) on the battery ring, on color watches
 - Thicker outer ring on Pebble Round 2, and a thinner one on Pebble Time Round and the 144×168 Pebbles
