@@ -30,7 +30,7 @@ FEATURES:
 - Optional outer ring: step count (left half) and battery level (right half), or Sunrise & Sunset (daylight remaining / time until sunrise)
 - Four configurable info lines: day, date, weather, steps, distance, calories, battery %, Bluetooth status, heart rate, sunrise, sunset, daylight duration, or none
 - Live weather from Open-Meteo — no account or API key required
-- Bluetooth alert: BT rune appears and watch vibrates when phone connection is lost
+- Bluetooth alert: watch vibrates when phone connection is lost, and the Bluetooth info line shows a BT rune
 - Charging indicator: battery icon swaps to a lightning bolt when on the charger
 - Full per-element color customization: 17 independent color slots
 - 40 color presets in five rows: Dark, Dark+, Light, Color, Special

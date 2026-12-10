@@ -28,7 +28,7 @@ The face works on two levels. With the overlay on, it reads like a normal watchf
 - **Outer ring** — battery level on the right, step count on the left, both filling from 6 o'clock toward 12
 - **Leading tick highlights** — current hour and minute ticks glow brighter, independently colorable
 - **Charging indicator** — battery icon swaps to a lightning bolt when on the charger
-- **Bluetooth alert** — BT rune appears when phone connection is lost, with a double vibration
+- **Bluetooth alert** — double vibration when the phone connection is lost; the Bluetooth info line, if chosen, shows the BT rune
 - **Heart rate** — live BPM on the Pebble Time 2 and Pebble 2 HR (the only models with the sensor)
 - **24h support** — each hour slot splits into two segments with a gap between
 - **17 independently configurable color slots**
