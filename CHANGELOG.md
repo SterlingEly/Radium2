@@ -7,6 +7,10 @@
 
 ## v2.4 (unreleased)
 
+### Two new combos and a pace icon (2026-12-10; built 7/7, emulator only)
+- **New combos, at Sterling's word ("include appropriate combos that will fit"):** "Day & date · temp" (`WED SEP 30 · 72F`) and "Steps · pace" (`12,345 · 112%`), offered on the inner lines like the other combos (IDs 34 and 35, shared with TallBoy). Each falls back to its first value alone where the line is too narrow, or when there is no fresh temperature or no pace yet.
+- **Pace has its own icon**, a small gauge, instead of borrowing the steps footprints (Sterling was "open to a new pace icon"). The combos keep the icon of their first value.
+
 ### Settings that don't apply are hidden (2026-12-09; page script tested in jsdom)
 - **The settings page hides what can't show**, at Sterling's word: "options that are not relevant for a particular face should be hidden". With the info overlay Off, the overlay size and the Info Lines section hide. With the ring off, the ring options hide; with the sun ring, the step-ring options (pace, battery) and the Health section hide. Hidden settings keep their values and are still saved, so turning a feature back on restores them.
 

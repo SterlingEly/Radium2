@@ -179,7 +179,9 @@
 #define FIELD_STEPS_DIST    31  // combo: footprints + "12,345 · 4.2mi"
 #define FIELD_CAL_HEART     32  // combo: flame + "420cal · 72bpm"
 #define FIELD_CAL_SPLIT     33  // combo: flame + "420 + 1790cal": active + resting
-#define FIELD_ID_COUNT      34  // one past the last ID; anything at or above it draws nothing
+#define FIELD_DAY_DATE_TEMP 34  // combo: "WED SEP 30 · 72F" (Sterling, 2026-12-10)
+#define FIELD_STEPS_PACE    35  // combo: footprints + "12,345 · 112%" (Sterling, 2026-12-10)
+#define FIELD_ID_COUNT      36  // one past the last ID; anything at or above it draws nothing
 
 // Debug rulers in every info line slot (see "DEBUG LINES" above draw_info_line). Leave commented out for release.
 // #define DEBUG_FIELDS 1
@@ -713,6 +715,51 @@ static void draw_steps_icon(GContext *ctx, int ox, int oy, GColor col, bool larg
     draw_footprint(ctx, ox+0, oy+3, col, false);
   }
 }
+#if defined(PBL_HEALTH)   // pace needs step data, so aplite (no Pebble Health) leaves the icon out
+// Pace: a small gauge with its needle past the middle (Sterling asked for an icon of its own, 2026-12-10; until then
+// pace borrowed the steps footprints). Drawn from pixel rows, '#' = ink, so the shape can be read straight off the
+// source. TallBoy draws the same rows.
+static const char *const s_pace_rows_small[] = {
+  "....####....",
+  "..##....##..",
+  ".#........#.",
+  ".#......#.#.",
+  "#......#...#",
+  "#.....#....#",
+  "#...##.....#",
+  "#...##.....#",
+};
+static const char *const s_pace_rows_large[] = {
+  "....########....",
+  "..##........##..",
+  ".#............#.",
+  ".#..........#.#.",
+  "#..........#...#",
+  "#.........#....#",
+  "#........#.....#",
+  "#.......#......#",
+  "#.....###......#",
+  "#.....###......#",
+  "#.....###......#",
+};
+// Fills each run of '#' in the rows as one rectangle.
+static void prv_draw_rows(GContext *ctx, int ox, int oy, const char *const *rows, int n_rows) {
+  for (int y = 0; y < n_rows; y++) {
+    const char *r = rows[y];
+    for (int x = 0; r[x]; ) {
+      if (r[x] != '#') { x++; continue; }
+      int x0 = x;
+      while (r[x] == '#') x++;
+      graphics_fill_rect(ctx, GRect(ox + x0, oy + y, x - x0, 1), 0, GCornerNone);
+    }
+  }
+}
+static void draw_pace_icon(GContext *ctx, int ox, int oy, GColor col, bool large) {
+  graphics_context_set_fill_color(ctx, col);
+  if (large) prv_draw_rows(ctx, ox, oy + 3, s_pace_rows_large, ARRAY_LENGTH(s_pace_rows_large));
+  else       prv_draw_rows(ctx, ox, oy + 2, s_pace_rows_small, ARRAY_LENGTH(s_pace_rows_small));
+}
+#endif
 static void draw_battery_icon(GContext *ctx, int ox, int oy, GColor col, int pct, bool large) {
   graphics_context_set_fill_color(ctx, col);
   if (s_is_charging) {
@@ -1076,7 +1123,7 @@ static void prv_form_add(FormBuf *fb, const char *text) {
 
 // The icon drawn in front of a line's text. ICON_WEATHER and ICON_BATTERY read the current weather / charge.
 typedef enum { ICON_NONE, ICON_STEPS, ICON_FLAME, ICON_HEART, ICON_SUN, ICON_MOON, ICON_WEATHER, ICON_HAZE,
-               ICON_BATTERY } InfoIcon;
+               ICON_BATTERY, ICON_PACE } InfoIcon;
 
 // What prv_field_forms() found: forms to draw, missing or stale data (drawn as a centered "--", as Radium always has),
 // or nothing at all (no option, an unknown ID, or the Bluetooth line while connected).
@@ -1147,6 +1194,14 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
       FORM(fb, "%s %02d", get_month_abbr(t->tm_mon), t->tm_mday);
       return LINE_TEXT;
     case FIELD_DAY_DATE:
+      FORM(fb, "%s %s %02d", s_short_days[t->tm_wday], get_month_abbr(t->tm_mon), t->tm_mday);
+      FORM(fb, "%s %02d", s_short_days[t->tm_wday], t->tm_mday);
+      return LINE_TEXT;
+    case FIELD_DAY_DATE_TEMP:   // day & date · temperature; the day & date alone without a fresh reading
+      if (have_temp) {
+        FORM(fb, "%s %s %02d" DOT "%d%c", s_short_days[t->tm_wday], get_month_abbr(t->tm_mon), t->tm_mday, temp, unit);
+        FORM(fb, "%s %02d" DOT "%d%c", s_short_days[t->tm_wday], t->tm_mday, temp, unit);
+      }
       FORM(fb, "%s %s %02d", s_short_days[t->tm_wday], get_month_abbr(t->tm_mon), t->tm_mday);
       FORM(fb, "%s %02d", s_short_days[t->tm_wday], t->tm_mday);
       return LINE_TEXT;
@@ -1254,7 +1309,7 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
       return LINE_TEXT;
     case FIELD_PACE:
       if (prv_pace_pct() < 0) return LINE_NODATA;
-      *icon = ICON_STEPS;
+      *icon = ICON_PACE;
       FORM(fb, "%d%%", prv_pace_pct());
       return LINE_TEXT;
     case FIELD_TYPICAL_DAY:
@@ -1270,6 +1325,13 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
       *icon = ICON_STEPS;
       prv_fmt_steps(a, sizeof(a), s_steps);  prv_fmt_dist(b, sizeof(b));
       if (s_distance_m > 0) FORM(fb, "%s" DOT "%s", a, b);
+      FORM(fb, "%s", a);
+      return LINE_TEXT;
+    case FIELD_STEPS_PACE:      // steps · pace %; the steps alone until there is a pace
+      if (s_steps < 0) return LINE_NODATA;
+      *icon = ICON_STEPS;   // a combo takes the icon of its first value
+      prv_fmt_steps(a, sizeof(a), s_steps);
+      if (prv_pace_pct() >= 0) FORM(fb, "%s" DOT "%d%%", a, prv_pace_pct());
       FORM(fb, "%s", a);
       return LINE_TEXT;
     case FIELD_STEPS_TYPICAL:
@@ -1335,7 +1397,7 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
 #else
     // Health options on a watch without Pebble Health (aplite). The config page does not offer them there.
     case FIELD_STEPS: case FIELD_DISTANCE: case FIELD_TYPICAL: case FIELD_PACE: case FIELD_TYPICAL_DAY:
-    case FIELD_STEPS_DIST: case FIELD_STEPS_TYPICAL: case FIELD_TYPICAL_PACE: case FIELD_CALORIES:
+    case FIELD_STEPS_DIST: case FIELD_STEPS_TYPICAL: case FIELD_TYPICAL_PACE: case FIELD_STEPS_PACE: case FIELD_CALORIES:
     case FIELD_CAL_TOTAL: case FIELD_CAL_SPLIT: case FIELD_HEART_RATE: case FIELD_CAL_HEART: case FIELD_SLEEP:
       return LINE_NODATA;
 #endif
@@ -1417,6 +1479,9 @@ static void draw_info_line(GContext *ctx, int field, int y, int w, int cx,
     case ICON_WEATHER: draw_weather_icon(ctx, icon_x, iy, col, weather_icon_for_code(s_weather_code), large); break;
     case ICON_HAZE:    draw_haze_icon(ctx, icon_x, iy, col, large);                                          break;
     case ICON_BATTERY: draw_battery_icon(ctx, icon_x, iy, col, s_battery, large);                            break;
+#if defined(PBL_HEALTH)
+    case ICON_PACE:    draw_pace_icon(ctx, icon_x, iy, col, large);                                          break;
+#endif
     default: break;
   }
   graphics_draw_text(ctx, pick, font, GRect(text_x, y, w - text_x, box_h),
