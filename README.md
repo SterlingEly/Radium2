@@ -14,7 +14,7 @@
 
 Old radium dial watches are beautiful objects. The hour and minute markings glow independently of the hands, giving you a sense of time without needing to parse a needle position. Radium 2 brings that idea to Pebble: the right half of the screen fills with minute ticks, the left half with hour blocks, a thin outer ring tracks battery and steps — and in the center, optionally, a clean digital readout.
 
-The face works on two levels. With the overlay on, it reads like a normal watchface: time, date, day. Shake it, and the overlay disappears to reveal the full radial display — a pure starburst of glowing geometry that tells time in a completely different way. Shake again to bring it back. (That is Shake mode, the v2.3.1 default. From v2.4 the default is 1 min: the starburst at rest, and the time and info lines for a minute when the face opens and after each shake.)
+The face works on two levels. With the overlay on, it reads like a normal watchface: time, date, day. Shake it, and the overlay disappears to reveal the full radial display — a pure starburst of glowing geometry that tells time in a completely different way. Shake again to bring it back. (That is Shake mode, the default. 1 min, an option since v2.4, shows the starburst at rest and the time and info lines for a minute when the face opens and after each shake.)
 
 ---
 
@@ -28,7 +28,7 @@ The face works on two levels. With the overlay on, it reads like a normal watchf
 - **Outer ring** — battery level on the right, step count on the left, both filling from 6 o'clock toward 12
 - **Leading tick highlights** — current hour and minute ticks glow brighter, independently colorable
 - **Charging indicator** — battery icon swaps to a lightning bolt when on the charger
-- **Bluetooth alert** — double vibration when the phone connection is lost; the Bluetooth info line, if chosen, shows the BT rune
+- **Bluetooth alert** — double vibration when the phone connection is lost (switch "Buzz on Bluetooth loss", on by default; never during Quiet Time); the Bluetooth info line, if chosen, shows the BT rune
 - **Heart rate** — live BPM on the Pebble Time 2 and Pebble 2 HR (the only models with the sensor)
 - **24h support** — each hour slot splits into two segments with a gap between
 - **17 independently configurable color slots**
@@ -52,7 +52,7 @@ Not yet released; not yet device-tested.
 - **Outer ring choice** — Steps & Battery or Sunrise & Sunset, in the Outer Ring section, as in v2.3.1
 - **Settings page** — laid out like TallBoy's, from a shared kit, in a radium-dial theme; Show reads On / Off / Shake / 1 min
 - **32 color presets and a new default** — four rows (Dark, Light, Color, Special) in spectrum order. The default is Radium: green hours, cyan minutes, white tips; the old all-green look is the Classic preset. Unlit tracks are kept at strong contrast from lit for e-paper
-- **"1 min" by default** — the full starburst at rest, the time and info lines for a minute after a shake
+- **"1 min" mode** — the full starburst at rest, the time and info lines for a minute after a shake (Shake stays the default)
 - **Round-screen Quick View** — on round watches the face stays put and Quick View simply covers it
 - **Fixes** — large-overlay option on the Pebble Round 2, aplite settings page, Sunrise & Sunset ring fallback
 
@@ -90,7 +90,7 @@ The settings page calls these On, Off, Shake and 1 min (before v2.4: Always On, 
 |---|---|
 | On | Overlay always visible |
 | Shake | Starts visible; shake toggles. Resets to visible on reboot |
-| 1 min | Shows for a minute when the face opens; then shake to show it again, and it hides after 60 seconds. The default from v2.4 |
+| 1 min | Shows for a minute when the face opens; then shake to show it again, and it hides after 60 seconds |
 | Off | Pure art mode — full starburst, no center hole |
 
 ---

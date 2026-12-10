@@ -59,7 +59,7 @@ module.exports = {
 
     var infoDisplay = K.caption('Show')
       + K.radios('overlay', [{ label: 'On', value: 0 }, { label: 'Off', value: 1 },
-                             { label: 'Shake', value: 2 }, { label: '1 min', value: 3 }], saved('OverlayMode', 3))
+                             { label: 'Shake', value: 2 }, { label: '1 min', value: 3 }], saved('OverlayMode', 2))   // Shake by default (2026-12-10), as in main.c
       + K.note('Shake: a shake shows or hides the info. 1 min: the info shows for a minute when the face opens and after each shake.')
       + '<div id="osize-wrap">'
       + (hasSizeChoice
@@ -72,6 +72,13 @@ module.exports = {
                          Math.min(saved('OverlaySize', 0), 1))
             : '')
       + '</div>';
+
+    // ----------------------------------------------------------------
+    // ALERTS: the double buzz when the phone disconnects (on by default; skipped in Quiet Time). Same switch, same
+    // place, on TallBoy and Bar Graph.
+    // ----------------------------------------------------------------
+    var alerts = K.toggle('BtBuzz', 'Buzz on Bluetooth loss', saved('BtBuzz', 1))
+      + K.note('Two short buzzes when your phone disconnects. Never during Quiet Time.');
 
     // ----------------------------------------------------------------
     // INFO LINES: four lines, outer top, inner top, inner bottom, outer bottom. Combos only fit the inner two.
@@ -185,7 +192,8 @@ module.exports = {
           ? K.section('Presets', K.presetGrid(presetRows)) + K.section('Colors', colorTree)
           : K.section('Display', K.caption('Theme') + K.radios('inv', [{ label: 'White on black', value: 0 }, { label: 'Black on white', value: 1 }], saved('InvertBW', 0) ? 1 : 0)))
       + K.section('Outer Ring', outerRing)
-      + (isAplite ? '' : K.section('Health', K.slider('StepGoal', 'Daily step goal', 1000, 30000, 500, saved('StepGoal', 10000)), 'health'));
+      + (isAplite ? '' : K.section('Health', K.slider('StepGoal', 'Daily step goal', 1000, 30000, 500, saved('StepGoal', 10000)), 'health'))
+      + K.section('Alerts', alerts);
 
     // Page script: color data, the mixed swatches, presets, and save. Keys sent on save are the AppMessage keys in
     // package.json; index.js forwards the object to the watch unchanged.
@@ -224,7 +232,7 @@ module.exports = {
       +   'PaceColor:tog("PaceColor"),PaceMarker:tog("PaceMarker"),BattColorOverride:tog("BattColorOverride"),'
       +   'StepGoal:sel("StepGoal")||10000,'
       +   'Line1Field:sel("Line1Field"),Line2Field:sel("Line2Field"),Line3Field:sel("Line3Field"),Line4Field:sel("Line4Field"),'
-      +   'TempUnit:rad("tunit"),DistUnit:rad("dunit"),LeadingZero:rad("lzero")};'
+      +   'TempUnit:rad("tunit"),DistUnit:rad("dunit"),LeadingZero:rad("lzero"),BtBuzz:tog("BtBuzz")};'
       // Colors go too on black & white watches (the watch ignores them there), except the two that only exist in color.
       +   'for(var k in c)s[k]=K.int(c[k]);'
       +   'if(!document.querySelector(\'input[name="dunit"]\'))delete s.DistUnit;'

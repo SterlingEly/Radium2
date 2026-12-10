@@ -30,7 +30,7 @@ FEATURES:
 - Optional outer ring: step count (left half) and battery level (right half), or Sunrise & Sunset (daylight remaining / time until sunrise)
 - Four configurable info lines: day, date, weather, steps, distance, calories, battery %, Bluetooth status, heart rate, sunrise, sunset, daylight duration, or none
 - Live weather from Open-Meteo — no account or API key required
-- Bluetooth alert: watch vibrates when phone connection is lost, and the Bluetooth info line shows a BT rune
+- Bluetooth alert: watch vibrates when phone connection is lost (can be switched off; never during Quiet Time), and the Bluetooth info line shows a BT rune
 - Charging indicator: battery icon swaps to a lightning bolt when on the charger
 - Full per-element color customization: 17 independent color slots
 - 40 color presets in five rows: Dark, Dark+, Light, Color, Special
@@ -105,7 +105,7 @@ Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Built for all seven 
 - FEATURES: add the new info fields and pace features listed below
 - Description and FEATURES: "40 color presets" becomes "32 color presets"; "in five rows: Dark, Dark+, Light, Color, Special" becomes "in four rows: Dark, Light, Color, Special"
 - Add the attribution line below
-- Description: "Shake to dismiss it and see the full radial display" and FEATURES "Shake to toggle info overlay on/off" describe the old Shake default; say the overlay shows for a minute at launch and after each shake (1 min is the v2.4 default), and that Shake mode toggles it
+- Description: "Shake to dismiss it and see the full radial display" and FEATURES "Shake to toggle info overlay on/off" describe the old Shake default; Shake is still the default (2026-12-10); mention the new 1 min mode, which shows the overlay for a minute at launch and after each shake
 - Credits: "Prototype implementation by MathewReiss" becomes "Prototype implementation by Mathew Reiss" (one spelling everywhere)
 
 ### Draft release notes
@@ -124,7 +124,7 @@ Bigger overlay, more info, and a pace-aware ring.
 - *(Proposed, same note.)* The same info line options as TallBoy, in a tidier grouped list, with new combos for the middle lines (like Temp · UV · AQI) and a °F / °C and miles / km setting
 - *(Proposed, same note.)* The smaller 144×168 Pebbles use the Small overlay
 - *(Proposed, same note.)* New colors: 32 presets in spectrum order, bolder and easier to read on every Pebble. The default is now green hours with cyan minutes; the original all-green look is the Classic preset
-- *(Proposed, same note.)* A new settings page, laid out like TallBoy's. The overlay now defaults to "1 min": the full starburst at rest, and a shake shows the time and info lines for a minute
+- *(Proposed, same note.)* A new settings page, laid out like TallBoy's. A new "1 min" overlay mode: the full starburst at rest, and a shake shows the time and info lines for a minute (Shake stays the default)
 
 ### Attribution (required before release)
 Air quality data is CAMS ENSEMBLE (Copernicus Atmosphere Monitoring Service), served by Open-Meteo. Add an acknowledgement of both to the store listing and README. Tracked as a release TODO in `PROJECT_CONTEXT.md`.

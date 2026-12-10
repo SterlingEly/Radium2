@@ -36,7 +36,7 @@ Sterling increments the version number **only on official store releases.** Ever
 **Settings page and default (2026-12-04, at Sterling's request).** Sterling (2026-12-04): the faces' settings pages should share layout and options "like the siblings they are", themed per face ("radium's settings pages echo the namesake of old school radium watches"); the default for all faces is "the '1 min' setting that defaults to the art/full time at rest and then pulls up the detailed info line views for 1 min upon a shake".
 - `config.js` is built on `src/pkjs/settings_kit.js` (shared with TallBoy, Bar Graph 2 and Monogram; identical copies, kit version in its header, now 2). The kit holds the info-line catalog and picker, the page building blocks, the color picker with its cascading group swatches, and the 32 color presets every face shares (`THEMES`, named for Radium's slots); `config.js` takes the presets from it as they are, and keeps the color tree and the Radium sections. Section order: Info Display, Info Lines (+ units), Presets, Colors (Display on black & white), Outer Ring, Health. Theme: dark dial, pale green lume (#aaffaa), aged-lume headings.
 - Show labels: On / Off / Shake / 1 min (values unchanged: 0 on, 1 off, 2 shake, 3 one minute).
-- Default `OverlayMode` is `OVERLAY_AUTO` ("1 min") in `prv_default_settings` and pre-checked on the page (it was `OVERLAY_SHAKE`). Saved settings keep their value.
+- Default `OverlayMode` was `OVERLAY_AUTO` ("1 min") in `prv_default_settings` and pre-checked on the page (it was `OVERLAY_SHAKE`). Saved settings keep their value. **Back to `OVERLAY_SHAKE` on 2026-12-10** (Sterling: "1 min" "reads as a bug if you don't know what's up"; the info overlay is on after the launch).
 - Overlay size on the page: emery and gabbro offer Small / Medium / Large; chalk offers Small (default) / Medium, keyed on the SDK platform name (`watchPlatform`), since `index.js` passes chalk as `'color'`. The 144x168 rects offer none (the watch draws Small only).
 - Values a page doesn't show are sent back as saved (InvertBW on color watches; the pace marker color and battery override are left out on black & white).
 - Checked with a page-regression harness (jsdom): 96 cases of saved settings × platform, old page against new; the only difference is the new default when nothing was saved. `node tests/pkjs.test.js` passes.
@@ -346,7 +346,7 @@ The settings page and README call it the Sunrise & Sunset ring; `solar` in ident
 #define OVERLAY_ALWAYS_ON    0
 #define OVERLAY_OFF          1
 #define OVERLAY_SHAKE        2
-#define OVERLAY_AUTO         3    // "1 min": shake to show, auto-hides after 60 seconds (the default from v2.4)
+#define OVERLAY_AUTO         3    // "1 min": shake to show, auto-hides after 60 seconds (the default 2026-12-04 to 12-10; Shake since)
 #define OVERLAY_AUTO_HIDE_MS 60000
 #define OVERLAY_SMALL        0
 #define OVERLAY_MEDIUM       1    // the old "large" (value unchanged); default on emery

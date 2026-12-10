@@ -277,7 +277,9 @@ static void prv_default_settings(void) {
   s_settings.Line4Color        = GColorWhite;
 #endif
   s_settings.StepGoal    = DEFAULT_STEP_GOAL;
-  s_settings.OverlayMode = OVERLAY_AUTO;   // "1 min": time art at rest, info for a minute after a shake (default from v2.4)
+  // Shake: the info shows when the face opens (after the launch) and each shake shows or hides it. The default
+  // since 2026-12-10 (Sterling: "1 min" reads as a bug if you don't know what's up); "1 min" was before.
+  s_settings.OverlayMode = OVERLAY_SHAKE;
   s_settings.InvertBW    = false;
 #if defined(PBL_PLATFORM_APLITE)
   s_settings.ShowRing    = false;  // aplite has no health service, ring less useful
@@ -377,6 +379,10 @@ static void prv_load_pace(void) {
 //   NoLeadZero: 12-hour clock only: show 8:04 instead of 08:04 (default off: the zero stays). Not a unit, but another
 //            "how the text reads" choice, so it rides in this blob rather than changing RadiumSettings' layout.
 //            Appended after the first release of this blob: an older 3-byte blob loads fine and leaves it off.
+//   NoBtBuzz: don't double-buzz when the phone disconnects (default off: the watch buzzes, as Radium always has).
+//            Stored as "no" so that an older, shorter blob reads as the default. Same switch on TallBoy and Bar Graph
+//            (Sterling, 2026-12-10: "Let's give them all the same double buzz on BT loss. (Maybe that should be an
+//            option?)").
 // Its absence next to saved RadiumSettings means the settings came from v2.3.x or earlier and use Radium's old IDs.
 // ------------------------------------------------------------
 #define INFO_KEY      11
@@ -386,6 +392,7 @@ typedef struct {
   bool    TempC;
   bool    DistKm;
   bool    NoLeadZero;   // appended -- keep new fields at the end
+  bool    NoBtBuzz;     // appended 2026-12-10
 } InfoSettings;
 
 static InfoSettings s_info;
@@ -420,6 +427,7 @@ static void prv_load_info(void) {
   s_info.TempC   = false;
   s_info.DistKm  = (strcmp(i18n_get_system_locale(), "en_US") != 0);
   s_info.NoLeadZero = false;   // an older, shorter blob doesn't overwrite this
+  s_info.NoBtBuzz   = false;   // nor this: buzz on Bluetooth loss stays on
   if (persist_exists(INFO_KEY)) {
     persist_read_data(INFO_KEY, &s_info, sizeof(s_info));
     return;
@@ -2600,12 +2608,12 @@ static void battery_handler(BatteryChargeState state) {
   layer_mark_dirty(s_canvas_layer);
 }
 
-// Bluetooth (phone connection) changes: double vibe on disconnect; the BT info line shows a rune while disconnected.
-// The buzz respects Quiet Time (the watch's do-not-disturb), as the system's own alerts do: a phone that drops off
-// overnight shouldn't wake anyone. The rune still shows.
+// Bluetooth (phone connection) changes: double vibe on disconnect, unless "Buzz on Bluetooth loss" is off; the BT info
+// line shows a rune while disconnected. The buzz respects Quiet Time (the watch's do-not-disturb), as the system's own
+// alerts do: a phone that drops off overnight shouldn't wake anyone. The rune still shows.
 static void bt_handler(bool connected) {
   s_bt_connected = connected;
-  if (!connected && !quiet_time_is_active()) vibes_double_pulse();
+  if (!connected && !s_info.NoBtBuzz && !quiet_time_is_active()) vibes_double_pulse();
   layer_mark_dirty(s_canvas_layer);
 }
 
@@ -2702,6 +2710,9 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   // LeadingZero: 1 keeps "08:04" (the default), 0 shows "8:04". Reformat now rather than wait for the next minute.
   t = dict_find(iter, MESSAGE_KEY_LeadingZero);
   if (t) { s_info.NoLeadZero = (t->value->int32 == 0); info_changed = true; prv_format_time(&s_now_tm); }
+  // BtBuzz: 1 double-buzzes when the phone disconnects (the default), 0 stays quiet.
+  t = dict_find(iter, MESSAGE_KEY_BtBuzz);
+  if (t) { s_info.NoBtBuzz = (t->value->int32 == 0); info_changed = true; }
   if (info_changed) prv_save_info();
 
   // Solar times: saved whenever any of them arrived, so the cache never lags what's in memory.

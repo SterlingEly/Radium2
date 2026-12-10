@@ -7,6 +7,12 @@
 
 ## v2.4 (unreleased)
 
+### Buzz on Bluetooth loss is a switch (2026-12-10; built 7/7, emulator only)
+- **A new Alerts section with one switch, "Buzz on Bluetooth loss"**, on by default, at Sterling's word: "Let's give them all the same double buzz on BT loss. (Maybe that should be an option?)" Radium already double-buzzed; TallBoy and Bar Graph now do too, with the same switch in the same place. Still skipped during Quiet Time. New message key `BtBuzz`; stored as `NoBtBuzz` at the end of the info blob, so saved settings read as buzz on. The buzz itself can't be felt in the emulator: check it on the wrist.
+
+### Shake is the default again (2026-12-10; built 7/7, emulator only)
+- **The overlay defaults to Shake, not 1 min**, at Sterling's word: "the latter reads as a bug if you don't know what's up". The face opens with the info overlay on after the launch, and a shake hides or shows it. 1 min stays an option. Saved settings carry over, so only new installs (or a reset) see the change.
+
 ### Lost-phone mark dropped, "Day/night left" (2026-12-10; built 7/7, emulator only)
 - **No standalone lost-phone mark any more**, at Sterling's word: "Drop from all. Looks ugly floating alone and BT disconnects a lot in my experience. Folks can add an info line or keep wondering". A lost phone shows only on a Bluetooth or Battery · Bluetooth line someone picks (aplite's default lines include one). Gone: the rune that took a spare info line, and the disc at rest (it had moved from the center to the overlay's bottom earlier the same day). The double vibration on disconnect stays.
 - **"Light left" is now "Day/night left"** in the info line pickers (and "UV · day/night left"), at Sterling's word: after sunset the line counts the time to sunrise, so the old name only told half of it. Settings kit 7; the line itself draws as before.

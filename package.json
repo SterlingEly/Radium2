@@ -52,7 +52,8 @@
             "BattColorOverride",
             "TempUnit",
             "DistUnit",
-            "LeadingZero"
+            "LeadingZero",
+            "BtBuzz"
         ],
         "projectType": "native",
         "resources": {
