@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Info line pickers have section headings (2026-12-10; page script tested)
+- Settings kit 6, at Sterling's request: each group in an info line picker starts with a greyed, unselectable line such as "── ACTIVITY ──", instead of an `<optgroup>`, whose labels the Pebble app's picker doesn't draw on every phone.
+
 ### Two new combos and a pace icon (2026-12-10; built 7/7, emulator only)
 - **New combos, at Sterling's word ("include appropriate combos that will fit"):** "Day & date · temp" (`WED SEP 30 · 72F`) and "Steps · pace" (`12,345 · 112%`), offered on the inner lines like the other combos (IDs 34 and 35, shared with TallBoy). Each falls back to its first value alone where the line is too narrow, or when there is no fresh temperature or no pace yet.
 - **Pace has its own icon**, a small gauge, instead of borrowing the steps footprints (Sterling was "open to a new pace icon"). The combos keep the icon of their first value.
