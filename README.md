@@ -44,7 +44,7 @@ Not yet released; not yet device-tested.
 - **Overlay polish** — 60 / 70 / 90 px circles (Small / Medium / Large), TallBoy's icon set and spacing, and a bold time font on Small only (Medium and Large use the regular cuts)
 - **New info lines** — UV index, air quality (US AQI), step pace %, typical steps, day/night left (daylight remaining / time to sunrise), sleep
 - **Pace on the outer ring** — optionally color the steps arc by how you are pacing against a typical day (red → orange → yellow → green → blue → violet → magenta), and optionally show a marker where a typical day would have put you, in a color you choose (Colors → Lit → Outer Ring). The ring still fills by your step goal
-- **Battery ring colors** (color watches, off by default) — optionally color the battery ring red / yellow / green by charge level (≤20% / ≤50% / above), with darker shades on light themes. Recolors only the lit part of the battery ring; the unfilled track keeps the theme's color
+- **Battery ring colors** (color watches, on by default since 2026-12-09) — optionally color the battery ring red / yellow / green by charge level (≤20% / ≤50% / above), with darker shades on light themes. Recolors only the lit part of the battery ring; the unfilled track keeps the theme's color
 - **Per-platform ring and gap** — Pebble Round 2 8 px ring / 6 px gap (Large overlay is the default there); Pebble Time 2 6 / 4; Pebble Time Round and the 144×168 watches 4 / 3. The 144×168 watches offer the Small overlay only
 - **Info lines that fit** — every info line has up to four forms, longest first, and the face draws the longest one that fits the overlay circle at that line (WEDNESDAY, then WED; 100F · UV 11 · AQI 42, then 100F · UV 11, then 100F). Lines that already fit look the same
 - **Same info options as TallBoy** — one grouped list with the same names (Time & date, Activity, Body, Weather & air, Sun & light, Combos, Device), including combos such as Temp · UV · AQI, Steps · distance, Steps · pace and Day & date · temp on the inner lines, Weather, Typical day and Total calories. Options a watch can't show (heart rate without a sensor, health on the original Pebble) are left out
@@ -53,6 +53,11 @@ Not yet released; not yet device-tested.
 - **Settings page** — laid out like TallBoy's, from a shared kit, in a radium-dial theme; Show reads On / Off / Shake / 1 min
 - **32 color presets and a new default** — four rows (Dark, Light, Color, Special) in spectrum order. The default is Radium: green hours, cyan minutes, white tips; the old all-green look is the Classic preset. Unlit tracks are kept at strong contrast from lit for e-paper
 - **"1 min" mode** — the full starburst at rest, the time and info lines for a minute after a shake (Shake stays the default)
+- **Launch** — the face opens unlit, the ticks and outer ring fill while the hour and minute tips run two extra laps, then the info circle grows in (4 s, timed by the clock, so the same on every watch)
+- **Four info lines by default** — temperature, day and date, typical steps and steps (battery and the Bluetooth rune on the original Pebble)
+- **"08:04" or "8:04"** — 12-hour time with or without the leading zero (on by default); the choice is hidden when the watch is set to 24-hour
+- **Black-and-white 24h** — each two-hour slot is cut in two, one half per hour, as on color watches
+- **Lost-phone mark dropped** — the floating rune is gone; choose the Bluetooth info line to see it
 - **Round-screen Quick View** — on round watches the face stays put and Quick View simply covers it
 - **Fixes** — large-overlay option on the Pebble Round 2, aplite settings page, Sunrise & Sunset ring fallback
 
