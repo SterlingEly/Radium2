@@ -53,7 +53,8 @@
             "TempUnit",
             "DistUnit",
             "LeadingZero",
-            "BtBuzz"
+            "BtBuzz",
+            "Clock24h"
         ],
         "projectType": "native",
         "resources": {

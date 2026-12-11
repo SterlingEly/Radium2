@@ -1,12 +1,15 @@
 // ============================================================
 // Radium 2 -- settings page (built on the phone, shown as a data: URL)
 //
-// buildUrl(platform, currentSettings, watchPlatform) returns the whole page (HTML, CSS and script) as one string.
+// buildUrl(platform, currentSettings, watchPlatform, clock24h) returns the whole page (HTML, CSS and script) as one
+// string.
 //   platform: 'aplite' (B&W, no health), 'bw' (diorite, flint), 'emery', 'gabbro', or 'color' (basalt, chalk);
 //             decides which sections appear (color pickers vs invert, overlay size choice, pace and battery options).
 //   currentSettings: the last saved settings object (or null), used to pre-fill the form.
 //   watchPlatform: the SDK platform name ('basalt', 'diorite', ...), or '' when unknown; decides which info line
 //             options are offered (heart rate needs a sensor, which 'bw' alone can't tell).
+//   clock24h: true if the watch last reported a 24-hour clock, false for 12-hour, null if it never has. On a 24-hour
+//             watch the Time section (the 12-hour leading-zero choice) is left out, since it does nothing there.
 // The layout, controls, color picker and info line options come from settings_kit.js, which the other faces share,
 // so their settings pages look and work alike. This file holds what is Radium's own: its presets, its color tree,
 // its outer ring options and its theme.
@@ -17,7 +20,7 @@
 var K = require('./settings_kit');
 
 module.exports = {
-  buildUrl: function(platform, currentSettings, watchPlatform) {
+  buildUrl: function(platform, currentSettings, watchPlatform, clock24h) {
 
     // ----------------------------------------------------------------
     // ----------------------------------------------------------------
@@ -185,7 +188,7 @@ module.exports = {
     // The page.
     // ----------------------------------------------------------------
     var body = K.header('Radium', '2')
-      + K.section('Time', time)
+      + (clock24h === true ? '' : K.section('Time', time))   // 12-hour only (Sterling, 2026-12-11: "Hide it")
       + K.section('Info Display', infoDisplay)
       + K.section('Info Lines', infoLines, 'info-lines')
       + (isColorWatch
@@ -197,7 +200,8 @@ module.exports = {
 
     // Page script: color data, the mixed swatches, presets, and save. Keys sent on save are the AppMessage keys in
     // package.json; index.js forwards the object to the watch unchanged.
-    var script = 'var IS_COLOR=' + isColorWatch + ',SAVED_INVERT=' + (saved('InvertBW', 0) ? 1 : 0) + ';'
+    var script = 'var IS_COLOR=' + isColorWatch + ',SAVED_INVERT=' + (saved('InvertBW', 0) ? 1 : 0)
+      + ',SAVED_LZERO=' + (saved('LeadingZero', 1) ? 1 : 0) + ';'
       + 'var PRESETS=' + JSON.stringify(presets) + ';'
       + 'COLORS=' + JSON.stringify(colors) + ';'
       + 'CASCADE={LitAll:["LitHourColor","LitMinuteColor","LitBatteryColor","LitStepsColor","HourTipColor","MinuteTipColor"],'
@@ -232,7 +236,7 @@ module.exports = {
       +   'PaceColor:tog("PaceColor"),PaceMarker:tog("PaceMarker"),BattColorOverride:tog("BattColorOverride"),'
       +   'StepGoal:sel("StepGoal")||10000,'
       +   'Line1Field:sel("Line1Field"),Line2Field:sel("Line2Field"),Line3Field:sel("Line3Field"),Line4Field:sel("Line4Field"),'
-      +   'TempUnit:rad("tunit"),DistUnit:rad("dunit"),LeadingZero:rad("lzero"),BtBuzz:tog("BtBuzz")};'
+      +   'TempUnit:rad("tunit"),DistUnit:rad("dunit"),LeadingZero:document.querySelector(\'input[name="lzero"]\')?rad("lzero"):SAVED_LZERO,BtBuzz:tog("BtBuzz")};'
       // Colors go too on black & white watches (the watch ignores them there), except the two that only exist in color.
       +   'for(var k in c)s[k]=K.int(c[k]);'
       +   'if(!document.querySelector(\'input[name="dunit"]\'))delete s.DistUnit;'

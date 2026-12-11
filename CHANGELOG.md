@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### The 12-hour choice hides on 24-hour watches (2026-12-11; built 7/7, emulator and page script checked)
+- **The Time section ("08:04" or "8:04") leaves the settings page when the watch is set to 24-hour**, where it does nothing, at Sterling's word: "Hide it". The phone can't see the watch's clock setting, so the watch reports it once per launch, after the first message from the phone (new message key `Clock24h`); on `ready` the phone sends a bare `Clock24h` when it has no settings to send, so the report comes even with no weather. The phone keeps the last report; until there is one, the page shows the choice as before. A hidden choice keeps its saved value.
+
 ### Buzz on Bluetooth loss is a switch (2026-12-10; built 7/7, emulator only)
 - **A new Alerts section with one switch, "Buzz on Bluetooth loss"**, on by default, at Sterling's word: "Let's give them all the same double buzz on BT loss. (Maybe that should be an option?)" Radium already double-buzzed; TallBoy and Bar Graph now do too, with the same switch in the same place. Still skipped during Quiet Time. New message key `BtBuzz`; stored as `NoBtBuzz` at the end of the info blob, so saved settings read as buzz on. The buzz itself can't be felt in the emulator: check it on the wrist.
 

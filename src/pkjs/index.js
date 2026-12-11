@@ -203,13 +203,15 @@ function sendSettings(settings) {
   });
 }
 
-// Sends the saved settings if the last Save hasn't reached the watch yet.
+// Sends the saved settings if the last Save hasn't reached the watch yet. True if it sent them.
 function sendPendingSettings() {
   var pending = null;
   try { pending = localStorage.getItem(PENDING_KEY); } catch (e) {}
-  if (!pending) return;
+  if (!pending) return false;
   var saved = loadSaved();
-  if (saved) sendSettings(saved);
+  if (!saved) return false;
+  sendSettings(saved);
+  return true;
 }
 
 // ============================================================
@@ -217,7 +219,10 @@ function sendPendingSettings() {
 // ============================================================
 Pebble.addEventListener('ready', function() {
   console.log('PebbleKit JS ready');
-  sendPendingSettings();   // first, so a Save made while the watch was away lands before the weather
+  // First, so a Save made while the watch was away lands before the weather. Any message makes the watch report its
+  // clock style once (prv_report_clock_style in main.c); with no settings to send, a bare Clock24h asks for it, since
+  // the weather that follows may never come (no location, no network). The watch reads nothing from that key.
+  if (!sendPendingSettings()) Pebble.sendAppMessage({ Clock24h: 0 }, function() {}, function() {});
   fetchEnvironment();
   // Refresh weather + solar + UV + AQI every 30 minutes, and retry any settings that haven't landed yet
   setInterval(function() { sendPendingSettings(); fetchEnvironment(); }, 30 * 60 * 1000);
@@ -257,6 +262,21 @@ function migrateInfoLines(saved) {
   saved.TempUnit = celsius;
 }
 
+// The watch's clock style, as the watch last reported it (prv_report_clock_style in main.c): true for 24-hour,
+// false for 12-hour, null if it never has. The settings page hides the 12-hour leading-zero choice on a 24-hour watch.
+var CLOCK_KEY = 'radium2_clock24h';
+function watchClock24h() {
+  var v = null;
+  try { v = localStorage.getItem(CLOCK_KEY); } catch (e) {}
+  return v === '1' ? true : v === '0' ? false : null;
+}
+Pebble.addEventListener('appmessage', function(e) {
+  var p = (e && e.payload) || {};
+  if (p.Clock24h !== undefined) {
+    try { localStorage.setItem(CLOCK_KEY, p.Clock24h ? '1' : '0'); } catch (err) {}
+  }
+});
+
 Pebble.addEventListener('showConfiguration', function() {
   // Detect platform to show the appropriate config UI.
   // 'aplite' -- B&W, no health
@@ -278,7 +298,7 @@ Pebble.addEventListener('showConfiguration', function() {
       }
     }
   } catch(e) {}
-  Pebble.openURL(Settings.buildUrl(platform, loadSaved(), watchPlatform));
+  Pebble.openURL(Settings.buildUrl(platform, loadSaved(), watchPlatform, watchClock24h()));
 });
 
 // The page closes with pebblejs://close#<URI-encoded JSON>. 'CANCELLED', an

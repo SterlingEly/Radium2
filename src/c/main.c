@@ -2620,7 +2620,23 @@ static void bt_handler(bool connected) {
 // One handler for both message sources: the config page (all settings keys) and the phone's environment fetch
 // (weather, solar, UV, AQI). Any key may be absent; only keys present are applied. Each persist blob is written only
 // when one of its own keys arrived, so the half-hourly weather update doesn't rewrite the settings in flash.
+// CLOCK STYLE FOR THE SETTINGS PAGE. The phone can't see the watch's 12/24-hour setting, and the page's leading-zero
+// choice ("08:04" or "8:04") only matters on a 12-hour clock, so the watch tells the phone once per launch and the
+// page hides the choice on a 24-hour watch (Sterling, 2026-12-11: "Hide it"). Sent after the first message from the
+// phone, when its JS is surely running (a message sent before that is refused). Changing the watch's setting closes
+// the face, so the next launch reports the new value. If the send fails, the phone keeps the last value it heard,
+// and with none it shows the choice, as before.
+static bool s_clock_reported = false;
+static void prv_report_clock_style(void) {
+  if (s_clock_reported) return;
+  DictionaryIterator *out;
+  if (app_message_outbox_begin(&out) != APP_MSG_OK) return;
+  dict_write_uint8(out, MESSAGE_KEY_Clock24h, clock_is_24h_style() ? 1 : 0);
+  if (app_message_outbox_send() == APP_MSG_OK) s_clock_reported = true;
+}
+
 static void inbox_received(DictionaryIterator *iter, void *context) {
+  prv_report_clock_style();
   Tuple *t;
   // Set when any key of the main settings blob arrives (the config page sends them all; the weather fetch none).
   bool settings_changed = false;
@@ -2860,7 +2876,7 @@ static void init(void) {
   });
   s_bt_connected = connection_service_peek_pebble_app_connection();
   app_message_register_inbox_received(inbox_received);
-  app_message_open(768, 64);   // inbox fits a full settings message (41 keys at most, about 450 bytes as integers) plus margin; outbox is unused
+  app_message_open(768, 64);   // inbox fits a full settings message (41 keys at most, about 450 bytes as integers) plus margin; the outbox only carries the clock style (prv_report_clock_style)
 
   prv_launch_start();          // the face builds itself (see "LAUNCH ANIMATION")
 #ifdef DEBUG_MEASURE

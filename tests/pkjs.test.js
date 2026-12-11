@@ -34,7 +34,7 @@ function load(stored, extra) {
     navigator: { geolocation: { getCurrentPosition: function () {} } },
     // config.js only builds the page URL; a stub that echoes its inputs is enough.
     require: function () {
-      return { buildUrl: function (p, s) { return JSON.stringify({ platform: p, settings: s }); } };
+      return { buildUrl: function (p, s, w, c) { return JSON.stringify({ platform: p, settings: s, clock24h: c }); } };
     },
     localStorage: {
       getItem: function (k) { return (k in h.store) ? h.store[k] : null; },
@@ -97,7 +97,20 @@ assert.deepStrictEqual(back.sent[0], settings, 'resent on ready');
 assert.strictEqual(back.store.radium2_settings_pending, undefined, 'cleared once accepted');
 var later = load(back.store.radium2_settings);
 later.handlers.ready();
-assert.strictEqual(later.sent.length, 0, 'nothing resent once delivered');
+assert.deepStrictEqual(later.sent, [{ Clock24h: 0 }], 'nothing resent once delivered, only the clock-style ask');
+
+// 3c. The watch's clock style (2026-12-11): it reaches the page as null until the watch reports it, then as the
+//     reported value, so the page can hide the 12-hour leading-zero choice on a 24-hour watch.
+var clk = load(null);
+clk.handlers.showConfiguration();
+assert.strictEqual(clk.opened[0].clock24h, null, 'unknown until the watch reports');
+clk.handlers.appmessage({ payload: { Clock24h: 1 } });
+clk.handlers.showConfiguration();
+assert.strictEqual(clk.opened[1].clock24h, true, '24-hour after the watch says so');
+clk.handlers.appmessage({ payload: { Clock24h: 0 } });
+clk.handlers.appmessage({ payload: { WeatherTempF: 70 } });   // other keys leave it alone
+clk.handlers.showConfiguration();
+assert.strictEqual(clk.opened[2].clock24h, false, '12-hour after the watch says so');
 // A save the watch takes straight away leaves nothing pending.
 assert.strictEqual(h.store.radium2_settings_pending, undefined);
 
