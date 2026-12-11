@@ -119,6 +119,13 @@ Bigger overlay, more info, and a pace-aware ring.
 - Thicker outer ring on Pebble Round 2, and a thinner one on Pebble Time Round and the 144×168 Pebbles
 - In 1 min mode the info also shows for a minute when the face opens
 - Info icons redrawn to match the TallBoy watchface
+- The face opens with a launch: the ticks and ring fill, the tips run two extra laps, and the info circle grows in
+- "08:04" or "8:04" for 12-hour time (hidden when the watch is set to 24-hour)
+- Four info lines by default, and two new combos: Day & date · temp, and Steps · pace
+- Battery level colors are on by default; Fire & Ice joins the presets
+- On black and white watches in 24-hour mode, each two-hour slot is cut in two, one half per hour, like on color watches
+- Bluetooth loss buzz has a switch (on by default, never during Quiet Time); the floating lost-phone mark is gone, and the Bluetooth info line still shows it
+- Settings that don't apply to your watch are hidden
 - Weather, UV and air quality now arrive in a single update, so one failed request no longer blocks the others
 - *(Proposed by Claude 2026-12-04; not reviewed by Sterling.)* Info lines fit themselves: each line shows the longest version that fits the circle, so long lines shorten only when they have to
 - *(Proposed, same note.)* The same info line options as TallBoy, in a tidier grouped list, with new combos for the middle lines (like Temp · UV · AQI) and a °F / °C and miles / km setting
