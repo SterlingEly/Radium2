@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Launch laps on black and white watches (2026-12-11; built, emulator only)
+- **The two extra laps now show on aplite, diorite and flint.** They always ran, but the lone tip that shows them was drawn on color screens only, so the B&W dial filled and then sat still until it landed. Sterling asked for "a tip like the others but force it to be same color as the rest of the lit bars": B&W now has tips in the lit color, so the finished face is unchanged, and during the laps the lone tip runs as a dark gray gap where it crosses lit ticks (white on white wouldn't show) and as white over unlit ones.
+
 ### The 12-hour choice hides on 24-hour watches (2026-12-11; built 7/7, emulator and page script checked)
 - **The Time section ("08:04" or "8:04") leaves the settings page when the watch is set to 24-hour**, where it does nothing, at Sterling's word: "Hide it". The phone can't see the watch's clock setting, so the watch reports it once per launch, after the first message from the phone (new message key `Clock24h`); on `ready` the phone sends a bare `Clock24h` when it has no settings to send, so the report comes even with no weather. The phone keeps the last report; until there is one, the page shows the choice as before. A hidden choice keeps its saved value.
 

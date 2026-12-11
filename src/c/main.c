@@ -7,7 +7,8 @@
 //     Each group spans 9 degrees with a 3 degree pad on each side (15 degrees per group).
 //   * Hours: 12 thick wedges across the LEFT half (180..360 degrees, from 6 o'clock clockwise up to 12), same
 //     9 + 3 + 3 rhythm. In 24h mode each wedge is split into two 3 degree halves, one per hour.
-//   * Lit (filled) vs dim (unlit) colors show elapsed time; color platforms add a brighter "tip" on the leading tick.
+//   * Lit (filled) vs dim (unlit) colors show elapsed time; color platforms add a brighter "tip" on the leading tick
+//     (B&W tips are the lit color, so they show only as the lone tip in the launch's extra laps).
 //   * Optional outer ring: steps (left half, fills from 6 o'clock up) and battery (right half), or in solar mode
 //     daylight remaining (right) and night remaining (left). Steps can be colored by pace and carry a pace notch.
 //   * Optional center overlay: a filled circle with the digital time and up to four info lines (two above and two
@@ -1555,6 +1556,7 @@ static void prv_hold_arm_safety(void) {
 // When the face opens it builds itself instead of popping in: the minute ticks, the hour slots and the outer ring
 // (steps, battery or daylight) start unlit and fill clockwise. The minute and hour tips keep going past their fill
 // for LAUNCH_LAPS extra laps, each as a lone lit tip running round the dial, and every part lands on the same frame.
+// On B&W the lone tip is white over unlit ticks and a dim gap over lit ones (see the tip colors in draw_layer).
 // After a short pause the info circle grows in from the centre, if the overlay mode shows it at launch.
 //
 // One motion curve drives everything (smootherstep: slow, fast, slow), so the parts never change speed against
@@ -1802,7 +1804,6 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   int hour_half  = is_24h_face ? lf.hour_units % 2 : 0;
   int hour_tip   = (lf.hour_tip >= 0) ? lf.hour_tip : lf.hour_units - 1;   // hour unit lit as the tip, -1 = none
   int min_tip    = (lf.min_tip  >= 0) ? lf.min_tip  : lf.minutes - 1;      // minute tick lit as the tip, -1 = none
-  (void)hour_tip; (void)min_tip;   // tips are drawn on color screens only
 
 #if defined(PBL_BW)
   GColor bw_lit    = s_settings.InvertBW ? GColorBlack     : GColorWhite;
@@ -1822,6 +1823,11 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   GColor col_l2    = col_time;
   GColor col_l3    = col_time;
   GColor col_l4    = col_time;
+  // Tips. B&W screens have no tip shade, so the tip is the lit color and the finished face looks as it always has.
+  // During the launch's extra laps the lone tip also runs over lit ticks, where white on white wouldn't show, so
+  // there it runs as a dim gap instead (Sterling, 2026-12-11: a tip like the others, the same color as the lit bars).
+  GColor col_min_tip  = (lf.min_tip  >= 0 && lf.min_tip  < lf.minutes)    ? bw_dim : bw_lit;
+  GColor col_hour_tip = (lf.hour_tip >= 0 && lf.hour_tip < lf.hour_units) ? bw_dim : bw_lit;
 #else
   GColor col_bg       = s_settings.BackgroundColor;
   GColor col_obg      = s_settings.OverlayColor;
@@ -1873,9 +1879,8 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     int partial_min   = lf.minutes % 5;
     int first_empty   = filled_groups + (partial_min > 0 ? 1 : 0);
 
-#if defined(PBL_COLOR)
     int tip_deg = 3 + 15*(min_tip / 5) + 2*(min_tip % 5);   // minute i: group i/5, tick i%5 within it
-#endif
+    int tip_w   = PBL_IF_COLOR_ELSE(1, 2);                     // tick width in degrees: 1 on color, 2 on B&W
 
     // Dim (unlit) minute groups
     graphics_context_set_fill_color(ctx, col_dmin);
@@ -1936,23 +1941,19 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 #endif
     }
 
-#if defined(PBL_COLOR)
-    // Leading minute tip
+    // Leading minute tip (every rect screen; on B&W see the tip colors above)
     if (min_tip >= 0) {
       graphics_context_set_fill_color(ctx, col_min_tip);
       draw_wedge(ctx, cx, cy, radius,
-                 DEG_TO_TRIGANGLE(tip_deg), DEG_TO_TRIGANGLE(tip_deg + 1));
+                 DEG_TO_TRIGANGLE(tip_deg), DEG_TO_TRIGANGLE(tip_deg + tip_w));
     }
-#endif
 
     bool is_24h       = is_24h_face;
     int  filled_slots = hour_slots;
     int  filled_half  = hour_half;
 
-#if defined(PBL_COLOR)
     // The tip's slot; in 24h mode an even unit is the first half of its slot and an odd unit the second half.
     int hour_tip_slot = is_24h ? hour_tip / 2 : hour_tip;
-#endif
 
     // Dim hour slots. Hour slot h spans 183+15h .. 183+15h+9 degrees (the minute rhythm mirrored onto the left
     // half). 12h mode: one slot per hour, 12 at the top. 24h mode: each slot is two hours, drawn as two 3-degree
@@ -2009,8 +2010,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       }
     }
 
-#if defined(PBL_COLOR)
-    // Leading hour tip
+    // Leading hour tip (every rect screen; on B&W see the tip colors above)
     if (hour_tip >= 0) {
       int a = 183 + 15*hour_tip_slot;
       graphics_context_set_fill_color(ctx, col_hour_tip);
@@ -2018,6 +2018,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       else if (hour_tip % 2 == 0) draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a),     DEG_TO_TRIGANGLE(a + 3));
       else                        draw_wedge(ctx, cx, cy, radius, DEG_TO_TRIGANGLE(a + 6), DEG_TO_TRIGANGLE(a + 9));
     }
+#if defined(PBL_COLOR)
     // Trailing gap cuts (keep slots separated)
     graphics_context_set_fill_color(ctx, col_bg);
     for (int h2 = 0; h2 < filled_slots && h2 < 12; h2++) {
