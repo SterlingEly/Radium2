@@ -49,6 +49,8 @@ Pebble Classic/Steel · Pebble Time/Steel · Pebble Time Round · Pebble 2 · Pe
 2016: Completed by MicroByte
 2026: Radium 2 rebuilt by Sterling Ely & Claude (Anthropic)
 
+Weather, UV and air quality data from Open-Meteo. Air quality data is CAMS ENSEMBLE (Copernicus Atmosphere Monitoring Service) via Open-Meteo.
+
 The original Radium (2016) is still on the store: https://apps.repebble.com/radium_584b212dce45dc907d00008f
 
 Feedback is appreciated: please hit me up at @sterlingely on Twitter/X with any bugs or feature requests!
@@ -104,7 +106,6 @@ Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Built for all seven 
 - FEATURES: replace "Two info overlay sizes for new Pebbles: Small and Large (Large default on Pebble Time 2 and Round 2)" with "Three info overlay sizes on Pebble Time 2 and Round 2: Small, Medium and Large (Large is the default on Round 2, Medium on Time 2)"
 - FEATURES: add the new info fields and pace features listed below
 - Description and FEATURES: "40 color presets" becomes "32 color presets"; "in five rows: Dark, Dark+, Light, Color, Special" becomes "in four rows: Dark, Light, Color, Special"
-- Add the attribution line below
 - Description: "Shake to dismiss it and see the full radial display" and FEATURES "Shake to toggle info overlay on/off" describe the old Shake default; Shake is still the default (2026-12-10); mention the new 1 min mode, which shows the overlay for a minute at launch and after each shake
 - Credits: "Prototype implementation by MathewReiss" becomes "Prototype implementation by Mathew Reiss" (one spelling everywhere)
 
@@ -119,7 +120,8 @@ Bigger overlay, more info, and a pace-aware ring.
 - Thicker outer ring on Pebble Round 2, and a thinner one on Pebble Time Round and the 144×168 Pebbles
 - In 1 min mode the info also shows for a minute when the face opens
 - Info icons redrawn to match the TallBoy watchface
-- The face opens with a launch: the ticks and ring fill, the tips run two extra laps, and the info circle grows in
+- The face opens with a launch: the ticks and ring fill, the tips run two extra laps, and the info circle grows in as they land
+- On the original Pebble the outer ring is on by default and shows sunrise & sunset
 - "08:04" or "8:04" for 12-hour time (hidden when the watch is set to 24-hour)
 - Four info lines by default, and two new combos: Day & date · temp, and Steps · pace
 - Battery level colors are on by default; Fire & Ice joins the presets
@@ -133,8 +135,8 @@ Bigger overlay, more info, and a pace-aware ring.
 - *(Proposed, same note.)* New colors: 32 presets in spectrum order, bolder and easier to read on every Pebble. The default is now green hours with cyan minutes; the original all-green look is the Classic preset
 - *(Proposed, same note.)* A new settings page, laid out like TallBoy's. A new "1 min" overlay mode: the full starburst at rest, and a shake shows the time and info lines for a minute (Shake stays the default)
 
-### Attribution (required before release)
-Air quality data is CAMS ENSEMBLE (Copernicus Atmosphere Monitoring Service), served by Open-Meteo. Add an acknowledgement of both to the store listing and README. Tracked as a release TODO in `PROJECT_CONTEXT.md`.
+### Attribution (added 2026-12-12)
+The credits above now acknowledge Open-Meteo and CAMS ENSEMBLE (Copernicus Atmosphere Monitoring Service), in the same words as TallBoy's listing (Sterling: "Go ahead n add the credit"). Keep the line in the shipped store copy; README says the same.
 
 ### Other pre-release items
 - `package.json` still says 2.3.0; set it to the release number

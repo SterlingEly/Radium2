@@ -53,7 +53,7 @@ Not yet released; not yet device-tested.
 - **Settings page** — laid out like TallBoy's, from a shared kit, in a radium-dial theme; Show reads On / Off / Shake / 1 min
 - **32 color presets and a new default** — four rows (Dark, Light, Color, Special) in spectrum order. The default is Radium: green hours, cyan minutes, white tips; the old all-green look is the Classic preset. Unlit tracks are kept at strong contrast from lit for e-paper
 - **"1 min" mode** — the full starburst at rest, the time and info lines for a minute after a shake (Shake stays the default)
-- **Launch** — the face opens unlit, the ticks and outer ring fill while the hour and minute tips run two extra laps, then the info circle grows in (4 s, timed by the clock, so the same on every watch)
+- **Launch** — the face opens unlit, the ticks and outer ring fill while the hour and minute tips run two extra laps, then the info circle grows in as they land (3.2 s, timed by the clock, so the same on every watch)
 - **Four info lines by default** — temperature, day and date, typical steps and steps (battery and the Bluetooth rune on the original Pebble)
 - **"08:04" or "8:04"** — 12-hour time with or without the leading zero (on by default); the choice is hidden when the watch is set to 24-hour
 - **Black-and-white 24h** — each two-hour slot is cut in two, one half per hour, as on color watches
@@ -61,7 +61,7 @@ Not yet released; not yet device-tested.
 - **Round-screen Quick View** — on round watches the face stays put and Quick View simply covers it
 - **Fixes** — large-overlay option on the Pebble Round 2, aplite settings page, Sunrise & Sunset ring fallback
 
-Air-quality data is CAMS ENSEMBLE data via Open-Meteo.
+Weather, UV and air quality data from Open-Meteo. Air quality data is CAMS ENSEMBLE (Copernicus Atmosphere Monitoring Service) via Open-Meteo.
 
 ---
 

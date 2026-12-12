@@ -115,14 +115,14 @@
 
 // Launch animation (see "LAUNCH ANIMATION"). Times in ms from the moment the face opens. Tuned with Sterling on
 // emulator previews, 2026-12-08: the ticks and the outer ring fill, the tips run two extra laps, everything lands
-// together 2.85 s in, and the info circle grows in after a short pause.
+// together 2.85 s in, and the info circle grows in the moment the last lap lands (Sterling, 2026-12-12: the info
+// should load right after the last lap; a pause after the laps read as a delay).
 #define LAUNCH_FRAME_MS   33       // ~30 frames a second
 #define LAUNCH_T_UNLIT    150      // the face shows unlit before anything moves
 #define LAUNCH_T_FILL     2700     // the whole motion, fill plus the extra laps, on one slow-fast-slow curve
 #define LAUNCH_LAPS       2        // extra laps the tips run past their fill before landing
-#define LAUNCH_T_HOLD     900      // the landed ring alone, before the info circle grows in
 #define LAUNCH_T_GROW     OVERLAY_T_POP   // the info circle growing in, the same as it does on a shake
-#define LAUNCH_T_TOTAL    (LAUNCH_T_UNLIT + LAUNCH_T_FILL + LAUNCH_T_HOLD + LAUNCH_T_GROW)
+#define LAUNCH_T_TOTAL    (LAUNCH_T_UNLIT + LAUNCH_T_FILL + LAUNCH_T_GROW)
 
 // Overlay sizes. The stored value 1 was called "large" through v2.3.1; it is now "medium" and
 // looks exactly the same, so existing saved settings keep working. The new Large is value 2.
@@ -199,8 +199,8 @@
 // #define DEBUG_ALIGN 1
 
 // Ring mode
-#define RING_STEPS_BATTERY  0   // right=battery, left=steps (default)
-#define RING_SOLAR          1   // right=day progress, left=night progress toward sunrise
+#define RING_STEPS_BATTERY  0   // right=battery, left=steps (the default, but on aplite)
+#define RING_SOLAR          1   // right=day progress, left=night progress toward sunrise (the default on aplite)
 
 static const char *s_short_days[] = {
   "SUN","MON","TUE","WED","THU","FRI","SAT"
@@ -286,12 +286,15 @@ static void prv_default_settings(void) {
   // since 2026-12-10 (Sterling: "1 min" reads as a bug if you don't know what's up); "1 min" was before.
   s_settings.OverlayMode = OVERLAY_SHAKE;
   s_settings.InvertBW    = false;
-#if defined(PBL_PLATFORM_APLITE)
-  s_settings.ShowRing    = false;  // aplite has no health service, ring less useful
-#else
   s_settings.ShowRing    = true;
-#endif
+#if defined(PBL_PLATFORM_APLITE)
+  // The Classic has no step counter, so its ring opens on sunrise & sunset (Sterling, 2026-12-12). Its other mode is
+  // called just "Battery" on the settings page; the steps half stays unlit there. (The ring was off by default on
+  // aplite before.) Until the phone has sent sun times, the ring draws battery (see solar_active in draw_layer).
+  s_settings.RingMode    = RING_SOLAR;
+#else
   s_settings.RingMode    = RING_STEPS_BATTERY;
+#endif
   // All four info lines on by default (Sterling, 2026-12-09: "That's how I want to release it as well as
   // visualize the full themes"), set to Sterling's own everyday layout: temperature on top, day and date under
   // it, then a typical day's steps by this time above today's steps, as on his own watch.
@@ -1561,7 +1564,7 @@ static void prv_hold_arm_safety(void) {
 // (steps, battery or daylight) start unlit and fill clockwise. The minute and hour tips keep going past their fill
 // for LAUNCH_LAPS extra laps, each as a lone lit tip running round the dial, and every part lands on the same frame.
 // On B&W the lone tip is white over unlit ticks and a dim gap over lit ones (see the tip colors in draw_layer).
-// After a short pause the info circle grows in from the centre, if the overlay mode shows it at launch.
+// As the tips land, the info circle grows in from the centre, if the overlay mode shows it at launch.
 //
 // One motion curve drives everything (smootherstep: slow, fast, slow), so the parts never change speed against
 // each other; each just covers its own distance in the same time. The battery and daylight arcs drain from full to
@@ -1651,8 +1654,8 @@ static void prv_launch_frame(LaunchFrame *lf) {
   if (x < 10000 && ph > hour_end * 1000) lf->hour_tip = ((ph + 500) / 1000 + hour_lap - 1) % hour_lap;
   lf->ring = e;
 
-  // Info circle: nothing until the landed ring has had its pause, then it grows in.
-  int g = s_launch_ms - LAUNCH_T_UNLIT - LAUNCH_T_FILL - LAUNCH_T_HOLD;
+  // Info circle: nothing until the tips have landed, then it grows in.
+  int g = s_launch_ms - LAUNCH_T_UNLIT - LAUNCH_T_FILL;
   lf->overlay = (g <= 0) ? 0 : (g >= LAUNCH_T_GROW ? 1000 : prv_ease_back_out(g * 1000 / LAUNCH_T_GROW));
 }
 
