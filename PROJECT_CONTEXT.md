@@ -498,7 +498,7 @@ Sterling's taste and reactions, dated:
 
 ## Current state and next steps (2026-12-03)
 
-> **Partly superseded (2026-12-09).** The current open list is "Known issues (2026-12-09)" below. Items here that have since been done are struck through with where they landed; the rest is kept as the 2026-12-03 record.
+> **Partly superseded (2026-12-09).** The current open list is "Known issues (2026-12-12)" below. Items here that have since been done are struck through with where they landed; the rest is kept as the 2026-12-03 record.
 
 Start here when continuing the face.
 
@@ -543,15 +543,15 @@ Start here when continuing the face.
 
 ---
 
-## Known issues (2026-12-09)
+## Known issues (2026-12-12)
 
-Brought current in the 2026-12-09 docs pass; review ids in brackets point to the review sections at the end of this file.
+Brought current in the 2026-12-09 docs pass and checked again in the 2026-12-12 cleanup pass (lint with `-Wshadow -Wunused-macros` on all seven platforms is clean; the only unused macros name settings values the phone sends); review ids in brackets point to the review sections at the end of this file.
 - **Not yet on a watch.** Everything on `master` since v2.3.1 runs in the emulator only, apart from the overlay and ring looks on a Pebble Round 2. The wrist test is deferred until the review rounds settle.
 - **After a notification, if the minute changed under it:** the time and info in the center slide in current, but the ticks and ring show the old minute until the slide ends (about half a second). Accepted trade-off of the 2026-12-09 fix (RAD-CD-18; see CHANGELOG).
 - **Aplite ring name** (RAD-CD-14, design): the ring picker offers "Steps & Battery" on aplite, which has no step data. Could read "Battery" there; not decided.
 - **Icon-line measuring** (2026-12-03 code pass): `DRAW_ICON_TEXT` measures in a 200 × 20 box while `prv_fit` uses 400 × 40. Works on device; watch it if an icon line ever measures 0 wide.
 - **Settings page keyboard focus** (shared kit, BG2-LUM-02): fixed in kit 4 (2026-12-09). Presets, swatches, fold rows and palette cells take Tab, Enter and Space, Escape closes the picker, and focus shows an outline. Checked by parsing the page only; not yet tried in a phone browser or screen reader.
-- **Release prep:** the store listing still needs the CAMS / Open-Meteo credit (README has it); `package.json` still says 2.3.0; aplite's app size against v2.4 has not been checked in CloudPebble.
+- **Release prep:** the store listing still needs the CAMS / Open-Meteo credit (README has it); `package.json` still says 2.3.0; aplite has 6,540 bytes of heap free in the local build (2026-12-12).
 
 ## Known Bugs / Known Traps
 
@@ -596,7 +596,7 @@ Brought current in the 2026-12-09 docs pass; review ids in brackets point to the
 - **CloudPebble build errors seen during development (spring 2026, from the build logs):** builds use `-Wall -Werror`, so a variable that is set but never used fails the build; `i18n_get_locale()` does not exist (use `i18n_get_system_locale()`); `measurement_system_get_units()` / `MeasurementSystemDistance` are not in the SDK; `INT_MIN` needs `#include <limits.h>`; `"%d\xB0F"` fails because the hex escape swallows the `F` (another reason weather strings are plain ASCII); static helpers and globals must be declared before first use (e.g. `prv_overlay_auto_hide`, `s_sunrise`). A gabbro linker warning about a LOAD segment with RWX permissions is harmless.
 - **`prv_isqrt`** must stay outside the `#ifdef DEBUG_FIELDS` block; `prv_slot_budget` uses it in release builds.
 - `package.json` `version` lags the live release; it is only a manifest value — bump it deliberately at release time
-- Aplite memory: v2.4 added ~14KB of C source; aplite's app-size limit has not been checked against it — watch the CloudPebble build output for aplite
+- Aplite memory: v2.4 added ~14KB of C source. The local build reports 6,540 bytes of heap free on aplite (2026-12-12, toolchain 0.1.19), so there is room; still watch the build output for aplite after any aplite-visible change
 - Sterling edits files directly too; always fetch the current SHA (and re-read the file if the commit log shows a newer commit) before pushing
 
 ---
@@ -679,6 +679,8 @@ Before shipping any new version:
 ---
 
 ## Last Updated
+
+2026-12-12 (Claude) - Cleanup pass: lint with `-Wshadow -Wunused-macros` on all seven platforms is clean, so no code change; known issues checked and dated, aplite heap recorded (6,540 bytes free). Docs only.
 
 2026-12-09 (Claude) - Docs pass at Sterling's request: "Known issues (2026-12-09)" added and superseded notes marked; message-key count, health snippet and ring directions corrected; Sunrise & Sunset as the one name for the sun ring; settings note under Show; settings kit v3. Earlier the same day: B&W 24h split slots, unsent-settings retry, honest "--" health, and the current time after a notification. No version bump; emulator only.
 
