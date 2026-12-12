@@ -109,6 +109,10 @@
 #define OVERLAY_AUTO_HIDE_MS  60000
 #define HOLD_SAFETY_MS        1500     // longest the face keeps its last frame once it starts coming back (see "HOLD THE LAST FRAME")
 
+// The info circle grows in (with a slight overshoot) and shrinks away on a shake, and grows in at the end of the
+// launch, all in this time. 250 ms read as a pop; Sterling asked for a smidge slower, the same both ways (Dec 12).
+#define OVERLAY_T_POP     350
+
 // Launch animation (see "LAUNCH ANIMATION"). Times in ms from the moment the face opens. Tuned with Sterling on
 // emulator previews, 2026-12-08: the ticks and the outer ring fill, the tips run two extra laps, everything lands
 // together 2.85 s in, and the info circle grows in after a short pause.
@@ -117,7 +121,7 @@
 #define LAUNCH_T_FILL     2700     // the whole motion, fill plus the extra laps, on one slow-fast-slow curve
 #define LAUNCH_LAPS       2        // extra laps the tips run past their fill before landing
 #define LAUNCH_T_HOLD     900      // the landed ring alone, before the info circle grows in
-#define LAUNCH_T_GROW     250      // the info circle growing in (with a slight overshoot)
+#define LAUNCH_T_GROW     OVERLAY_T_POP   // the info circle growing in, the same as it does on a shake
 #define LAUNCH_T_TOTAL    (LAUNCH_T_UNLIT + LAUNCH_T_FILL + LAUNCH_T_HOLD + LAUNCH_T_GROW)
 
 // Overlay sizes. The stored value 1 was called "large" through v2.3.1; it is now "medium" and
@@ -1606,13 +1610,32 @@ static int prv_ease_back_out(int x) {
   return 1000 + 27 * ((u * u / 1000) * u / 1000) / 10 + 17 * (u * u / 1000) / 10;   // 1 + 2.7u^3 + 1.7u^2
 }
 
+// ---- Info circle pop: growing in and shrinking away on a shake ------------------------------------------------
+// A shake (or the 1-minute timeout) no longer pops the circle on or off in one frame. It grows in exactly as it does
+// at the end of the launch, through the same iris, and shrinks away through it at the same pace, both over
+// OVERLAY_T_POP. The circle counts as shown (s_show_overlay) until it has shrunk away. Like the launch, each frame
+// is placed by the real time since the pop started, so a slow draw drops a frame instead of stretching the pop.
+static int       s_pop_dir   = 0;       // +1 growing in, -1 shrinking away, 0 no pop running
+static int       s_pop_ms    = 0;       // ms since the pop started, as of the last frame
+static time_t    s_pop_sec0  = 0;       // when the pop started (seconds and ms)
+static uint16_t  s_pop_ms0   = 0;
+static AppTimer *s_pop_timer = NULL;
+
+// The circle's size during a pop, per mille of its full radius. Growing in uses the launch's ease-out with a slight
+// overshoot. Shrinking away uses the slow-fast-slow curve instead: the grow run backwards would sit nearly full for
+// most of the time and then vanish in the last tenth of a second, which reads as a snap, not the same pace.
+static int prv_pop_scale(void) {
+  int x = s_pop_ms >= OVERLAY_T_POP ? 1000 : s_pop_ms * 1000 / OVERLAY_T_POP;
+  return s_pop_dir > 0 ? prv_ease_back_out(x) : 1000 - prv_ease_smoother(x * 10);
+}
+
 static void prv_launch_frame(LaunchFrame *lf) {
   int min_end  = s_minute;                     // where each fill lands: the real time
   int hour_end = prv_hour_units_now();
   int hour_lap = clock_is_24h_style() ? 24 : 12;   // hour units in one lap of the dial
 
   lf->minutes = min_end;  lf->hour_units = hour_end;  lf->min_tip = lf->hour_tip = -1;
-  lf->ring = 1000;  lf->overlay = 1000;
+  lf->ring = 1000;  lf->overlay = (s_pop_dir != 0) ? prv_pop_scale() : 1000;   // mid-pop, the circle's size
   if (!s_launch_on) return;                    // the finished face
 
   // Motion: one curve over LAUNCH_T_FILL. Each tip travels its fill plus LAUNCH_LAPS laps, in 1/1000 units.
@@ -1745,6 +1768,41 @@ static void prv_launch_start(void) {
 static void prv_launch_stop(void) {
   if (s_launch_timer) { app_timer_cancel(s_launch_timer); s_launch_timer = NULL; }
   s_launch_on = false;
+  prv_iris_free();
+}
+
+// Advances a pop (see "Info circle pop"): records the time since it started, redraws, and schedules the next frame
+// until it's over. A finished shrink hides the circle.
+static void prv_pop_step(void *unused) {
+  s_pop_timer = NULL;
+  time_t sec;  uint16_t ms;
+  time_ms(&sec, &ms);
+  s_pop_ms = (int)(sec - s_pop_sec0) * 1000 + (int)ms - (int)s_pop_ms0;
+  if (s_pop_ms >= OVERLAY_T_POP) {
+    if (s_pop_dir < 0) s_show_overlay = false;   // shrunk away: the plain face from here on
+    s_pop_dir = 0;
+    prv_iris_free();
+  } else {
+    s_pop_timer = app_timer_register(LAUNCH_FRAME_MS, prv_pop_step, NULL);
+  }
+  layer_mark_dirty(s_canvas_layer);
+}
+
+// Starts the circle growing in (dir +1) or shrinking away (dir -1). The circle shows from the first frame of either.
+static void prv_pop_start(int dir) {
+  if (s_pop_timer) app_timer_cancel(s_pop_timer);
+  time_ms(&s_pop_sec0, &s_pop_ms0);
+  s_pop_ms = 0;
+  s_pop_dir = dir;
+  s_show_overlay = true;
+  s_pop_timer = app_timer_register(LAUNCH_FRAME_MS, prv_pop_step, NULL);
+  layer_mark_dirty(s_canvas_layer);
+}
+
+// Ends any pop at once, leaving s_show_overlay as the caller sets it (a settings change).
+static void prv_pop_stop(void) {
+  if (s_pop_timer) { app_timer_cancel(s_pop_timer); s_pop_timer = NULL; }
+  s_pop_dir = 0;
   prv_iris_free();
 }
 
@@ -2134,7 +2192,8 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   }
 
   int overlay_r = xl ? OVERLAY_LARGE_R : (large ? OVERLAY_MEDIUM_R : OVERLAY_SMALL_R);
-  // During the launch the info circle waits, then grows in through the iris (see "LAUNCH ANIMATION").
+  // During the launch the info circle waits, then grows in through the iris (see "LAUNCH ANIMATION"); a shake grows
+  // it in or shrinks it away the same way (see "Info circle pop").
   bool overlay_on = prv_overlay_visible() && lf.overlay > 0;
   if (overlay_on && lf.overlay != 1000) {
     int R = overlay_r + overlay_r / 8;                       // room for the overshoot
@@ -2690,6 +2749,7 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     settings_changed = true;
     s_settings.OverlayMode = (int)t->value->int32;
     if (s_overlay_timer) { app_timer_cancel(s_overlay_timer); s_overlay_timer = NULL; }
+    prv_pop_stop();   // a new mode shows or hides the circle at once
     if (s_settings.OverlayMode == OVERLAY_AUTO) {
       s_show_overlay  = true;
       s_overlay_timer = app_timer_register(OVERLAY_AUTO_HIDE_MS, prv_overlay_auto_hide, NULL);
@@ -2761,21 +2821,19 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
 
 static void prv_overlay_auto_hide(void *context) {
   s_overlay_timer = NULL;
-  s_show_overlay  = false;
-  layer_mark_dirty(s_canvas_layer);
+  if (s_show_overlay) prv_pop_start(-1);   // shrinks away (see "Info circle pop")
 }
 
 // Shake (wrist flick): toggles the overlay in Shake mode, or shows it for OVERLAY_AUTO_HIDE_MS in the 1-minute mode.
 static void accel_tap_handler(AccelAxisType axis, int32_t direction) {
   if (s_launch_on) return;   // raising the wrist during the launch shouldn't toggle the overlay
+  if (s_pop_dir != 0) return;  // nor mid-pop: a second flick within OVERLAY_T_POP is the same gesture
   if (s_settings.OverlayMode == OVERLAY_SHAKE) {
-    s_show_overlay = !s_show_overlay;
-    layer_mark_dirty(s_canvas_layer);
+    prv_pop_start(s_show_overlay ? -1 : +1);   // shrinks away if shown, else grows in
   } else if (s_settings.OverlayMode == OVERLAY_AUTO) {
     if (s_overlay_timer) { app_timer_cancel(s_overlay_timer); }
-    s_show_overlay  = true;
+    if (!s_show_overlay) prv_pop_start(+1);    // grows in; if already shown, the minute just starts over
     s_overlay_timer = app_timer_register(OVERLAY_AUTO_HIDE_MS, prv_overlay_auto_hide, NULL);
-    layer_mark_dirty(s_canvas_layer);
   }
 }
 
@@ -2887,6 +2945,7 @@ static void init(void) {
 
 static void deinit(void) {
   prv_launch_stop();
+  prv_pop_stop();
   if (s_overlay_timer) { app_timer_cancel(s_overlay_timer); s_overlay_timer = NULL; }
   if (s_hold_safety)   { app_timer_cancel(s_hold_safety);   s_hold_safety   = NULL; }
   app_focus_service_unsubscribe();

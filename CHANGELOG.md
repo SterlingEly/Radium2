@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### The info circle grows in and shrinks away (2026-12-12; built 7/7, emulator only)
+- **A shake no longer pops the info circle on or off in one frame.** It grows in through the iris, as it does at the end of the launch, and shrinks away through the iris at the same pace. Sterling: "The radium info appear could be a smidge slower too, and disappear the same". Both now take 350 ms (`OVERLAY_T_POP`; the launch's grow was 250 ms), so the launch is 4.1 s in all. The 1-minute mode grows in on a shake and shrinks away when its minute is up. A second shake during a pop is ignored; a settings change shows or hides the circle at once. Where the heap can't spare the iris buffer (aplite at times), the circle shows whole once it has grown and vanishes as its shrink starts.
+
 ### AGENTS.md for coding agents (2026-12-12; docs only)
 - New `AGENTS.md`: a short entry point for AI coding agents, following the open AGENTS.md convention. It points to `PROJECT_CONTEXT.md`, the build and test commands and the store listings, and states the working rules. No code change.
 
