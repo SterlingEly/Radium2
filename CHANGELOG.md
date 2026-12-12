@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### AGENTS.md for coding agents (2026-12-12; docs only)
+- New `AGENTS.md`: a short entry point for AI coding agents, following the open AGENTS.md convention. It points to `PROJECT_CONTEXT.md`, the build and test commands and the store listings, and states the working rules. No code change.
+
 ### Launch laps on black and white watches (2026-12-11; built, emulator only)
 - **The two extra laps now show on aplite, diorite and flint.** They always ran, but the lone tip that shows them was drawn on color screens only, so the B&W dial filled and then sat still until it landed. Sterling asked for "a tip like the others but force it to be same color as the rest of the lit bars": B&W now has tips in the lit color, so the finished face is unchanged, and during the laps the lone tip runs as a dark gray gap where it crosses lit ticks (white on white wouldn't show) and as white over unlit ones.
 
