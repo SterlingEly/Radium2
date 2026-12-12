@@ -7,9 +7,9 @@
 
 ## v2.4 (unreleased)
 
-### The info circle follows the last lap, and the Classic's ring shows sun times (2026-12-12; built 7/7, emulator only)
+### The info circle follows the last lap, and the Classic's ring shows sun times when on (2026-12-12; built 7/7, emulator only)
 - **The info circle grows in the moment the launch's last lap lands**, with no pause, at Sterling's word: Radium "should load the [info] right after last lap is completed". It waited 0.9 s before; the launch now takes 3.2 s. When the display mode hides the info at launch, the face simply stays in art mode. `LAUNCH_T_HOLD` is gone.
-- **The Classic (aplite) shows the outer ring by default, in Sunrise & Sunset mode** (Sterling: "Default to the sunrise/sunset mode"). Its other ring mode was already called just "Battery" on the settings page; the steps half stays unlit there. The ring was off by default on aplite. Until the phone has sent sun times, the ring shows battery. Saved settings keep their ring choice.
+- **The Classic (aplite) keeps the outer ring hidden by default, and turned on it opens in Sunrise & Sunset mode** (Sterling: "Default to the sunrise/sunset mode", then "maybe just hide ring by default for classic too"). Its other ring mode was already called just "Battery" on the settings page; the steps half stays unlit there. Until the phone has sent sun times, the ring shows battery. Saved settings keep their ring choice.
 - **Weather and air quality credit** in the store listing and README: "Weather, UV and air quality data from Open-Meteo. Air quality data is CAMS ENSEMBLE (Copernicus Atmosphere Monitoring Service) via Open-Meteo." (Sterling: "Go ahead n add the credit".)
 
 ### The info circle grows in and shrinks away (2026-12-12; built 7/7, emulator only)

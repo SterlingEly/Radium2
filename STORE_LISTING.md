@@ -121,7 +121,7 @@ Bigger overlay, more info, and a pace-aware ring.
 - In 1 min mode the info also shows for a minute when the face opens
 - Info icons redrawn to match the TallBoy watchface
 - The face opens with a launch: the ticks and ring fill, the tips run two extra laps, and the info circle grows in as they land
-- On the original Pebble the outer ring is on by default and shows sunrise & sunset
+- On the original Pebble the outer ring is hidden by default; turned on, it shows sunrise & sunset
 - "08:04" or "8:04" for 12-hour time (hidden when the watch is set to 24-hour)
 - Four info lines by default, and two new combos: Day & date · temp, and Steps · pace
 - Battery level colors are on by default; Fire & Ice joins the presets

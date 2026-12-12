@@ -200,7 +200,7 @@
 
 // Ring mode
 #define RING_STEPS_BATTERY  0   // right=battery, left=steps (the default, but on aplite)
-#define RING_SOLAR          1   // right=day progress, left=night progress toward sunrise (the default on aplite)
+#define RING_SOLAR          1   // right=day progress, left=night progress toward sunrise (aplite's default, ring off)
 
 static const char *s_short_days[] = {
   "SUN","MON","TUE","WED","THU","FRI","SAT"
@@ -286,13 +286,15 @@ static void prv_default_settings(void) {
   // since 2026-12-10 (Sterling: "1 min" reads as a bug if you don't know what's up); "1 min" was before.
   s_settings.OverlayMode = OVERLAY_SHAKE;
   s_settings.InvertBW    = false;
-  s_settings.ShowRing    = true;
 #if defined(PBL_PLATFORM_APLITE)
-  // The Classic has no step counter, so its ring opens on sunrise & sunset (Sterling, 2026-12-12). Its other mode is
-  // called just "Battery" on the settings page; the steps half stays unlit there. (The ring was off by default on
-  // aplite before.) Until the phone has sent sun times, the ring draws battery (see solar_active in draw_layer).
+  // The Classic hides the outer ring by default, so its tick art reaches the screen edge (Sterling, 2026-12-12: "maybe
+  // just hide ring by default for classic too"). Shown, it opens on sunrise & sunset, since the Classic has no step
+  // counter; its other mode is called just "Battery" on the settings page and the steps half stays unlit there. Until
+  // the phone has sent sun times, the ring draws battery (see solar_active in draw_layer).
+  s_settings.ShowRing    = false;
   s_settings.RingMode    = RING_SOLAR;
 #else
+  s_settings.ShowRing    = true;
   s_settings.RingMode    = RING_STEPS_BATTERY;
 #endif
   // All four info lines on by default (Sterling, 2026-12-09: "That's how I want to release it as well as
