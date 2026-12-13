@@ -85,11 +85,16 @@ module.exports = {
 
     // ----------------------------------------------------------------
     // INFO LINES: four lines, outer top, inner top, inner bottom, outer bottom. Combos only fit the inner two.
-    // Units: temperature defaults to °F (as before v2.4); distance follows the phone's language (miles for US English,
-    // km otherwise), which matches the watch's own default from its locale. Distance is hidden without Health.
+    // Units: temperature defaults to °F (as before v2.4); distance, until it is saved, follows the phone's language
+    // (miles for US English, km otherwise). That is only a guess at the watch's own default, which comes from the
+    // watch's locale, and the two can differ (a phone in en-GB, a watch in en_US). So an unsaved, untouched distance
+    // choice is left out of the save and the watch keeps its own (round 2 review, 2026-12-13: AR2-RAD-06).
+    // Distance is hidden without Health.
     // ----------------------------------------------------------------
     var lang = '';
     try { lang = (navigator.language || '').toLowerCase(); } catch (e) {}
+    var distGuess = (lang && lang !== 'en-us') ? 1 : 0;
+    var distUnsaved = saved('DistUnit', undefined) === undefined;
     // Four lines by default (2026-12-09, Sterling's everyday layout): temperature, day and date, typical steps
     // by now, today's steps. Aplite has no step counter, so it takes battery and the Bluetooth rune instead.
     // IDs as in main.c FIELD_*; keep in step with prv_default_settings().
@@ -104,7 +109,7 @@ module.exports = {
       + (isAplite ? ''
           : K.caption('Distance')
             + K.radios('dunit', [{ label: 'Miles', value: 0 }, { label: 'Kilometers', value: 1 }],
-                       saved('DistUnit', (lang && lang !== 'en-us') ? 1 : 0)));
+                       saved('DistUnit', distGuess)));
 
     // ----------------------------------------------------------------
     // PRESETS and COLORS (color watches). Colors live in the page's COLORS map as '#rrggbb' and are sent as
@@ -202,7 +207,10 @@ module.exports = {
     // Page script: color data, the mixed swatches, presets, and save. Keys sent on save are the AppMessage keys in
     // package.json; index.js forwards the object to the watch unchanged.
     var script = 'var IS_COLOR=' + isColorWatch + ',SAVED_INVERT=' + (saved('InvertBW', 0) ? 1 : 0)
-      + ',SAVED_LZERO=' + (saved('LeadingZero', 1) ? 1 : 0) + ';'
+      + ',SAVED_LZERO=' + (saved('LeadingZero', 1) ? 1 : 0)
+      // The distance radio's starting value when it shows only the phone-language guess, else -1 (see INFO LINES).
+      + ',DIST_GUESS=' + (distUnsaved ? distGuess : -1) + ',DIST_TOUCHED=0;'
+      + 'document.addEventListener("change",function(e){if(e.target&&e.target.name==="dunit")DIST_TOUCHED=1;});'
       + 'var PRESETS=' + JSON.stringify(presets) + ';'
       + 'COLORS=' + JSON.stringify(colors) + ';'
       + 'CASCADE={LitAll:["LitHourColor","LitMinuteColor","LitBatteryColor","LitStepsColor","HourTipColor","MinuteTipColor"],'
@@ -240,7 +248,7 @@ module.exports = {
       +   'TempUnit:rad("tunit"),DistUnit:rad("dunit"),LeadingZero:document.querySelector(\'input[name="lzero"]\')?rad("lzero"):SAVED_LZERO,BtBuzz:tog("BtBuzz")};'
       // Colors go too on black & white watches (the watch ignores them there), except the two that only exist in color.
       +   'for(var k in c)s[k]=K.int(c[k]);'
-      +   'if(!document.querySelector(\'input[name="dunit"]\'))delete s.DistUnit;'
+      +   'if(!document.querySelector(\'input[name="dunit"]\')||(!DIST_TOUCHED&&s.DistUnit===DIST_GUESS))delete s.DistUnit;'
       // A switch the page didn't draw (pace options on aplite, pace color on black & white) would read as 0 and turn
       // the watch's own value off; leave it out instead so the watch keeps what it has.
       +   'if(!document.getElementById("PaceColor"))delete s.PaceColor;'

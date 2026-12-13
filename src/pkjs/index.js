@@ -104,19 +104,26 @@ function addAqi(msg, data) {
 
 // The last place the phone reported, kept so a failed location request (no fix indoors, location briefly off)
 // still brings weather and sun times for where the watch most likely is, instead of nothing. Only latitude and
-// longitude are kept, on the phone, rounded to about 1 km, which is all the forecast needs.
+// longitude are kept, on the phone, rounded to about 1 km, which is all the forecast needs, with the time of the
+// fix. A fix older than LAST_POS_MAX_AGE_MS is not used: after a trip, the old place's weather would arrive as if
+// current, so it is better to send nothing and let the watch's readings age out (round 2 review, 2026-12-13: same
+// as TallBoy's TB-LUM2-02). A position saved before then has no time and is not used.
 var LAST_POS_KEY = 'radium2_last_position';
+var LAST_POS_MAX_AGE_MS = 3 * 60 * 60 * 1000;   // the watch's own limit for a weather reading (ENV_MAX_AGE)
 
 function saveLastPosition(lat, lon) {
   try {
-    localStorage.setItem(LAST_POS_KEY, JSON.stringify({ lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 }));
+    localStorage.setItem(LAST_POS_KEY, JSON.stringify({ lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100,
+                                                        at: Date.now() }));
   } catch (e) { /* storage full or unavailable: the next fix tries again */ }
 }
 
 function loadLastPosition() {
   var p = null;
   try { p = JSON.parse(localStorage.getItem(LAST_POS_KEY) || 'null'); } catch (e) { return null; }
-  return (p && isNumber(p.lat) && isNumber(p.lon)) ? p : null;
+  if (!p || !isNumber(p.lat) || !isNumber(p.lon) || !isNumber(p.at)) return null;
+  var age = Date.now() - p.at;
+  return (age >= 0 && age < LAST_POS_MAX_AGE_MS) ? p : null;
 }
 
 function fetchEnvironment() {
@@ -162,6 +169,7 @@ function fetchEnvironmentAt(lat, lon) {
     if (!Object.keys(msg).length) return;
     Pebble.sendAppMessage(msg, function() {
       console.log('Environment sent: ' + JSON.stringify(msg));
+      saveLastSent(msg);
     }, function(e) {
       console.log('Environment send error: ' + sendErrorText(e));
     });
@@ -187,31 +195,50 @@ function fetchEnvironmentAt(lat, lon) {
 // ============================================================
 // SETTINGS DELIVERY
 // ============================================================
-// A Save stores the settings on the phone straight away, but the watch only gets them if it is connected and
-// accepts the message. Until it does, 'radium2_settings_pending' stays set, and the settings are sent again when
-// the face next starts with the phone connected ('ready') and at each 30-minute refresh. Before this (RAD-LUM-01,
-// fixed 2026-12-09), a Save made while the watch was away was kept by the page but never reached the watch.
-// TallBoy and Bar Graph do the same job by sending their settings on every 'ready'.
-var PENDING_KEY = 'radium2_settings_pending';
-
+// The saved settings go to the watch after every Save and again each time the face starts with the phone connected
+// ('ready'), as TallBoy and Bar Graph do. The watch writes only what changed (prv_persist_if_changed in main.c), so
+// an unchanged resend costs no flash write, and a watch whose settings an update reset gets them back by itself
+// (open item 7, round 2 review, 2026-12-13). Until then a 'pending' flag resent only a Save the watch had missed;
+// an older send's success could clear the flag for a newer Save that failed (RAD-LUM2-01).
 function sendSettings(settings) {
   Pebble.sendAppMessage(settings, function() {
-    try { localStorage.removeItem(PENDING_KEY); } catch (e) {}
     console.log('Settings sent successfully');
   }, function(err) {
-    console.log('Error sending settings (will retry): ' + sendErrorText(err));
+    console.log('Error sending settings (sent again at the next start): ' + sendErrorText(err));
   });
 }
 
-// Sends the saved settings if the last Save hasn't reached the watch yet. True if it sent them.
-function sendPendingSettings() {
-  var pending = null;
-  try { pending = localStorage.getItem(PENDING_KEY); } catch (e) {}
-  if (!pending) return false;
-  var saved = loadSaved();
-  if (!saved) return false;
-  sendSettings(saved);
-  return true;
+// The last environment message the watch took, and when. The face starts often (back from the timeline, the menu
+// or an app, after a settings save), and each start used to run a location fix and both requests even when the
+// last refresh was minutes old (round 2 review, 2026-12-13: RAD-LUM2-03). Now a start within REFRESH_MS of the
+// last refresh sends that same message again instead, from the phone's memory: UV and AQI, which the watch keeps
+// only in memory, come back at once (RAD-CDU-02), and the next real refresh comes REFRESH_MS after the last one.
+// The watch stamps a reading when it arrives, so a resent one can look up to REFRESH_MS newer than it is; that
+// stays well inside its three-hour limit, and the watch doesn't write an unchanged reading to flash.
+var REFRESH_MS = 30 * 60 * 1000;
+var LAST_SENT_KEY = 'radium2_last_environment';
+
+function saveLastSent(msg) {
+  try { localStorage.setItem(LAST_SENT_KEY, JSON.stringify({ at: Date.now(), msg: msg })); } catch (e) {}
+}
+
+// The last sent message and its time, or null when there is none, it can't be read, or it is REFRESH_MS old.
+function loadRecentSent() {
+  var last = null;
+  try { last = JSON.parse(localStorage.getItem(LAST_SENT_KEY) || 'null'); } catch (e) { return null; }
+  if (!last || !isNumber(last.at) || !last.msg || typeof last.msg !== 'object') return null;
+  var age = Date.now() - last.at;
+  return (age >= 0 && age < REFRESH_MS) ? last : null;
+}
+
+// At a start: refresh now if the last refresh is due, else resend it and refresh when it falls due; then every
+// REFRESH_MS from there.
+function startEnvironment() {
+  var recent = loadRecentSent();
+  function every() { fetchEnvironment(); setInterval(fetchEnvironment, REFRESH_MS); }
+  if (!recent) { every(); return; }
+  Pebble.sendAppMessage(recent.msg, function() {}, function(e) { console.log('Environment resend error: ' + sendErrorText(e)); });
+  setTimeout(every, REFRESH_MS - (Date.now() - recent.at));
 }
 
 // ============================================================
@@ -219,13 +246,13 @@ function sendPendingSettings() {
 // ============================================================
 Pebble.addEventListener('ready', function() {
   console.log('PebbleKit JS ready');
-  // First, so a Save made while the watch was away lands before the weather. Any message makes the watch report its
-  // clock style once (prv_report_clock_style in main.c); with no settings to send, a bare Clock24h asks for it, since
-  // the weather that follows may never come (no location, no network). The watch reads nothing from that key.
-  if (!sendPendingSettings()) Pebble.sendAppMessage({ Clock24h: 0 }, function() {}, function() {});
-  fetchEnvironment();
-  // Refresh weather + solar + UV + AQI every 30 minutes, and retry any settings that haven't landed yet
-  setInterval(function() { sendPendingSettings(); fetchEnvironment(); }, 30 * 60 * 1000);
+  // First, before the weather (see SETTINGS DELIVERY). Any message makes the watch report its clock style once
+  // (prv_report_clock_style in main.c); with no saved settings, a bare Clock24h asks for it, since the weather that
+  // follows may never come (no location, no network). The watch reads nothing from that key.
+  var saved = loadSaved();
+  if (saved) sendSettings(saved);
+  else Pebble.sendAppMessage({ Clock24h: 0 }, function() {}, function() {});
+  startEnvironment();   // weather, solar, UV and AQI now or from the last refresh, then every 30 minutes
 });
 
 // True for a plain settings object. JSON.parse also returns null, numbers,
@@ -311,7 +338,6 @@ Pebble.addEventListener('webviewclosed', function(e) {
     try { settings = JSON.parse(decodeURIComponent(e.response)); } catch (err) { return; }
     if (!isSettingsObject(settings)) return;
     localStorage.setItem('radium2_settings', JSON.stringify(settings));
-    localStorage.setItem(PENDING_KEY, '1');   // cleared once the watch accepts them (see SETTINGS DELIVERY)
     sendSettings(settings);
   }
 });

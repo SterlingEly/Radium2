@@ -321,8 +321,23 @@ static void prv_default_settings(void) {
 #endif
 }
 
+// Writes a persisted blob only when it differs from what is already stored. The phone resends every setting
+// each time the face starts (open item 7, round 2 review, 2026-12-13), so an unchanged launch must cost no flash
+// write. A blob that can't be read back at full size (missing, or an older, shorter version) is written.
+// RadiumSettings is the largest blob saved this way; the others are a few bytes.
+static void prv_persist_if_changed(uint32_t key, const void *data, int size) {
+  uint8_t stored[sizeof(RadiumSettings)];
+  if (size <= (int)sizeof(stored) && persist_read_data(key, stored, size) == size) {
+    const uint8_t *now = data;
+    int i = 0;
+    while (i < size && now[i] == stored[i]) i++;   // the SDK has no memcmp
+    if (i == size) return;                         // nothing changed
+  }
+  persist_write_data(key, data, size);
+}
+
 static void prv_save_settings(void) {
-  persist_write_data(SETTINGS_KEY, &s_settings, sizeof(s_settings));
+  prv_persist_if_changed(SETTINGS_KEY, &s_settings, sizeof(s_settings));
 }
 
 static void prv_load_settings(void) {
@@ -373,7 +388,7 @@ static GColor prv_batt_level_color(int pct, bool light_bg) {
 #endif
 
 static void prv_save_pace(void) {
-  persist_write_data(PACE_KEY, &s_pace, sizeof(s_pace));
+  prv_persist_if_changed(PACE_KEY, &s_pace, sizeof(s_pace));
 }
 
 static void prv_load_pace(void) {
@@ -421,7 +436,7 @@ static int prv_old_field(int field, bool *temp_c) {
 }
 
 static void prv_save_info(void) {
-  persist_write_data(INFO_KEY, &s_info, sizeof(s_info));
+  prv_persist_if_changed(INFO_KEY, &s_info, sizeof(s_info));
 }
 
 // Call after prv_load_settings(). Converts pre-v2.4 line fields once.
@@ -518,9 +533,11 @@ static void prv_overlay_auto_hide(void *context);
 // ============================================================
 typedef struct { time_t sunrise; time_t sunset; time_t sunrise_tomorrow; } SolarCache;
 
+// The phone sends the sun times with every 30-minute refresh, but they change about once a day, so most
+// deliveries match the stored copy and write nothing (round 2 review: RAD-LUM2-02 / AR2-RAD-02).
 static void prv_save_solar(void) {
   SolarCache c = { s_sunrise, s_sunset, s_sunrise_tomorrow };
-  persist_write_data(SOLAR_KEY, &c, sizeof(c));
+  prv_persist_if_changed(SOLAR_KEY, &c, sizeof(c));
 }
 
 static void prv_load_solar(void) {
@@ -539,12 +556,21 @@ static void prv_load_solar(void) {
 // WEATHER CACHE  (persisted at WEATHER_KEY, separate from settings)
 // ============================================================
 // The last reading and when it arrived, so a relaunch (a notification, a trip through the menu, a settings save)
-// shows the temperature again at once instead of "--" until the phone's next fetch. It still ages out after
-// ENV_MAX_AGE from when it first arrived, relaunch or not.
+// shows the temperature again at once instead of "--" until the phone's next fetch. After a relaunch it ages out
+// ENV_MAX_AGE after the stored stamp (see prv_save_weather), and the phone sends a fresh reading on every launch.
 typedef struct { int16_t temp_f; int16_t temp_c; int16_t code; time_t ts; } WeatherCache;
 
+// Each reading arrives with a new receive time, so the blob differs every 30 minutes even when the weather
+// doesn't. It is written when the reading itself changed, or when the stored stamp is more than
+// WEATHER_RESAVE_S old, so the cache still outlives a relaunch with most of ENV_MAX_AGE left: about a dozen
+// writes a day instead of one per delivery (round 2 review, 2026-12-13: TB-CDU-06 / RAD-LUM2-02).
+#define WEATHER_RESAVE_S (2 * 3600)
 static void prv_save_weather(void) {
   WeatherCache c = { (int16_t)s_weather_temp_f, (int16_t)s_weather_temp_c, (int16_t)s_weather_code, s_weather_ts };
+  WeatherCache old;
+  if (persist_read_data(WEATHER_KEY, &old, sizeof(old)) == (int)sizeof(old) &&
+      old.temp_f == c.temp_f && old.temp_c == c.temp_c && old.code == c.code &&
+      c.ts - old.ts < WEATHER_RESAVE_S) return;
   persist_write_data(WEATHER_KEY, &c, sizeof(c));
 }
 
@@ -1668,6 +1694,7 @@ static void prv_launch_frame(LaunchFrame *lf) {
 // bit on black-and-white screens) for the square around the circle, held only while the circle grows. If the heap
 // can't spare it, the circle simply appears whole once grown.
 static uint8_t *s_iris_buf = NULL;
+static int      s_iris_buf_R = 0;   // the radius s_iris_buf was sized for; a larger iris needs a new buffer
 static int      s_iris_cx, s_iris_cy, s_iris_R, s_iris_r;
 static GRect    s_iris_clip;                   // only pixels inside this are put back (keeps the ring strips clean)
 static bool     s_iris_saved = false;
@@ -1675,6 +1702,7 @@ static bool     s_iris_saved = false;
 static void prv_iris_free(void) {
   free(s_iris_buf);
   s_iris_buf = NULL;
+  s_iris_buf_R = 0;
 }
 
 static int prv_iris_px(GBitmapFormat fmt, const GBitmapDataRowInfo *row, int x) {
@@ -1682,8 +1710,11 @@ static int prv_iris_px(GBitmapFormat fmt, const GBitmapDataRowInfo *row, int x) 
 }
 
 // Allocates the save buffer for an iris of radius R. False if it can't (or the screen format is unknown).
+// A buffer made for a smaller radius is freed first: the overlay size can change mid-pop, and saving a larger
+// iris into the old buffer overran it (round 2 review, 2026-12-13: AR2-RAD-01).
 static bool prv_iris_alloc(GContext *ctx, int R) {
-  if (s_iris_buf) return true;
+  if (s_iris_buf && R <= s_iris_buf_R) return true;
+  prv_iris_free();
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return false;
   GBitmapFormat fmt = gbitmap_get_format(fb);
@@ -1693,6 +1724,7 @@ static bool prv_iris_alloc(GContext *ctx, int R) {
             : (fmt == GBitmapFormat8Bit || fmt == GBitmapFormat8BitCircular) ? side * side : 0;
   if (bytes == 0 || (int)heap_bytes_free() < bytes + 4096) return false;   // keep a margin for the rest of the face
   s_iris_buf = malloc(bytes);
+  if (s_iris_buf) s_iris_buf_R = R;
   return s_iris_buf != NULL;
 }
 
@@ -2576,6 +2608,17 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 // EVENT HANDLERS
 // ============================================================
 #if defined(PBL_HEALTH)
+// The local midnight that ends the day starting at local midnight `start`: 24 hours on, or 23 or 25 on the days
+// the clocks change. Steps 24 hours on, then to the nearest local midnight by the wall clock there.
+// localtime's struct is shared, so nothing here may hold one across this call.
+static time_t s_typical_day_start = 0;   // the day s_steps_typical_day was read for
+static time_t prv_day_end(time_t start) {
+  time_t t = start + SECONDS_PER_DAY;
+  struct tm *tm = localtime(&t);
+  int into = tm->tm_hour * SECONDS_PER_HOUR + tm->tm_min * 60 + tm->tm_sec;   // seconds past local midnight
+  return into < 12 * SECONDS_PER_HOUR ? t - into : t + (SECONDS_PER_DAY - into);
+}
+
 // Read steps, distance, calories, typical steps and sleep from the health service.
 // Called once per minute from tick_handler.
 static void update_steps_health(void) {
@@ -2607,13 +2650,18 @@ static void update_steps_health(void) {
                                        HealthServiceTimeScopeWeekly)
     : -1;
 
-  // A typical full day: the same weekday average over the whole of today (midnight to midnight).
-  mask = health_service_metric_averaged_accessible(HealthMetricStepCount, start, start + SECONDS_PER_DAY,
-                                                   HealthServiceTimeScopeWeekly);
-  s_steps_typical_day = (mask & HealthServiceAccessibilityMaskAvailable)
-    ? (int)health_service_sum_averaged(HealthMetricStepCount, start, start + SECONDS_PER_DAY,
-                                       HealthServiceTimeScopeWeekly)
-    : -1;
+  // A typical full day: the same weekday average over the whole of today, midnight to midnight. It is an average
+  // of past weeks, so it holds all day: read once a day (and again until Health has it) instead of every minute
+  // (round 2 review, 2026-12-13: RAD-LUM2-03). prv_day_end gives the right end on the 23- and 25-hour days when
+  // the clocks change (RAD-CDU-03).
+  if (start != s_typical_day_start || s_steps_typical_day < 0) {
+    time_t end = prv_day_end(start);
+    mask = health_service_metric_averaged_accessible(HealthMetricStepCount, start, end, HealthServiceTimeScopeWeekly);
+    s_steps_typical_day = (mask & HealthServiceAccessibilityMaskAvailable)
+      ? (int)health_service_sum_averaged(HealthMetricStepCount, start, end, HealthServiceTimeScopeWeekly)
+      : -1;
+    s_typical_day_start = start;
+  }
 
   // Sleep since 6pm yesterday (wide window catches late sleepers).
   time_t sleep_start = start - (6 * SECONDS_PER_HOUR);
@@ -2749,8 +2797,10 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if (t) { s_settings.Line4Field      = (int)t->value->int32; settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_StepGoal);
   if (t) { s_settings.StepGoal        = (int)t->value->int32; settings_changed = true; }
+  // The phone resends every setting at each launch (open item 7), so a mode or size is acted on only when it
+  // really changed: a resent, unchanged mode must not cut the launch's info circle short.
   t = dict_find(iter, MESSAGE_KEY_OverlayMode);
-  if (t) {
+  if (t && (int)t->value->int32 != s_settings.OverlayMode) {
     settings_changed = true;
     s_settings.OverlayMode = (int)t->value->int32;
     if (s_overlay_timer) { app_timer_cancel(s_overlay_timer); s_overlay_timer = NULL; }
@@ -2762,8 +2812,12 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
       s_show_overlay = (s_settings.OverlayMode != OVERLAY_OFF);
     }
   }
+  // A new size mid-pop restarts nothing: the circle just shows at its new size (prv_iris_alloc also resizes its
+  // buffer; round 2 review, AR2-RAD-01).
   t = dict_find(iter, MESSAGE_KEY_OverlaySize);
-  if (t) { s_settings.OverlaySize = (int)t->value->int32; settings_changed = true; }
+  if (t && (int)t->value->int32 != s_settings.OverlaySize) {
+    s_settings.OverlaySize = (int)t->value->int32; settings_changed = true; prv_pop_stop();
+  }
   t = dict_find(iter, MESSAGE_KEY_InvertBW);
   if (t) { s_settings.InvertBW    = (t->value->int32 == 1); settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_ShowRing);
@@ -2805,6 +2859,11 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if (t) { s_sunset           = (time_t)t->value->int32; solar_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_SunriseTomorrow);
   if (t) { s_sunrise_tomorrow = (time_t)t->value->int32; solar_changed = true; }
+  // The ring uses the three times as one set. A new pair can come without tomorrow's sunrise (the forecast left
+  // it out); keeping the old one could put it before the new sunset, and the ring then fell back to its
+  // low-battery look while the sun times showed (round 2 review, 2026-12-13: RAD-LUM2-06). Tomorrow's sunrise is
+  // then taken as today's plus a day: it moves a minute or two a day, too little to see on the ring.
+  if (solar_changed && s_sunrise_tomorrow <= s_sunset) s_sunrise_tomorrow = s_sunrise + SECONDS_PER_DAY;
   if (solar_changed) prv_save_solar();
   // Weather: a reading always carries its temperature, so its arrival stamps the time and saves the cache.
   bool weather_changed = false;
@@ -2940,7 +2999,7 @@ static void init(void) {
   });
   s_bt_connected = connection_service_peek_pebble_app_connection();
   app_message_register_inbox_received(inbox_received);
-  app_message_open(768, 64);   // inbox fits a full settings message (41 keys at most, about 450 bytes as integers) plus margin; the outbox only carries the clock style (prv_report_clock_style)
+  app_message_open(768, 64);   // inbox fits a full settings message (44 keys at most, about 490 bytes as integers) plus margin; the outbox only carries the clock style (prv_report_clock_style)
 
   prv_launch_start();          // the face builds itself (see "LAUNCH ANIMATION")
 #ifdef DEBUG_MEASURE

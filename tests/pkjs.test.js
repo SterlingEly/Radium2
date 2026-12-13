@@ -10,20 +10,21 @@
 //     page never opened);
 //   * odd replies from the page never throw, save or send;
 //   * a normal save is stored and sent unchanged;
-//   * a save the watch doesn't take is sent again on the next 'ready', and only until it lands;
+//   * the saved settings are sent again on every 'ready' (a missed save or a reset heals by itself);
 //   * settings saved by a pre-v2.4 page get the v2.4 info line IDs and a TempUnit.
 //   * the weather/AQI fetch, with canned API replies: missing values are left out
 //     rather than sent as 0, real zeroes go through, and failed replies send nothing.
 //   * a request that times out counts as failed, so the other reply is still sent;
 //   * sunrise/sunset come as Unix seconds (timeformat=unixtime) and are sent only as a coherent set;
-//   * a send error with an odd shape is logged without throwing.
+//   * a send error with an odd shape is logged without throwing;
+//   * a start soon after a refresh resends it instead of fetching, and an old last position is not used.
 // ============================================================
 var assert = require('assert');
 var fs = require('fs');
 var path = require('path');
 var vm = require('vm');
 
-// stored: the saved settings ('radium2_settings'). extra: any other keys to start with, e.g. a pending flag.
+// stored: the saved settings ('radium2_settings'). extra: any other keys to start with.
 // h.ack decides whether the fake watch accepts each message (true by default).
 function load(stored, extra) {
   var h = { handlers: {}, sent: [], saved: [], opened: [], ack: true, store: Object.assign({}, extra || {}) };
@@ -85,19 +86,22 @@ var again = load(h.saved[0]);
 again.handlers.showConfiguration();
 assert.deepStrictEqual(JSON.parse(JSON.stringify(again.opened[0].settings)), settings);
 
-// 3b. A save the watch doesn't take (away or busy) stays pending: it is sent again when the face next starts
-//     with the phone connected, and once the watch accepts it nothing more is resent (RAD-LUM-01).
+// 3b. Every start with the phone connected resends the saved settings (open item 7, 2026-12-13), so a Save the
+//     watch didn't take (away or busy) lands at the next start, and so does a reset after an update. The watch
+//     writes only what changed. With nothing saved, the start sends only the clock-style ask.
 var away = load(null);
 away.ack = false;
 away.handlers.webviewclosed({ response: encodeURIComponent(JSON.stringify(settings)) });
-assert.strictEqual(away.store.radium2_settings_pending, '1', 'pending after a refused send');
-var back = load(away.store.radium2_settings, { radium2_settings_pending: '1' });
+assert.strictEqual(away.store.radium2_settings_pending, undefined, 'no pending flag any more');
+var back = load(away.store.radium2_settings);
 back.handlers.ready();
 assert.deepStrictEqual(back.sent[0], settings, 'resent on ready');
-assert.strictEqual(back.store.radium2_settings_pending, undefined, 'cleared once accepted');
 var later = load(back.store.radium2_settings);
 later.handlers.ready();
-assert.deepStrictEqual(later.sent, [{ Clock24h: 0 }], 'nothing resent once delivered, only the clock-style ask');
+assert.deepStrictEqual(later.sent[0], settings, 'resent on every ready');
+var fresh = load(null);
+fresh.handlers.ready();
+assert.deepStrictEqual(fresh.sent, [{ Clock24h: 0 }], 'nothing saved: only the clock-style ask');
 
 // 3c. The watch's clock style (2026-12-11): it reaches the page as null until the watch reports it, then as the
 //     reported value, so the page can hide the 12-hour leading-zero choice on a 24-hour watch.
@@ -111,8 +115,6 @@ clk.handlers.appmessage({ payload: { Clock24h: 0 } });
 clk.handlers.appmessage({ payload: { WeatherTempF: 70 } });   // other keys leave it alone
 clk.handlers.showConfiguration();
 assert.strictEqual(clk.opened[2].clock24h, false, '12-hour after the watch says so');
-// A save the watch takes straight away leaves nothing pending.
-assert.strictEqual(h.store.radium2_settings_pending, undefined);
 
 // 4. Settings saved before v2.4 (no TempUnit): the info line IDs are converted the same way the watch
 //    converts its copy, and "Temp (C)" (old 6) turns on Celsius. Other keys are untouched.
@@ -210,6 +212,58 @@ var sandboxErr = { handlers: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/pkjs/index.js'), 'utf8'), sb);
   sandboxErr.handlers.webviewclosed({ response: encodeURIComponent(JSON.stringify({ TempUnit: 0 })) });
   assert.strictEqual(sendFails.length, 4);
+})();
+
+// 7. A start soon after a refresh resends it instead of fetching, and an old last position is not used
+//    (round 2 review, 2026-12-13: RAD-LUM2-03, RAD-CDU-02, and TallBoy's TB-LUM2-02).
+(function () {
+  // One start ('ready') with the given phone storage and location behavior. Timers are recorded, never run.
+  function start(store, geo) {
+    var r = { sent: [], urls: [], timers: [], handlers: {} };
+    function XHR() {}
+    XHR.prototype.open = function (m, url) { this.url = url; r.urls.push(url); };
+    XHR.prototype.send = function () {
+      this.status = 200;
+      this.responseText = JSON.stringify(this.url.indexOf('air-quality') >= 0 ? { current: { us_aqi: 9 } } : { current: { uv_index: 4 } });
+      this.onload();
+    };
+    var sb = {
+      console: { log: function () {} },
+      setTimeout: function (fn, ms) { r.timers.push(ms); }, setInterval: function (fn, ms) { r.timers.push(ms); },
+      navigator: { geolocation: { getCurrentPosition: geo || function (ok) { ok({ coords: { latitude: 1, longitude: 2 } }); } } },
+      XMLHttpRequest: XHR, require: function () { return {}; },
+      localStorage: { getItem: function (k) { return (k in store) ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); } },
+      Pebble: {
+        addEventListener: function (name, fn) { r.handlers[name] = fn; },
+        sendAppMessage: function (m, ok) { r.sent.push(JSON.parse(JSON.stringify(m))); if (ok) ok(); }
+      }
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/pkjs/index.js'), 'utf8'), sb);
+    r.handlers.ready();
+    return r;
+  }
+  var store = {};
+  var r = start(store);                       // nothing remembered: fetch, send, remember
+  assert.strictEqual(r.urls.length, 2);
+  assert.deepStrictEqual(r.sent[r.sent.length - 1], { UvIndex: 4, AqiIndex: 9 });
+  var last = JSON.parse(store.radium2_last_environment);
+  last.at -= 10 * 60 * 1000; store.radium2_last_environment = JSON.stringify(last);
+  r = start(store);                           // ten minutes on: resent, no fetch, next refresh in about 20 minutes
+  assert.strictEqual(r.urls.length, 0);
+  assert.deepStrictEqual(r.sent[r.sent.length - 1], { UvIndex: 4, AqiIndex: 9 });
+  assert.ok(r.timers.length === 1 && r.timers[0] > 19 * 60 * 1000 && r.timers[0] <= 20 * 60 * 1000);
+  last.at -= 30 * 60 * 1000; store.radium2_last_environment = JSON.stringify(last);
+  r = start(store);                           // forty minutes on: a fresh fetch
+  assert.strictEqual(r.urls.length, 2);
+  // A failed fix with a four-hour-old position, or one saved before positions carried a time: nothing fetched.
+  [{ lat: 40.71, lon: -74.01, at: Date.now() - 4 * 3600 * 1000 }, { lat: 40.71, lon: -74.01 }].forEach(function (pos) {
+    var r2 = start({ radium2_last_position: JSON.stringify(pos) }, function (ok, fail) { fail({ message: 'no fix' }); });
+    assert.strictEqual(r2.urls.length, 0);
+  });
+  // A recent one is used.
+  var r3 = start({ radium2_last_position: JSON.stringify({ lat: 40.71, lon: -74.01, at: Date.now() - 60000 }) },
+                 function (ok, fail) { fail({ message: 'no fix' }); });
+  assert.ok(r3.urls.length === 2 && r3.urls[0].indexOf('latitude=40.71') >= 0);
 })();
 
 console.log('Radium 2 pkjs tests passed');

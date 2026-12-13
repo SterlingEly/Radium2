@@ -104,7 +104,7 @@ Sterling increments the version number **only on official store releases.** Ever
 
 | Version | SETTINGS_KEY | Summary |
 |---------|-------------|---------|
-| v2.4 (unreleased; includes the 2026-10-14 "v2.5" overlay pass) | 8 | Three overlay sizes (60/70/90 radii; Large default on gabbro), TallBoy icon set, bold Small Leco only (Medium/Large regular), UV/AQI/pace/typical/light-left/sleep lines, pace color + marker (default on) + marker color, optional battery ring color override (default off), gabbro ring 8 / gap 6, Quick View on round, gabbro option, aplite/solar fixes |
+| v2.4 (unreleased; includes the 2026-10-14 "v2.5" overlay pass) | 8 | Three overlay sizes (60/70/90 radii; Large default on gabbro), TallBoy icon set, bold Small Leco only (Medium/Large regular), UV/AQI/pace/typical/light-left/sleep lines, pace color + marker (default on) + marker color, optional battery ring color override (on by default since 2026-12-09), gabbro ring 8 / gap 6, Quick View on round, gabbro option, aplite/solar fixes |
 | v2.3.1 | 8 | HR API fix, large overlay config fix (emery), health polling consolidation |
 | v2.3 | 8 | Solar ring, BT disconnect indicator, HR field, solar info lines |
 | v2.2 | 7 | Four configurable info lines, live weather, distance, calories, preset overhaul |
@@ -155,7 +155,7 @@ tests/
 | `src/pkjs/index.js` | Phone side. Every 30 min: location, then Open-Meteo forecast (temp, weather code, UV, sunrise/sunset today and tomorrow) and air-quality (US AQI), sent as one AppMessage. Opens the config page and relays its result to the watch; keeps a copy in localStorage. Damaged saved settings or an odd page reply fall back safely (tested by `tests/pkjs.test.js`). |
 | `src/pkjs/settings_kit.js` | The settings kit shared with TallBoy, Bar Graph 2 and Monogram (identical copies; version 2): the info-line catalog and `infoSelect`, page building blocks (sections, radios, toggles, color rows, the color tree), the 32 shared presets (`THEMES`, `THEME_ROWS`), `page()` and `dataUrl()`. Change it in one face and copy it to the others. |
 | `src/pkjs/config.js` | Builds the config page as a `data:` URL on the settings kit: the kit's 32 presets in four rows, a 64-color picker with cascading group swatches, grouped info-line pickers shared with TallBoy (combos on the inner lines only; options the watch can't show are left out), temperature and distance units, overlay mode/size, ring mode, pace and battery options, step goal. Sections shown depend on the platform string from index.js. |
-| `package.json` | Manifest: UUID, 41 message keys, 7 target platforms, Health/Location/Internet permissions. `version` lags the store (2.3.0 vs live 2.3.1). |
+| `package.json` | Manifest: UUID, 44 message keys, 7 target platforms, Health/Location/Internet permissions. `version` lags the store (2.3.0 vs live 2.3.1). |
 | `wscript` | Standard SDK build script (CloudPebble generates its own). |
 | `assets/banner.py`, `assets/banner_mockup.py` | Scripts that render the store banner and mockup images (not part of the build). |
 
@@ -389,7 +389,9 @@ The settings page and README call it the Sunrise & Sunset ring; `solar` in ident
 #define FIELD_STEPS_DIST     31   // combo
 #define FIELD_CAL_HEART      32   // combo
 #define FIELD_CAL_SPLIT      33   // combo: "420 + 1500cal"
-#define FIELD_ID_COUNT       34
+#define FIELD_DAY_DATE_TEMP  34   // combo: day & date · temperature (2026-12-10)
+#define FIELD_STEPS_PACE     35   // combo: steps · pace (2026-12-10)
+#define FIELD_ID_COUNT       36
 
 #define RING_STEPS_BATTERY   0
 #define RING_SOLAR           1
@@ -425,9 +427,9 @@ typedef struct {
 
 Default info lines (`prv_default_settings()` and `lineDefaults` in `config.js`): temperature, day and date, typical steps by now, steps (Sterling's everyday layout, from his own watch); aplite, having no step counter, takes battery and the Bluetooth rune on lines 3 and 4. All four since 2026-12-09 (Sterling: "That's how I want to release it as well as visualize the full themes"); before, only day (line 2) and date (line 3).
 
-### Message keys (41 total in `package.json`)
+### Message keys (44 total in `package.json`)
 
-The original 33 (colors, fields, `StepGoal`, `OverlayMode`, `OverlaySize`, `InvertBW`, `ShowRing`, `WeatherTempF/C`, `WeatherCode`, `RingMode`, `SunriseTime`, `SunsetTime`, `SunriseTomorrow`) plus, appended in v2.4: `UvIndex`, `AqiIndex`, `PaceColor`, `PaceMarker`, `PaceMarkerColor`, `BattColorOverride`, `TempUnit`, `DistUnit`. New keys were appended so existing key numbering is unchanged.
+The original 33 (colors, fields, `StepGoal`, `OverlayMode`, `OverlaySize`, `InvertBW`, `ShowRing`, `WeatherTempF/C`, `WeatherCode`, `RingMode`, `SunriseTime`, `SunsetTime`, `SunriseTomorrow`) plus, appended in v2.4: `UvIndex`, `AqiIndex`, `PaceColor`, `PaceMarker`, `PaceMarkerColor`, `BattColorOverride`, `TempUnit`, `DistUnit`, then `LeadingZero`, `BtBuzz` and `Clock24h` (2026-12-10 and 11). New keys were appended so existing key numbering is unchanged.
 
 ### Preset system (32 presets, 4 × 8; narrowed from 40 on 2026-12-04)
 
@@ -630,7 +632,7 @@ Before shipping any new version:
 3. HR shows a live BPM (not `--`) on emery
 4. UV and AQI lines show values after the phone connects, and read `--` after 3 hours without an update
 5. Pace: with *Color steps by pace* on, the steps arc color tracks pace; fill length still matches steps ÷ goal; the marker sits at typical ÷ goal in the chosen marker color; both disappear cleanly with no history or in solar mode
-6. Battery ring override: off by default; when on, ring colors follow ≤20/≤50/else on a dark theme and on a light theme (darker lit color), only the lit arc changes (the track keeps the theme's dim color), and the info-line battery text is unchanged
+6. Battery ring override: on by default since 2026-12-09; when on, ring colors follow ≤20/≤50/else on a dark theme and on a light theme (darker lit color), only the lit arc changes (the track keeps the theme's dim color), and the info-line battery text is unchanged
 7. Solar ring transitions at sunrise/sunset; selecting Sunrise & Sunset before any data arrives shows a normal steps ring
 8. Config page saves and restores all settings across watchface restart; aplite shows the B&W section
 9. BT disconnect indicator appears on phone disconnect
