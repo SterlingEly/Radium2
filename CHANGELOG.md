@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Install from the phone (2026-12-21; build check, docs)
+- **`wscript` now stops the build if the manifest has no `resources` block.** The Pebble app on iPhone refuses such a `.pbw` with "error side loading app" (Bar Graph hit it; an empty block fixed it). PROJECT_CONTEXT notes how to install a `.pbw` straight from the phone.
+
 ### Settings resent at every start, saved only when changed; round 2 fixes (2026-12-13; built 7/7, emulator only, JS tests pass; launches cleanly on gabbro, basalt and aplite)
 - **The phone now sends the saved settings each time the face starts**, as TallBoy and Bar Graph do, and the watch writes a settings blob only when its bytes really changed. A watch whose settings an update reset gets them back on its own, and an unchanged start costs no flash write (open item 7: Arlo, Lumen and Claude Duet all picked this). The old pending flag is gone, and with it a race where an older send's success cleared the flag for a newer Save that had failed (RAD-LUM2-01, RAD-CDU-04).
 - **Fewer flash writes.** The sun times are written only when they change (about once a day, was every 30 minutes; RAD-LUM2-02, AR2-RAD-02). The weather cache is written when the reading changes or its stored stamp is over two hours old, about a dozen writes a day instead of one per delivery; after a relaunch it ages out from that stamp, and the phone sends a fresh reading on every start anyway.
