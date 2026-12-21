@@ -27,6 +27,16 @@ The design originated around 2015 (Sterling Ely). First implemented by Mathew Re
 | Next public version | **v2.4** — unreleased work is on `master` (below) |
 | GitHub releases | v2.1, v2.2, v2.3, v2.3.1 (v2.3.1 release created 2026-09-28 on commit `91eda9f`) |
 
+### Versions and test builds (Sterling's rule, 2026-12-21)
+
+- **Public version** changes only when Sterling puts a new version in the store. The store has v2.3.1 (checked by Sterling 2026-12-21), so the next release is **2.4** (Sterling may skip to 2.5 given how much changed; his call).
+- **Internal version** is the development checkpoint and moves with the work (commits), so it runs ahead of the public number. Both are tracked and both can be referred to. Internal is now **v2.6** (2026-12-21; it was v2.5 (the 2026-10-14 overlay-pass label in main.c) before the December work was counted).
+- **Test builds** handed over for watch testing are numbered per face, starting at 1, and named `Radium 2 - v2.4 - int v2.6 - build N - <commit>.pbw`. Add a row here for every build handed over.
+
+| Build | Date | Public / internal | Commit | Notes |
+|---|---|---|---|---|
+| 1 | 2026-12-21 | v2.4 / v2.6 | `a7b7cd2` | First build installed on the watch from the phone. |
+
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
 
