@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Lighter launch frames on round watches (2026-12-22; internal v2.13)
+- **Each tick is now drawn once per frame.** Lit ticks and hour slots used to be drawn on top of their unlit versions, so late in the hour a frame drew up to about 120 minute ticks instead of 60. That cost changed with the time shown, which fits what Sterling saw: "the radium intro was also a bit choppy, but that varies based on time". The face is pixel-for-pixel the same (checked on the Round 2 emulator at 18:33).
+
 ### Lighter info circle frames (2026-12-22; internal v2.12)
 - **Each frame of the info circle growing in or shrinking away is much cheaper to draw.** The face under the circle used to be saved and put back one pixel at a time, with a distance test on every pixel: about 41,000 pixels twice a frame for the Large circle that the Round 2 uses by default. Now each row is copied in at most two pieces. Same pixels on screen (checked against the old code on 20,000 random cases). Sterling, on the wrist: the Radium animations on the Round 2 felt "a bit choppier".
 

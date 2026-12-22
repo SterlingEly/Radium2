@@ -2177,8 +2177,11 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     // Same angles as rect, drawn with graphics_fill_radial into tick_rect (inset by the ring), so ticks are true
     // radial bands of thickness tick_thick. Minute i sits at 3 + 2i + 5*(i/5) degrees: 1-degree ticks 2 degrees
     // apart, with the 5-degree pad between groups.
+    // Unlit ticks first, then lit ones, each tick drawn once: a lit tick used to be drawn over an unlit one, up to
+    // 120 radial fills a frame late in the hour, which made the launch laps uneven on the Round 2 (Sterling,
+    // 2026-12-22: "the radium intro was also a bit choppy, but that varies based on time").
     graphics_context_set_fill_color(ctx, col_dmin);
-    for (int i = 0; i < 60; i++) {
+    for (int i = lf.minutes; i < 60; i++) {
       int a = 3 + 2*i + 5*(i/5);
       graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
                            DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 1));
@@ -2209,8 +2212,10 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       int hour_tip_slot = is_24h ? hour_tip / 2 : hour_tip;
 #endif
 
+      // Unlit slots only: a filled slot is drawn whole in the lit color below (both halves in 24h mode, whose
+      // middle cut is drawn in the background color either way).
       graphics_context_set_fill_color(ctx, col_dhour);
-      for (int h2 = 0; h2 < 12; h2++) {
+      for (int h2 = filled_slots; h2 < 12; h2++) {
         int a = 183 + 15*h2;
         graphics_fill_radial(ctx, tick_rect, GOvalScaleModeFitCircle, tick_thick,
                              DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(a + 9));
