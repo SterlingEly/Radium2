@@ -38,7 +38,7 @@ The design originated around 2015 (Sterling Ely). First implemented by Mathew Re
 | 1 | 2026-12-21 | v2.4 / v2.6 | `a7b7cd2` | First build installed on the watch from the phone. |
 | 2 | 2026-12-22 | v2.4 / v2.7 | `a20279b` | Settings kit 8: presets four across, color tree with +/- boxes on the left and group lines. |
 | 3 | 2026-12-22 | v2.4 / v2.8 | `ece30b4` | Leading zero is one switch; info line picker headings keep only the leading rule. |
-| 4 | 2026-12-22 | v2.4 / v2.9 | (this commit) | Time section (Leading zero) moved down, just above Alerts. |
+| 4 | 2026-12-22 | v2.4 / v2.9 | `81f2d9e` | Time section (Leading zero) moved down, just above Alerts. |
 
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
