@@ -107,6 +107,14 @@ Drafted 2026-10-24 from `CHANGELOG.md` ("v2.4 unreleased"). Built for all seven 
 - FEATURES: add the new info fields and pace features listed below
 - Description and FEATURES: "40 color presets" becomes "32 color presets"; "in five rows: Dark, Dark+, Light, Color, Special" becomes "in four rows: Dark, Light, Color, Special"
 - Description: "Shake to dismiss it and see the full radial display" and FEATURES "Shake to toggle info overlay on/off" describe the old Shake default; Shake is still the default (2026-12-10); mention the new 1 min mode, which shows the overlay for a minute at launch and after each shake
+- Add a PERMISSIONS block above PLATFORMS, so people see what each permission the phone app asks for is used for (the app itself has no place for a note per permission; Sterling, 2026-12-22, asked for one):
+
+```
+PERMISSIONS (what each one is for):
+- Health: steps, distance, calories, heart rate and sleep for the info lines and the pace ring. Read on the watch.
+- Location: finds your weather, UV, air quality, sunrise and sunset. Only a rounded position (about 1 km) goes to Open-Meteo, about every 30 minutes.
+- Internet: reaches only Open-Meteo, for weather and air quality. No account, no ads, no tracking.
+```
 - Credits: "Prototype implementation by MathewReiss" becomes "Prototype implementation by Mathew Reiss" (one spelling everywhere)
 
 ### Draft release notes

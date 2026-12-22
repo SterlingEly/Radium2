@@ -100,6 +100,16 @@ The settings page calls these On, Off, Shake and 1 min (before v2.4: Always On, 
 
 ---
 
+## Permissions
+
+The Pebble phone app asks for these when the face is installed. It has no place for a note on each, so this is what they are for:
+
+- **Health:** steps, distance, calories, heart rate and sleep for the info lines and the pace ring. Read on the watch.
+- **Location:** weather, UV, air quality, sunrise and sunset. Only a position rounded to two decimals (about 1 km) is sent to Open-Meteo, about every 30 minutes.
+- **Internet:** Open-Meteo only (`api.open-meteo.com` and `air-quality-api.open-meteo.com`), declared that narrowly in the manifest. No account, ads or tracking.
+
+---
+
 ## Platforms
 
 | Platform | Watch | Screen | Notes |

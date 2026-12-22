@@ -143,6 +143,10 @@ function fetchEnvironment() {
 
 // Fetch the forecast (temperature, weather, UV, sun times) and air quality for one place and send what came back.
 function fetchEnvironmentAt(lat, lon) {
+  // Send Open-Meteo only a rounded position: two decimals is about a kilometre, plenty for the weather, UV,
+  // air quality and sun times, and it keeps the exact spot on the phone (it was the exact fix before 2026-12-22).
+  lat = Math.round(lat * 100) / 100;
+  lon = Math.round(lon * 100) / 100;
   var msg = {};
 
   var forecastUrl = 'https://api.open-meteo.com/v1/forecast'
