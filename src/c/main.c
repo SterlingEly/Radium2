@@ -1710,6 +1710,14 @@ static int prv_iris_px(GBitmapFormat fmt, const GBitmapDataRowInfo *row, int x) 
   return (fmt == GBitmapFormat1Bit) ? (row->data[x >> 3] >> (x & 7)) & 1 : row->data[x];
 }
 
+// The whole-number square root of n (n >= 0), found by stepping from a nearby guess: from one row of a circle to
+// the next it moves by only a few, so this costs a few steps instead of counting up from 0.
+static int prv_isqrt_near(int n, int w) {
+  while (w > 0 && w * w > n) w--;
+  while ((w + 1) * (w + 1) <= n) w++;
+  return w;
+}
+
 // Allocates the save buffer for an iris of radius R. False if it can't (or the screen format is unknown).
 // A buffer made for a smaller radius is freed first: the overlay size can change mid-pop, and saving a larger
 // iris into the old buffer overran it (round 2 review, 2026-12-13: AR2-RAD-01).
@@ -1736,10 +1744,19 @@ static void prv_iris_save(GContext *ctx, int cx, int cy, int R, int r, GRect cli
   GBitmapFormat fmt = gbitmap_get_format(fb);
   GRect b = gbitmap_get_bounds(fb);
   int side = 2 * R + 1;
-  memset(s_iris_buf, 0, (fmt == GBitmapFormat1Bit) ? (side * side + 7) / 8 : side * side);
+  if (fmt == GBitmapFormat1Bit) memset(s_iris_buf, 0, (side * side + 7) / 8);
   for (int y = cy - R; y <= cy + R; y++) {
     if (y < 0 || y >= b.size.h) continue;
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
+    if (fmt != GBitmapFormat1Bit) {
+      // Color: copy the row's part of the square in one go (a test per pixel made each pop frame slow on the
+      // Round 2, whose Large circle saves about 41,000 pixels a frame; Sterling, 2026-12-22: "choppier").
+      // Only pixels on the screen are saved, and the restore reads back only those.
+      int x0 = cx - R > row.min_x ? cx - R : row.min_x;
+      int x1 = cx + R < row.max_x ? cx + R : row.max_x;
+      if (x1 >= x0) memcpy(&s_iris_buf[(y - cy + R) * side + (x0 - cx + R)], &row.data[x0], x1 - x0 + 1);
+      continue;
+    }
     for (int x = cx - R; x <= cx + R; x++) {
       if (x < row.min_x || x > row.max_x) continue;
       int i = (y - cy + R) * side + (x - cx + R);
@@ -1761,10 +1778,31 @@ static void prv_iris_restore(GContext *ctx) {
   GRect b = gbitmap_get_bounds(fb);
   int cx = s_iris_cx, cy = s_iris_cy, R = s_iris_R, r = s_iris_r, side = 2 * R + 1;
   GRect c = s_iris_clip;
+  int wo = 0, wi = 0;   // this row's outer and inner half-widths, carried from row to row (they change by little)
   for (int y = cy - R; y <= cy + R; y++) {
     if (y < 0 || y >= b.size.h || y < c.origin.y || y >= c.origin.y + c.size.h) continue;
     GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
     int dy = y - cy;
+    if (fmt != GBitmapFormat1Bit) {
+      // Color: the pixels to put back on this row are the two spans with r*r < dx*dx + dy*dy <= R*R, that is
+      // wi < |dx| <= wo, where wo and wi are the whole-number square roots of R*R - dy*dy and r*r - dy*dy
+      // (wi = -1 when the row misses the disc). Each span goes back with one copy, the same pixels the test per
+      // pixel put back, at a fraction of the cost.
+      wo = prv_isqrt_near(R * R - dy * dy, wo);
+      int in2 = r * r - dy * dy;
+      wi = (in2 >= 0) ? prv_isqrt_near(in2, wi < 0 ? 0 : wi) : -1;
+      int lo = row.min_x > c.origin.x ? row.min_x : c.origin.x;
+      int hi = c.origin.x + c.size.w - 1;
+      if (row.max_x < hi) hi = row.max_x;
+      for (int k = 0; k < 2; k++) {
+        int x0 = k == 0 ? cx - wo     : cx + wi + 1;
+        int x1 = k == 0 ? cx - wi - 1 : cx + wo;
+        if (x0 < lo) x0 = lo;
+        if (x1 > hi) x1 = hi;
+        if (x1 >= x0) memcpy(&row.data[x0], &s_iris_buf[(y - cy + R) * side + (x0 - cx + R)], x1 - x0 + 1);
+      }
+      continue;
+    }
     for (int x = cx - R; x <= cx + R; x++) {
       if (x < row.min_x || x > row.max_x || x < c.origin.x || x >= c.origin.x + c.size.w) continue;
       int dx = x - cx, d2 = dx * dx + dy * dy;

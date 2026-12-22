@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Lighter info circle frames (2026-12-22; internal v2.12)
+- **Each frame of the info circle growing in or shrinking away is much cheaper to draw.** The face under the circle used to be saved and put back one pixel at a time, with a distance test on every pixel: about 41,000 pixels twice a frame for the Large circle that the Round 2 uses by default. Now each row is copied in at most two pieces. Same pixels on screen (checked against the old code on 20,000 random cases). Sterling, on the wrist: the Radium animations on the Round 2 felt "a bit choppier".
+
 ### Slower info pop (2026-12-22; internal v2.11)
 - **The info circle now grows in and shrinks away over 0.4 s** (was 0.35 s), on a shake and at the end of the launch. Sterling, from the wrist: "Radium info pop could be slower… maybe .4?" The launch now ends 3.25 s in.
 
