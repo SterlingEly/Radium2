@@ -195,7 +195,6 @@ module.exports = {
     // The page.
     // ----------------------------------------------------------------
     var body = K.header('Radium', '2')
-      + (clock24h === true ? '' : K.section('Time', time))   // 12-hour only (Sterling, 2026-12-11: "Hide it")
       + K.section('Info Display', infoDisplay)
       + K.section('Info Lines', infoLines, 'info-lines')
       + (isColorWatch
@@ -203,6 +202,10 @@ module.exports = {
           : K.section('Display', K.caption('Theme') + K.radios('inv', [{ label: 'White on black', value: 0 }, { label: 'Black on white', value: 1 }], saved('InvertBW', 0) ? 1 : 0)))
       + K.section('Outer Ring', outerRing)
       + (isAplite ? '' : K.section('Health', K.slider('StepGoal', 'Daily step goal', 1000, 30000, 500, saved('StepGoal', 10000)), 'health'))
+      // Time sits low in the menu (Sterling, 2026-12-22: "let's move it lower in the menu"): it holds
+      // only the leading zero switch, which most people set once. 12-hour watches only
+      // (Sterling, 2026-12-11: "Hide it" on 24-hour watches).
+      + (clock24h === true ? '' : K.section('Time', time))
       + K.section('Alerts', alerts);
 
     // Page script: color data, the mixed swatches, presets, and save. Keys sent on save are the AppMessage keys in
