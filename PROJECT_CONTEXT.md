@@ -42,7 +42,7 @@ The design originated around 2015 (Sterling Ely). First implemented by Mathew Re
 | 5 | 2026-12-22 | v2.4 / v2.10 | `fd9d335` | Open-Meteo gets a rounded position (about 1 km); permissions explained in the listing and README. |
 | 6 | 2026-12-22 | v2.4 / v2.11 | `2486cbf` | Info pop 0.4 s (was 0.35 s). |
 | 7 | 2026-12-22 | v2.4 / v2.12 | `3b55b69` | Info circle frames copy whole rows instead of single pixels (smoother pop on Round 2). |
-| 8 | 2026-12-22 | v2.4 / v2.13 | (this commit) | Round: each tick drawn once a frame (lighter launch laps; same pixels). |
+| 8 | 2026-12-22 | v2.4 / v2.13 | `f0c0a34` | Round: each tick drawn once a frame (lighter launch laps; same pixels). |
 
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
