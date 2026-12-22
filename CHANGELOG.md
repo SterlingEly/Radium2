@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Slower info pop (2026-12-22; internal v2.11)
+- **The info circle now grows in and shrinks away over 0.4 s** (was 0.35 s), on a shake and at the end of the launch. Sterling, from the wrist: "Radium info pop could be slower… maybe .4?" The launch now ends 3.25 s in.
+
 ### Permissions explained; rounded position for weather (2026-12-22; internal v2.10)
 - **Store listing and README now say what each permission is for** (Health, Location, Internet). Sterling asked for "a user-friendly note as to what each is used for"; the Pebble phone app has no field for a note per permission (the SDK's manifest only takes a label for permissions a plugin defines), so the note lives in the listing and README.
 - **Nothing dropped:** all three are used (health metrics on the watch; location and Internet only for Open-Meteo weather, UV, air quality and sun times). Internet was already limited to the two Open-Meteo hosts.

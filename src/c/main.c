@@ -110,8 +110,9 @@
 #define HOLD_SAFETY_MS        1500     // longest the face keeps its last frame once it starts coming back (see "HOLD THE LAST FRAME")
 
 // The info circle grows in (with a slight overshoot) and shrinks away on a shake, and grows in at the end of the
-// launch, all in this time. 250 ms read as a pop; Sterling asked for a smidge slower, the same both ways (Dec 12).
-#define OVERLAY_T_POP     350
+// launch, all in this time. 250 ms read as a pop; Sterling asked for a smidge slower, the same both ways (Dec 12),
+// so 350 ms; then, from the wrist (Dec 22): "Radium info pop could be slower… maybe .4?", so 400 ms.
+#define OVERLAY_T_POP     400
 
 // Launch animation (see "LAUNCH ANIMATION"). Times in ms from the moment the face opens. Tuned with Sterling on
 // emulator previews, 2026-12-08: the ticks and the outer ring fill, the tips run two extra laps, everything lands
