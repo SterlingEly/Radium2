@@ -54,11 +54,12 @@ module.exports = {
     // ----------------------------------------------------------------
     // ----------------------------------------------------------------
     // TIME: the hour on a 12-hour clock. LeadingZero 1 keeps "08:04" (the default), 0 drops the zero and the
-    // time recenters. Same control as TallBoy's page.
+    // time recenters. One switch (2026-12-22; Sterling found the two "08:04" / "8:04" buttons unclear), the same
+    // control as TallBoy's page.
     // ----------------------------------------------------------------
-    var time = K.caption('12-hour time')
-      + K.radios('lzero', [{ label: '08:04', value: 1 }, { label: '8:04', value: 0 }], saved('LeadingZero', 1))
-      + K.note('The clock follows your Pebble\'s 12/24-hour setting. 24-hour time always shows two digits.');
+    var time = K.toggle('lzero', 'Leading zero', saved('LeadingZero', 1))
+      + K.note('On shows 08:04, off shows 8:04. Only for 12-hour time: 24-hour time always shows two digits, '
+             + 'and the clock follows your Pebble\'s 12/24-hour setting.');
 
     var infoDisplay = K.caption('Show')
       + K.radios('overlay', [{ label: 'On', value: 0 }, { label: 'Off', value: 1 },
@@ -245,7 +246,7 @@ module.exports = {
       +   'PaceColor:tog("PaceColor"),PaceMarker:tog("PaceMarker"),BattColorOverride:tog("BattColorOverride"),'
       +   'StepGoal:sel("StepGoal")||10000,'
       +   'Line1Field:sel("Line1Field"),Line2Field:sel("Line2Field"),Line3Field:sel("Line3Field"),Line4Field:sel("Line4Field"),'
-      +   'TempUnit:rad("tunit"),DistUnit:rad("dunit"),LeadingZero:document.querySelector(\'input[name="lzero"]\')?rad("lzero"):SAVED_LZERO,BtBuzz:tog("BtBuzz")};'
+      +   'TempUnit:rad("tunit"),DistUnit:rad("dunit"),LeadingZero:document.getElementById("lzero")?tog("lzero"):SAVED_LZERO,BtBuzz:tog("BtBuzz")};'
       // Colors go too on black & white watches (the watch ignores them there), except the two that only exist in color.
       +   'for(var k in c)s[k]=K.int(c[k]);'
       +   'if(!document.querySelector(\'input[name="dunit"]\')||(!DIST_TOUCHED&&s.DistUnit===DIST_GUESS))delete s.DistUnit;'

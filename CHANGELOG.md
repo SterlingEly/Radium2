@@ -7,6 +7,10 @@
 
 ## v2.4 (unreleased)
 
+### Simpler leading zero control, tidier picker headings (2026-12-22; settings kit 9; internal v2.8)
+- **Leading zero is now one switch** ("Leading zero", on by default: on shows 08:04, off shows 8:04) instead of two buttons labelled "08:04" and "8:04". Sterling: "The leading zero selector could be simpler/clearer". Same setting and saved value as before.
+- **Info line picker headings are now "── ACTIVITY"**, with no rule after the name: the trailing rule ended at a different place for each group and wrapped onto its own line after "SUN & LIGHT" in the iPhone picker. Sterling liked the separators; this keeps them and stops the wrap.
+
 ### Settings page: presets four across, clearer color tree (2026-12-22; settings kit 8; internal v2.7)
 - **Presets show four to a row** (two rows per group), so names like "Scarlet" and "Midnight" fit; eight across cut them short. Sterling, comparing the old and new pages on his phone: "color themes def should be a 4 column x 2 row grid".
 - **The color tree combines the two earlier looks**, at his word: the +/- box is back on the left of each row that folds (it reads "−" when open) and an open group draws a thin line down its side, from the older page; the capital top-level rows on their own shade and the diagonal split swatches stay, from the newer one. The kit is shared, so Radium 2, TallBoy and Bar Graph 2 change together.
