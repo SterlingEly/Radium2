@@ -1652,6 +1652,9 @@ static int       s_pop_ms    = 0;       // ms since the pop started, as of the l
 static time_t    s_pop_sec0  = 0;       // when the pop started (seconds and ms)
 static uint16_t  s_pop_ms0   = 0;
 static AppTimer *s_pop_timer = NULL;
+// The pop's clock starts once its first frame is on screen (see draw_layer). That frame draws the whole face, which
+// is slow on the big watches; timing from the shake instead would spend a quarter of the pop on that one frame.
+static bool      s_pop_clock_wait = false;
 
 // The circle's size during a pop, per mille of its full radius. Growing in uses the launch's ease-out with a slight
 // overshoot. Shrinking away uses the slow-fast-slow curve instead: the grow run backwards would sit nearly full for
@@ -1659,6 +1662,13 @@ static AppTimer *s_pop_timer = NULL;
 static int prv_pop_scale(void) {
   int x = s_pop_ms >= OVERLAY_T_POP ? 1000 : s_pop_ms * 1000 / OVERLAY_T_POP;
   return s_pop_dir > 0 ? prv_ease_back_out(x) : 1000 - prv_ease_smoother(x * 10);
+}
+
+// The launch's last part: the tips have landed and the info circle grows in over a still face.
+static bool prv_launch_growing(void) { return s_launch_ms > LAUNCH_T_UNLIT + LAUNCH_T_FILL; }
+// The circle grows or shrinks over a face that stays still: a pop, or the end of the launch.
+static bool prv_circle_moving(void) {
+  return s_launch_on ? prv_launch_growing() : s_pop_dir != 0;
 }
 
 static void prv_launch_frame(LaunchFrame *lf) {
@@ -1699,8 +1709,24 @@ static int      s_iris_buf_R = 0;   // the radius s_iris_buf was sized for; a la
 static int      s_iris_cx, s_iris_cy, s_iris_R, s_iris_r;
 static GRect    s_iris_clip;                   // only pixels inside this are put back (keeps the ring strips clean)
 static bool     s_iris_saved = false;
+// Fast circle frames (Sterling, 2026-12-23: the bubble "seems to just appear", and shows one frame on the way out).
+// The face under a growing or shrinking circle doesn't change, but redrawing it (60 minute ticks, the hour slots
+// and the ring) took about 100 ms a frame on the Round 2 emulator, so a 400 ms pop showed only three or four frames
+// (2 to 10 ms a frame with this, so all twelve or so show). Once a
+// frame has saved the face under the circle's square, later frames of the same pop put that square back from the
+// buffer and draw only the circle: the face outside the square is still on screen from the frame before.
+// s_iris_face says the buffer holds that face for the current pop (or the launch's grow), at s_iris_face_min.
+// Not on the Classic, where it would cost about 600 bytes of its small memory (2026-12-23).
+#if defined(PBL_PLATFORM_APLITE)
+  #define CIRCLE_FAST 0
+#else
+  #define CIRCLE_FAST 1
+#endif
+static bool     s_iris_face = false;
+static int      s_iris_face_min = -1;
 
 static void prv_iris_free(void) {
+  s_iris_face = false;   // the saved face goes with the buffer
   free(s_iris_buf);
   s_iris_buf = NULL;
   s_iris_buf_R = 0;
@@ -1769,14 +1795,14 @@ static void prv_iris_save(GContext *ctx, int cx, int cy, int R, int r, GRect cli
 }
 
 // Puts the saved face back outside the disc (but inside the circle of radius R, which stays clear of the ring).
-static void prv_iris_restore(GContext *ctx) {
-  if (!s_iris_saved) return;
-  s_iris_saved = false;
+// With whole, puts back all of it, the disc included: the start of a fast circle frame, which wipes the last
+// frame's circle (see s_iris_face).
+static void prv_iris_put_back(GContext *ctx, bool whole) {
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
   GBitmapFormat fmt = gbitmap_get_format(fb);
   GRect b = gbitmap_get_bounds(fb);
-  int cx = s_iris_cx, cy = s_iris_cy, R = s_iris_R, r = s_iris_r, side = 2 * R + 1;
+  int cx = s_iris_cx, cy = s_iris_cy, R = s_iris_R, r = whole ? -1 : s_iris_r, side = 2 * R + 1;
   GRect c = s_iris_clip;
   int wo = 0, wi = 0;   // this row's outer and inner half-widths, carried from row to row (they change by little)
   for (int y = cy - R; y <= cy + R; y++) {
@@ -1790,7 +1816,7 @@ static void prv_iris_restore(GContext *ctx) {
       // pixel put back, at a fraction of the cost.
       wo = prv_isqrt_near(R * R - dy * dy, wo);
       int in2 = r * r - dy * dy;
-      wi = (in2 >= 0) ? prv_isqrt_near(in2, wi < 0 ? 0 : wi) : -1;
+      wi = (r >= 0 && in2 >= 0) ? prv_isqrt_near(in2, wi < 0 ? 0 : wi) : -1;
       int lo = row.min_x > c.origin.x ? row.min_x : c.origin.x;
       int hi = c.origin.x + c.size.w - 1;
       if (row.max_x < hi) hi = row.max_x;
@@ -1806,7 +1832,7 @@ static void prv_iris_restore(GContext *ctx) {
     for (int x = cx - R; x <= cx + R; x++) {
       if (x < row.min_x || x > row.max_x || x < c.origin.x || x >= c.origin.x + c.size.w) continue;
       int dx = x - cx, d2 = dx * dx + dy * dy;
-      if (d2 <= r * r || d2 > R * R) continue;
+      if ((r >= 0 && d2 <= r * r) || d2 > R * R) continue;
       int i = (y - cy + R) * side + (x - cx + R);
       if (fmt == GBitmapFormat1Bit) {
         uint8_t bit = 1 << (x & 7);
@@ -1817,6 +1843,13 @@ static void prv_iris_restore(GContext *ctx) {
     }
   }
   graphics_release_frame_buffer(ctx, fb);
+}
+
+// The end of a frame that grew or shrank the circle: the face back outside its disc.
+static void prv_iris_restore(GContext *ctx) {
+  if (!s_iris_saved) return;
+  s_iris_saved = false;
+  prv_iris_put_back(ctx, false);
 }
 
 // Advances the launch: records the time since launch, redraws, and schedules the next frame until it's over.
@@ -1853,6 +1886,8 @@ static void prv_pop_step(void *unused) {
   s_pop_timer = NULL;
   time_t sec;  uint16_t ms;
   time_ms(&sec, &ms);
+  // No first frame yet (the screen is held by a system window, say): the clock starts now instead.
+  if (s_pop_clock_wait) { s_pop_clock_wait = false;  s_pop_sec0 = sec;  s_pop_ms0 = ms; }
   s_pop_ms = (int)(sec - s_pop_sec0) * 1000 + (int)ms - (int)s_pop_ms0;
   if (s_pop_ms >= OVERLAY_T_POP) {
     if (s_pop_dir < 0) s_show_overlay = false;   // shrunk away: the plain face from here on
@@ -1868,6 +1903,7 @@ static void prv_pop_step(void *unused) {
 static void prv_pop_start(int dir) {
   if (s_pop_timer) app_timer_cancel(s_pop_timer);
   time_ms(&s_pop_sec0, &s_pop_ms0);
+  s_pop_clock_wait = true;   // restarted when the first frame is drawn
   s_pop_ms = 0;
   s_pop_dir = dir;
   s_show_overlay = true;
@@ -1890,6 +1926,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   // minute changed under it and the info circle shows, repaint just the circle over the held frame: `circle_only`
   // skips the background, the ticks and the ring below, and the next full draw (when focus is back) redoes them.
   bool circle_only = false;
+  bool fast_circle = false;   // only the info circle changes this frame (see s_iris_face)
   if (s_hold_frame) {
     prv_hold_arm_safety();
     if (!s_hold_stale || !prv_overlay_visible() || s_launch_on) return;
@@ -1928,6 +1965,15 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 #endif
   bool large = (osize >= OVERLAY_MEDIUM);
   bool xl    = (osize == OVERLAY_LARGE);
+
+  // A fast circle frame (see s_iris_face) when a pop, or the launch's grow, is under way and the buffer holds the face
+  // for this very layout: the same circle size and center, and the same minute. Anything else draws the whole face.
+  {
+    int fr = xl ? OVERLAY_LARGE_R : (large ? OVERLAY_MEDIUM_R : OVERLAY_SMALL_R);
+    fast_circle = CIRCLE_FAST && !circle_only && prv_circle_moving() && s_iris_face && s_iris_buf
+               && s_iris_face_min == s_minute && s_iris_cx == cx && s_iris_cy == cy && s_iris_R == fr + fr / 8;
+    if (fast_circle) circle_only = true;   // skips the background, the ticks and the ring below
+  }
 
   // What this frame shows: the launch animation's in-between values, or the finished face (see "LAUNCH ANIMATION").
   LaunchFrame lf;
@@ -2276,7 +2322,16 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   // During the launch the info circle waits, then grows in through the iris (see "LAUNCH ANIMATION"); a shake grows
   // it in or shrinks it away the same way (see "Info circle pop").
   bool overlay_on = prv_overlay_visible() && lf.overlay > 0;
-  if (overlay_on && lf.overlay != 1000) {
+  if (fast_circle) {
+    // A fast circle frame (see s_iris_face): the face back under the whole square, then only the circle on top.
+    prv_iris_put_back(ctx, true);
+    if (overlay_on) {
+      overlay_r = overlay_r * lf.overlay / 1000;
+      s_iris_r = overlay_r;  s_iris_saved = true;            // and the face back outside the new disc at the end
+    }
+  } else if (prv_overlay_visible() && (prv_circle_moving() || (overlay_on && lf.overlay != 1000))) {
+    // The iris: also on a pop's or the launch grow's first frame, even with the circle at nothing or full size, so
+    // that the face under it is saved at once and every later frame of it is a fast one.
     int R = overlay_r + overlay_r / 8;                       // room for the overshoot
     if (prv_iris_alloc(ctx, R)) {
       // Put the face back only inside the tick area, so the cleared strips around a rect ring stay clear.
@@ -2285,6 +2340,10 @@ static void draw_layer(Layer *layer, GContext *ctx) {
                                           : GRect(0, 0, w, h);
       overlay_r = overlay_r * lf.overlay / 1000;
       prv_iris_save(ctx, cx, cy, R, overlay_r, clip);
+      // Saved before the circle is drawn, so it is the face alone: later frames of this pop (or of the launch's
+      // grow, whose ticks have landed) can reuse it.
+      s_iris_face = prv_circle_moving();
+      s_iris_face_min = s_minute;
     } else {
       overlay_on = (lf.overlay >= 1000);                     // no room for the iris: it appears whole once grown
     }
@@ -2645,7 +2704,9 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 #endif
   }
 
-  prv_iris_restore(ctx);   // launch only: the face back outside the growing info circle
+  prv_iris_restore(ctx);   // a growing or shrinking circle: the face back outside its disc
+  // A pop's first frame is on screen: its clock starts now (see s_pop_clock_wait).
+  if (s_pop_clock_wait && s_pop_dir != 0) { s_pop_clock_wait = false;  time_ms(&s_pop_sec0, &s_pop_ms0); }
 }
 
 // ============================================================

@@ -30,7 +30,7 @@ The design originated around 2015 (Sterling Ely). First implemented by Mathew Re
 ### Versions and test builds (Sterling's rule, 2026-12-21)
 
 - **Public version** changes only when Sterling puts a new version in the store. The store has v2.3.1 (checked by Sterling 2026-12-21), so the next release is **2.4** (Sterling may skip to 2.5 given how much changed; his call).
-- **Internal version** is the development checkpoint and moves with the work (commits), so it runs ahead of the public number. Both are tracked and both can be referred to. Internal is now **v2.13** (2026-12-22, each tick drawn once on round watches; v2.12 earlier that day, lighter info circle frames; v2.11 earlier that day, slower info pop; v2.10 earlier that day, permissions explained, rounded position for weather; v2.9 earlier that day, Time section moved lower in the settings; v2.8 earlier that day, leading zero switch and picker headings; v2.7 earlier that day, settings kit 8; v2.6 on 2026-12-21; it was v2.5 (the 2026-10-14 overlay-pass label in main.c) before the December work was counted).
+- **Internal version** is the development checkpoint and moves with the work (commits), so it runs ahead of the public number. Both are tracked and both can be referred to. Internal is now **v2.14** (2026-12-23, smoother info circle, preview; v2.13 on 2026-12-22, each tick drawn once on round watches; v2.12 earlier that day, lighter info circle frames; v2.11 earlier that day, slower info pop; v2.10 earlier that day, permissions explained, rounded position for weather; v2.9 earlier that day, Time section moved lower in the settings; v2.8 earlier that day, leading zero switch and picker headings; v2.7 earlier that day, settings kit 8; v2.6 on 2026-12-21; it was v2.5 (the 2026-10-14 overlay-pass label in main.c) before the December work was counted).
 - **Test builds** handed over for watch testing are numbered per face, starting at 1, and named `Radium 2 - v2.4 - int v<internal> - build N - <commit>.pbw`. Add a row here for every build handed over.
 - **Previews and mockups use 12-hour time** (Sterling, 2026-12-23: "I meant when you do proviews and mockups"): the face itself follows the watch's 12/24-hour setting and keeps doing so, but screenshots, comparison images and store art default to 12-hour. The emulator starts in 24-hour: run `pebble emu-time-format --format 12h` for each platform before shooting.
 
@@ -44,6 +44,7 @@ The design originated around 2015 (Sterling Ely). First implemented by Mathew Re
 | 6 | 2026-12-22 | v2.4 / v2.11 | `2486cbf` | Info pop 0.4 s (was 0.35 s). |
 | 7 | 2026-12-22 | v2.4 / v2.12 | `3b55b69` | Info circle frames copy whole rows instead of single pixels (smoother pop on Round 2). |
 | 8 | 2026-12-22 | v2.4 / v2.13 | `f0c0a34` | Round: each tick drawn once a frame (lighter launch laps; same pixels). |
+| 9 | 2026-12-23 | v2.4 / v2.14 | (this commit) | Preview: info circle frames draw only the circle (about 12 frames a pop instead of 3 or 4). Side branch, not master, until Sterling's go. |
 
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.

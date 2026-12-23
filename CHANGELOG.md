@@ -7,6 +7,11 @@
 
 ## v2.4 (unreleased)
 
+### Smoother info circle (2026-12-23; internal v2.14; preview, not on master)
+- **The info circle now draws every frame of its 0.4 s pop.** Sterling (wrist, 2026-12-23): the bubble "seems to just appear and then we see 1 frame as it sizes down from the over extension", and on the way out "just seems to show 1 frame". The cause: every frame redrew the whole face (60 minute ticks, the hour slots and the ring) under the circle, about 100 ms a frame on the Round 2 emulator, so a pop showed three or four frames. Now the first frame saves the face under the circle and later frames put it back and draw only the circle: 2 to 10 ms a frame, twelve or thirteen frames a pop on the Round 2 and Time 2 emulators, nine or ten on the Time. The same goes for the circle growing in at the end of the launch.
+- **A pop's clock starts once its first frame is on screen**, so that slower first frame no longer eats the start of the animation.
+- Timing and curves are unchanged (0.4 s; ease-out with a slight overshoot in, slow-fast-slow out). Not on the Classic, where it would cost about 600 bytes of memory; the clock change costs it about 260.
+
 ### Lighter launch frames on round watches (2026-12-22; internal v2.13)
 - **Each tick is now drawn once per frame.** Lit ticks and hour slots used to be drawn on top of their unlit versions, so late in the hour a frame drew up to about 120 minute ticks instead of 60. That cost changed with the time shown, which fits what Sterling saw: "the radium intro was also a bit choppy, but that varies based on time". The face is pixel-for-pixel the same (checked on the Round 2 emulator at 18:33).
 
