@@ -118,7 +118,19 @@
 // emulator previews, 2026-12-08: the ticks and the outer ring fill, the tips run two extra laps, everything lands
 // together 2.85 s in, and the info circle grows in the moment the last lap lands (Sterling, 2026-12-12: the info
 // should load right after the last lap; a pause after the laps read as a delay).
-#define LAUNCH_FRAME_MS   33       // ~30 frames a second
+#define LAUNCH_FRAME_MS   33       // ~30 frames a second (the circle growing in; and the shake pops)
+// The laps run at a steady pace instead, 10 frames a second where the watch can draw them that fast (Sterling,
+// 2026-12-24: "Try steady 10 fps"). Redrawing every tick takes 50 to 75 ms a frame on the 144 px emulators but 90
+// to 160 ms on the Time 2 and Round 2 ones, so asking for 30 a second gave frames at uneven times, which read as
+// jitter. Now each lap frame shows the motion at its own slot, an exact step of the pace after the last, and the
+// next frame is timed to the next slot, so every step moves the same amount. Three late frames in a row slow the
+// pace by LAUNCH_LAP_STEP_MS for the rest of the launch (up to LAUNCH_LAP_MAX_MS), so a slower watch settles on a
+// pace it can hold rather than skipping now and then. A late frame or two (an extra redraw) doesn't count, and
+// neither does anything in the first LAUNCH_LAP_SETTLE_MS, while the face is still starting up.
+#define LAUNCH_LAP_FRAME_MS 100
+#define LAUNCH_LAP_STEP_MS   25
+#define LAUNCH_LAP_MAX_MS   200
+#define LAUNCH_LAP_SETTLE_MS 500
 #define LAUNCH_T_UNLIT    150      // the face shows unlit before anything moves
 #define LAUNCH_T_FILL     2700     // the whole motion, fill plus the extra laps, on one slow-fast-slow curve
 #define LAUNCH_LAPS       2        // extra laps the tips run past their fill before landing
@@ -1618,6 +1630,9 @@ static int       s_launch_ms    = 0;       // ms since launch, as of the last fr
 static time_t    s_launch_sec0  = 0;       // when the launch started (seconds and ms)
 static uint16_t  s_launch_ms0   = 0;
 static AppTimer *s_launch_timer = NULL;
+static int       s_lap_slot     = 0;       // the motion's time in the last lap frame (see LAUNCH_LAP_FRAME_MS)
+static int       s_lap_pace     = LAUNCH_LAP_FRAME_MS;   // ms between lap frames this launch
+static int       s_lap_late     = 0;       // lap frames in a row that ran late
 
 // Hour units lit by the real time: one slot per hour in 12h mode (12 at noon and midnight), one half slot per hour
 // in 24h mode (each slot is two hours).
@@ -1853,15 +1868,33 @@ static void prv_iris_restore(GContext *ctx) {
 }
 
 // Advances the launch: records the time since launch, redraws, and schedules the next frame until it's over.
+// Up to the landing, a frame shows the motion at the last multiple of LAUNCH_LAP_FRAME_MS (or at the landing itself)
+// and the next is timed to the next one, so the laps step evenly. From the landing the circle grows in on real time
+// at LAUNCH_FRAME_MS, which its fast frames can keep up with (see s_iris_face).
 static void prv_launch_step(void *unused) {
   s_launch_timer = NULL;
   time_t sec;  uint16_t ms;
   time_ms(&sec, &ms);
-  s_launch_ms = (int)(sec - s_launch_sec0) * 1000 + (int)ms - (int)s_launch_ms0;
-  if (s_launch_ms >= LAUNCH_T_TOTAL) {
+  int now  = (int)(sec - s_launch_sec0) * 1000 + (int)ms - (int)s_launch_ms0;
+  int land = LAUNCH_T_UNLIT + LAUNCH_T_FILL;
+  if (now >= LAUNCH_T_TOTAL) {
+    s_launch_ms = now;
     s_launch_on = false;                         // the finished face from here on
     prv_iris_free();
+  } else if (now < land) {
+    int due = s_lap_slot + s_lap_pace;          // the slot this step was timed for
+    bool late = due >= LAUNCH_LAP_SETTLE_MS && now - due > LAUNCH_LAP_STEP_MS / 2;
+    s_lap_late = late ? s_lap_late + 1 : 0;
+    if (s_lap_late >= 3 && s_lap_pace < LAUNCH_LAP_MAX_MS) { s_lap_pace += LAUNCH_LAP_STEP_MS;  s_lap_late = 0; }
+    int slot = due;
+    while (slot + s_lap_pace <= now) slot += s_lap_pace;            // never show a slot already a whole step old
+    s_lap_slot  = slot;
+    s_launch_ms = slot < land ? slot : land;
+    int next = slot + s_lap_pace;
+    if (next > land) next = land;                                    // a frame exactly on the landing
+    s_launch_timer = app_timer_register(next > now ? next - now : 1, prv_launch_step, NULL);
   } else {
+    s_launch_ms = now;
     s_launch_timer = app_timer_register(LAUNCH_FRAME_MS, prv_launch_step, NULL);
   }
   layer_mark_dirty(s_canvas_layer);
@@ -1871,7 +1904,10 @@ static void prv_launch_start(void) {
   time_ms(&s_launch_sec0, &s_launch_ms0);
   s_launch_ms = 0;
   s_launch_on = true;
-  s_launch_timer = app_timer_register(LAUNCH_FRAME_MS, prv_launch_step, NULL);
+  s_lap_slot  = 0;
+  s_lap_pace  = LAUNCH_LAP_FRAME_MS;
+  s_lap_late  = 0;
+  s_launch_timer = app_timer_register(LAUNCH_LAP_FRAME_MS, prv_launch_step, NULL);
 }
 
 static void prv_launch_stop(void) {

@@ -7,6 +7,11 @@
 
 ## v2.4 (unreleased)
 
+### Intro laps at a steady pace (2026-12-24; internal v2.15; preview, not on master)
+- **The laps now step evenly, at 10 frames a second where the watch can draw them that fast** (Sterling: "Try steady 10 fps", after the intro still looked "a bit jittery" on the wrist). Before, the launch asked for a frame every 33 ms, but each lap frame redraws every tick (about 50 to 160 ms in the emulators), so frames came whenever the last one finished and each showed the motion at that moment: uneven steps whenever the drawing time varied. Now each lap frame shows the motion at its own slot, 100 ms after the last, and the next frame is timed to the next slot.
+- **A watch that can't keep 10 a second settles on a slower steady pace** (125, 150 ms...; up to 200) after three late frames in a row, ignoring the first half second while the face starts up. In the emulators the Time and Round 2 hold 10 a second; the Time 2 eases to about 7 late in the laps, when most ticks are lit.
+- The info circle still grows in at the landing on real time, about 30 frames a second, as in v2.14.
+
 ### Smoother info circle (2026-12-23; internal v2.14; preview, not on master)
 - **The info circle now draws every frame of its 0.4 s pop.** Sterling (wrist, 2026-12-23): the bubble "seems to just appear and then we see 1 frame as it sizes down from the over extension", and on the way out "just seems to show 1 frame". The cause: every frame redrew the whole face (60 minute ticks, the hour slots and the ring) under the circle, about 100 ms a frame on the Round 2 emulator, so a pop showed three or four frames. Now the first frame saves the face under the circle and later frames put it back and draw only the circle: 2 to 10 ms a frame, twelve or thirteen frames a pop on the Round 2 and Time 2 emulators, nine or ten on the Time. The same goes for the circle growing in at the end of the launch.
 - **A pop's clock starts once its first frame is on screen**, so that slower first frame no longer eats the start of the animation.
