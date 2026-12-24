@@ -1,3 +1,5 @@
 # Build output and waf lock files
 build/
 .lock-waf_*
+tools/preview/fonts.inc
+tools/preview/*.wasm

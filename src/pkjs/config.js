@@ -18,6 +18,7 @@
 // overlay mode and size values must match OVERLAY_* there. Never reuse a retired ID.
 // ============================================================
 var K = require('./settings_kit');
+var Preview = require('./preview');   // the live preview at the top of the page
 
 module.exports = {
   buildUrl: function(platform, currentSettings, watchPlatform, clock24h) {
@@ -200,7 +201,11 @@ module.exports = {
     // ----------------------------------------------------------------
     // The page.
     // ----------------------------------------------------------------
+    // The live preview (preview.js): the face drawn by its own code, pinned at the top of the page. Only watches
+    // with a preview build get one; the rest of the page is the same either way.
+    var pv = Preview.previewParts(watchPlatform);
     var body = K.header('Radium', '2')
+      + (pv ? pv.html : '')
       + K.section('Info Display', infoDisplay)
       + K.section('Info Lines', infoLines, 'info-lines')
       + (isColorWatch
@@ -251,7 +256,8 @@ module.exports = {
       +   'for(var k in m)COLORS[k]=m[k];K.paintAll();}'
       // The theme radios (white on black / black on white, the same two as every sibling face since 2026-12-07) only
       // show on black & white watches; elsewhere the saved value is sent back as it was.
-      + 'function save(){var c=COLORS,s={OverlayMode:rad("overlay"),RingMode:rad("ringmode"),'
+      // collect() reads the page into the settings object; Save sends it, and the live preview draws it.
+      + 'function collect(){var c=COLORS,s={OverlayMode:rad("overlay"),RingMode:rad("ringmode"),'
       +   'InvertBW:document.querySelector(\'input[name="inv"]\')?rad("inv"):SAVED_INVERT,ShowRing:tog("ShowRing"),OverlaySize:rad("osize"),'
       +   'PaceColor:tog("PaceColor"),PaceMarker:tog("PaceMarker"),BattColorOverride:tog("BattColorOverride"),'
       +   'StepGoal:sel("StepGoal")||10000,'
@@ -266,7 +272,8 @@ module.exports = {
       +   'if(!document.getElementById("PaceColor"))delete s.PaceColor;'
       +   'if(!document.getElementById("PaceMarker"))delete s.PaceMarker;'
       +   'if(!IS_COLOR){delete s.PaceMarkerColor;delete s.BattColorOverride;}'
-      +   'K.close(s);}'
+      +   'return s;}'
+      + 'function save(){K.close(collect());}'
       // Hide what the current choices make irrelevant (Sterling, 2026-12-09: "options that are not relevant ... should
       // be hidden"): with the info Off, its size and lines; with the ring off, its options; on the sunrise & sunset
       // ring, the pace and battery options and the step goal, which only the steps ring uses. Hidden controls keep
@@ -292,7 +299,8 @@ module.exports = {
       + '[2,3].forEach(function(n){var e=document.getElementById("Line"+n+"Field");if(e)e.addEventListener("change",function(){fillExtra(n);relevance();});});'
       + 'Array.prototype.forEach.call(document.querySelectorAll(\'input[name="overlay"],input[name="ringmode"],#ShowRing\'),'
       +   'function(e){e.addEventListener("change",relevance);});'
-      + 'relevance();K.paintAll();';
+      + 'relevance();K.paintAll();'
+      + (pv ? pv.script : '');
 
     return K.dataUrl(K.page({
       title: 'Radium 2',
@@ -304,7 +312,7 @@ module.exports = {
                   + 'h1 span{text-shadow:0 0 6px rgba(170,255,170,.75),0 0 14px rgba(0,255,0,.35)}'
                   + 'h2{color:#7f9a7f}'
                   + '.card{background:#151915;box-shadow:inset 0 0 0 1px #1f2a1f}'
-                  + '.row,.field,.tr{border-bottom-color:#1d241d}' },
+                  + '.row,.field,.tr{border-bottom-color:#1d241d}' + (pv ? pv.css : '') },
       body: body,
       script: script,
       colors: isColorWatch

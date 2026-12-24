@@ -10,6 +10,7 @@
 //      ('radium2_settings') so the page opens pre-filled next time.
 // ============================================================
 var Settings = require('./config');
+var Msg = require('./message');      // settings to watch message, shared with the settings page's live preview
 var K = require('./settings_kit');   // SPLIT: the combos that became a value and an extra (migrateExtras)
 
 // ============================================================
@@ -206,7 +207,7 @@ function fetchEnvironmentAt(lat, lon) {
 // (open item 7, round 2 review, 2026-12-13). Until then a 'pending' flag resent only a Save the watch had missed;
 // an older send's success could clear the flag for a newer Save that failed (RAD-LUM2-01).
 function sendSettings(settings) {
-  Pebble.sendAppMessage(settings, function() {
+  Pebble.sendAppMessage(Msg.settingsMessage(settings), function() {   // message.js, shared with the live preview
     console.log('Settings sent successfully');
   }, function(err) {
     console.log('Error sending settings (sent again at the next start): ' + sendErrorText(err));

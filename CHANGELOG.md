@@ -7,6 +7,11 @@
 
 ## v2.4 (unreleased)
 
+### Live preview on the settings page (2026-12-24; internal v2.17; preview, not on master)
+- **The settings page now shows the face at the top and redraws it as you change things**, as TallBoy's does (Sterling, on TallBoy's: "Wow, the live configurator is awesome!", then "we should roll out live config to all faces"). The preview is Radium's own `src/c/main.c` built as WebAssembly with a small stand-in for the SDK (`tools/preview/`, shared with TallBoy and Bar Graph), so it is the watch's own rings, overlay and text, with fixed sample data, labelled. It stays pinned at the top on black, with a button for 1:1 pixels or half size. All seven watches; each build is about 45 KB in the app (gzipped), and the page carries only its own watch's.
+- **The info overlay shows in the preview whenever it is on** (Shake and 1 min show it at once, as a picture can't wait for a shake).
+- `src/pkjs/message.js`: the settings-to-watch message (a copy of the settings object, whose keys are the watch's), shared by `index.js` and the preview. `config.js`: `save()` is split into `collect()` and `save()`.
+
 ### Main plus extra on the inner lines (2026-12-24; internal v2.16; preview, not on master)
 - **Lines 2 and 3 (the inner, widest lines) now take an extra**, "+ if there's room": a second, related reading that joins the line's value, "12,345 · 112%", only when the pair fits the circle; when it doesn't, the line shows its own value alone. Shared with TallBoy through settings kit 10 (`EXTRA_PAIRS`: two-way pairs from related categories; Sterling: "It also allows us more combos without a huge picker").
 - **Nine combos split into a value and an extra** and leave the line 2 and 3 pickers (kit `SPLIT`); a saved one moves over when the settings page opens (`migrateExtras` in index.js). Sunrise · sunset, Active · resting cal and Temp · UV · AQI stay single options. The watch still draws the old combo IDs, so nothing changes until the page is saved.

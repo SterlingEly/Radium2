@@ -35,7 +35,7 @@ function load(stored, extra) {
     navigator: { geolocation: { getCurrentPosition: function () {} } },
     // config.js only builds the page URL; a stub that echoes its inputs is enough.
     require: function (m) {
-      if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); 
+      if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); if (/message/.test(m)) return require(path.join(__dirname, '../src/pkjs/message.js')); 
       return { buildUrl: function (p, s, w, c) { return JSON.stringify({ platform: p, settings: s, clock24h: c }); } };
     },
     localStorage: {
@@ -146,7 +146,7 @@ function env(forecast, aqi, urls) {
   var sandbox = {
     console: { log: function () {} }, setInterval: function () {},
     navigator: { geolocation: { getCurrentPosition: function (ok) { ok({ coords: { latitude: 0, longitude: 0 } }); } } },
-    XMLHttpRequest: XHR, require: function (m) { if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); return {}; },
+    XMLHttpRequest: XHR, require: function (m) { if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); if (/message/.test(m)) return require(path.join(__dirname, '../src/pkjs/message.js')); return {}; },
     localStorage: { getItem: function () { return null; }, setItem: function () {} },
     Pebble: { addEventListener: function () {}, sendAppMessage: function (m) { sent.push(JSON.parse(JSON.stringify(m))); } }
   };
@@ -201,7 +201,7 @@ var sandboxErr = { handlers: {} };
   var sb = {
     console: { log: function () {} }, setInterval: function () {},
     navigator: { geolocation: { getCurrentPosition: function () {} } },
-    require: function (m) { if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); return { buildUrl: function () { return ''; } }; },
+    require: function (m) { if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); if (/message/.test(m)) return require(path.join(__dirname, '../src/pkjs/message.js')); return { buildUrl: function () { return ''; } }; },
     localStorage: { getItem: function () { return null; }, setItem: function () {} },
     Pebble: {
       addEventListener: function (name, fn) { sandboxErr.handlers[name] = fn; },
@@ -232,7 +232,7 @@ var sandboxErr = { handlers: {} };
       console: { log: function () {} },
       setTimeout: function (fn, ms) { r.timers.push(ms); }, setInterval: function (fn, ms) { r.timers.push(ms); },
       navigator: { geolocation: { getCurrentPosition: geo || function (ok) { ok({ coords: { latitude: 1, longitude: 2 } }); } } },
-      XMLHttpRequest: XHR, require: function (m) { if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); return {}; },
+      XMLHttpRequest: XHR, require: function (m) { if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); if (/message/.test(m)) return require(path.join(__dirname, '../src/pkjs/message.js')); return {}; },
       localStorage: { getItem: function (k) { return (k in store) ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); } },
       Pebble: {
         addEventListener: function (name, fn) { r.handlers[name] = fn; },
