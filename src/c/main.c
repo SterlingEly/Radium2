@@ -1469,6 +1469,12 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
   }
 }
 
+// True for text that is only a number ("72", "12,345", "4.2"): no unit or label to say what it counts.
+static bool prv_is_bare_number(const char *t) {
+  for (; *t; t++) if (!((*t >= '0' && *t <= '9') || *t == ',' || *t == '.' || *t == '-' || *t == ' ')) return false;
+  return true;
+}
+
 // The combos (two or three values in one option). A combo is never an extra: the extra is one more reading.
 static bool prv_field_is_combo(int field) {
   switch (field) {
@@ -1536,14 +1542,23 @@ static void draw_info_line(GContext *ctx, int field, int extra, int y, int w, in
     InfoIcon xicon;
     if (prv_field_forms(&xb, extra, &xicon) == LINE_TEXT && xb.n > 0) {
       int dot_w = prv_text_w(DOT, font), room = budget - (show_icon ? icon_space : 0);
+      // An extra has no icon, so a bare number ("12,345") would say nothing next to another value: steps get their
+      // word ("12,345 steps"), and any other bare form is skipped (its forms with a unit or label still pair).
       const char *xf = xb.buf;
+      char xs[INFO_FORM_LEN];
       for (int j = 0; j < xb.n && !pick; j++, xf += strlen(xf) + 1) {
-        int xw = prv_text_w(xf, font);
+        const char *xt = xf;
+        if (prv_is_bare_number(xf)) {
+          if (extra != FIELD_STEPS) continue;
+          snprintf(xs, sizeof(xs), "%s steps", xf);
+          xt = xs;
+        }
+        int xw = prv_text_w(xt, font);
         const char *mf = fb.buf;
         for (int f = 0; f < fb.n; f++, mf += strlen(mf) + 1) {
           int tw = prv_text_w(mf, font);
           if (tw + dot_w + xw <= room) {
-            snprintf(pair, sizeof(pair), "%s" DOT "%s", mf, xf);
+            snprintf(pair, sizeof(pair), "%s" DOT "%s", mf, xt);
             pick = pair; pick_w = tw + dot_w + xw;
             break;
           }
