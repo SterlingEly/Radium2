@@ -100,10 +100,16 @@ module.exports = {
     // by now, today's steps. Aplite has no step counter, so it takes battery and the Bluetooth rune instead.
     // IDs as in main.c FIELD_*; keep in step with prv_default_settings().
     var lineDefaults = isAplite ? [4, 3, 15, 16] : [4, 3, 8, 6];
-    var infoLines = '';
+    // Main plus extra (kit 10, 2026-12-24): the two inner lines (2 and 3, the widest, where the combos fit) also get
+    // "+ if there's room", an extra that joins the line's value when the pair fits. The nine combos that split into
+    // a main and an extra leave those two pickers; index.js moves a saved one over (loadSaved).
+    var lineX = saved('LineExtra', [0, 0, 0, 0]);
+    var infoLines = K.note('"+ if there\'s room" adds a second reading to a line, when both fit. When they don\'t, the line shows its main value alone.');
     for (var n = 1; n <= 4; n++) {
-      infoLines += K.field('Line ' + n, K.infoSelect('Line' + n + 'Field', saved('Line' + n + 'Field', lineDefaults[n - 1]),
-                                                     { platform: infoPlatform, combos: (n === 2 || n === 3) }));
+      var inner = (n === 2 || n === 3), main = saved('Line' + n + 'Field', lineDefaults[n - 1]);
+      infoLines += K.field('Line ' + n, K.infoSelect('Line' + n + 'Field', main,
+                                                     { platform: infoPlatform, combos: inner, split: inner }))
+        + (inner ? '<div id="xrow' + n + '">' + K.field('+ if there\'s room', K.extraSelect('x' + n, main, lineX[n - 1] || 0, infoPlatform)) + '</div>' : '');
     }
     infoLines += K.caption('Temperature')
       + K.radios('tunit', [{ label: '°F', value: 0 }, { label: '°C', value: 1 }], saved('TempUnit', 0))
@@ -210,7 +216,8 @@ module.exports = {
 
     // Page script: color data, the mixed swatches, presets, and save. Keys sent on save are the AppMessage keys in
     // package.json; index.js forwards the object to the watch unchanged.
-    var script = 'var IS_COLOR=' + isColorWatch + ',SAVED_INVERT=' + (saved('InvertBW', 0) ? 1 : 0)
+    var script = 'var SAVED_X=' + JSON.stringify(lineX) + ';'
+      + 'var IS_COLOR=' + isColorWatch + ',SAVED_INVERT=' + (saved('InvertBW', 0) ? 1 : 0)
       + ',SAVED_LZERO=' + (saved('LeadingZero', 1) ? 1 : 0)
       // The distance radio's starting value when it shows only the phone-language guess, else -1 (see INFO LINES).
       + ',DIST_GUESS=' + (distUnsaved ? distGuess : -1) + ',DIST_TOUCHED=0;'
@@ -249,6 +256,7 @@ module.exports = {
       +   'PaceColor:tog("PaceColor"),PaceMarker:tog("PaceMarker"),BattColorOverride:tog("BattColorOverride"),'
       +   'StepGoal:sel("StepGoal")||10000,'
       +   'Line1Field:sel("Line1Field"),Line2Field:sel("Line2Field"),Line3Field:sel("Line3Field"),Line4Field:sel("Line4Field"),'
+      +   'LineExtra:[SAVED_X[0],sel("x2"),sel("x3"),SAVED_X[3]],'
       +   'TempUnit:rad("tunit"),DistUnit:rad("dunit"),LeadingZero:document.getElementById("lzero")?tog("lzero"):SAVED_LZERO,BtBuzz:tog("BtBuzz")};'
       // Colors go too on black & white watches (the watch ignores them there), except the two that only exist in color.
       +   'for(var k in c)s[k]=K.int(c[k]);'
@@ -264,8 +272,24 @@ module.exports = {
       // ring, the pace and battery options and the step goal, which only the steps ring uses. Hidden controls keep
       // their values and are still saved, so switching back restores them.
       + 'function vis(id,on){var e=document.getElementById(id);if(e)e.style.display=on?"":"none";}'
+      // Main plus extra: the extras each value offers on this watch (kit's extrasFor), as [value, name] pairs. Picking
+      // a new value for line 2 or 3 refills its extra picker, keeping the extra if the new value offers it too.
+      + 'var EXTRAS=' + JSON.stringify((function () {
+          var map = {};
+          K.INFO_OPTIONS.forEach(function (o) {
+            var x = K.extrasFor(o.v, infoPlatform).map(function (e) { return [e.v, e.n]; });
+            if (x.length) map[o.v] = x;
+          });
+          return map;
+        })()) + ';'
+      + 'function fillExtra(n){var x=document.getElementById("x"+n);if(!x)return;var cur=x.value,list=EXTRAS[sel("Line"+n+"Field")]||[];'
+      +   'x.options.length=0;x.add(new Option("Nothing","0"));'
+      +   'for(var k=0;k<list.length;k++)x.add(new Option(list[k][1],String(list[k][0])));'
+      +   'x.value=cur;if(x.value!==cur)x.value="0";}'
       + 'function relevance(){var info=rad("overlay")!==1,ring=tog("ShowRing")===1,steps=ring&&rad("ringmode")===0;'
-      +   'vis("osize-wrap",info);vis("info-lines",info);vis("ring-opts",ring);vis("steps-ring-opts",steps);vis("health",steps);}'
+      +   'vis("osize-wrap",info);vis("info-lines",info);vis("ring-opts",ring);vis("steps-ring-opts",steps);vis("health",steps);'
+      +   'vis("xrow2",!!EXTRAS[sel("Line2Field")]);vis("xrow3",!!EXTRAS[sel("Line3Field")]);}'
+      + '[2,3].forEach(function(n){var e=document.getElementById("Line"+n+"Field");if(e)e.addEventListener("change",function(){fillExtra(n);relevance();});});'
       + 'Array.prototype.forEach.call(document.querySelectorAll(\'input[name="overlay"],input[name="ringmode"],#ShowRing\'),'
       +   'function(e){e.addEventListener("change",relevance);});'
       + 'relevance();K.paintAll();';

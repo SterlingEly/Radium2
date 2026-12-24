@@ -7,6 +7,11 @@
 
 ## v2.4 (unreleased)
 
+### Main plus extra on the inner lines (2026-12-24; internal v2.16; preview, not on master)
+- **Lines 2 and 3 (the inner, widest lines) now take an extra**, "+ if there's room": a second, related reading that joins the line's value, "12,345 · 112%", only when the pair fits the circle; when it doesn't, the line shows its own value alone. Shared with TallBoy through settings kit 10 (`EXTRA_PAIRS`: two-way pairs from related categories; Sterling: "It also allows us more combos without a huge picker").
+- **Nine combos split into a value and an extra** and leave the line 2 and 3 pickers (kit `SPLIT`); a saved one moves over when the settings page opens (`migrateExtras` in index.js). Sunrise · sunset, Active · resting cal and Temp · UV · AQI stay single options. The watch still draws the old combo IDs, so nothing changes until the page is saved.
+- **Watch:** `RadiumSettings.LineExtra[4]` (last in the struct, so older saves read back with no extras), message key `LineExtra` (a 4-byte array). `draw_info_line(..., extra, ...)` builds the extra's forms only when there is one and tries each pairing, the line's own value shortening first. On every watch, Classic included (its free heap drops 501 B to 5,407 B, the code for the pairing; Classic still has room).
+
 ### Intro laps at a steady pace (2026-12-24; internal v2.15; preview, not on master)
 - **The laps now step evenly, at 10 frames a second where the watch can draw them that fast** (Sterling: "Try steady 10 fps", after the intro still looked "a bit jittery" on the wrist). Before, the launch asked for a frame every 33 ms, but each lap frame redraws every tick (about 50 to 160 ms in the emulators), so frames came whenever the last one finished and each showed the motion at that moment: uneven steps whenever the drawing time varied. Now each lap frame shows the motion at its own slot, 100 ms after the last, and the next frame is timed to the next slot.
 - **A watch that can't keep 10 a second settles on a slower steady pace** (125, 150 ms...; up to 200) after three late frames in a row, ignoring the first half second while the face starts up. In the emulators the Time and Round 2 hold 10 a second; the Time 2 eases to about 7 late in the laps, when most ticks are lit.

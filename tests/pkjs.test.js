@@ -34,7 +34,8 @@ function load(stored, extra) {
     setInterval: function () {},
     navigator: { geolocation: { getCurrentPosition: function () {} } },
     // config.js only builds the page URL; a stub that echoes its inputs is enough.
-    require: function () {
+    require: function (m) {
+      if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); 
       return { buildUrl: function (p, s, w, c) { return JSON.stringify({ platform: p, settings: s, clock24h: c }); } };
     },
     localStorage: {
@@ -145,7 +146,7 @@ function env(forecast, aqi, urls) {
   var sandbox = {
     console: { log: function () {} }, setInterval: function () {},
     navigator: { geolocation: { getCurrentPosition: function (ok) { ok({ coords: { latitude: 0, longitude: 0 } }); } } },
-    XMLHttpRequest: XHR, require: function () { return {}; },
+    XMLHttpRequest: XHR, require: function (m) { if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); return {}; },
     localStorage: { getItem: function () { return null; }, setItem: function () {} },
     Pebble: { addEventListener: function () {}, sendAppMessage: function (m) { sent.push(JSON.parse(JSON.stringify(m))); } }
   };
@@ -200,7 +201,7 @@ var sandboxErr = { handlers: {} };
   var sb = {
     console: { log: function () {} }, setInterval: function () {},
     navigator: { geolocation: { getCurrentPosition: function () {} } },
-    require: function () { return { buildUrl: function () { return ''; } }; },
+    require: function (m) { if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); return { buildUrl: function () { return ''; } }; },
     localStorage: { getItem: function () { return null; }, setItem: function () {} },
     Pebble: {
       addEventListener: function (name, fn) { sandboxErr.handlers[name] = fn; },
@@ -231,7 +232,7 @@ var sandboxErr = { handlers: {} };
       console: { log: function () {} },
       setTimeout: function (fn, ms) { r.timers.push(ms); }, setInterval: function (fn, ms) { r.timers.push(ms); },
       navigator: { geolocation: { getCurrentPosition: geo || function (ok) { ok({ coords: { latitude: 1, longitude: 2 } }); } } },
-      XMLHttpRequest: XHR, require: function () { return {}; },
+      XMLHttpRequest: XHR, require: function (m) { if (/settings_kit/.test(m)) return require(path.join(__dirname, '../src/pkjs/settings_kit.js')); return {}; },
       localStorage: { getItem: function (k) { return (k in store) ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); } },
       Pebble: {
         addEventListener: function (name, fn) { r.handlers[name] = fn; },
@@ -265,5 +266,13 @@ var sandboxErr = { handlers: {} };
                  function (ok, fail) { fail({ message: 'no fix' }); });
   assert.ok(r3.urls.length === 2 && r3.urls[0].indexOf('latitude=40.71') >= 0);
 })();
+
+// Main plus extra (2026-12-24): a saved combo that splits opens as its value and an extra, and goes to the watch
+// that way on the next Save; one that stays whole (sunrise · sunset) is left alone.
+var mx = load(JSON.stringify({ TempUnit: 0, Line1Field: 3, Line2Field: 35, Line3Field: 17, Line4Field: 19 }));
+mx.handlers.showConfiguration();
+var ms = JSON.parse(JSON.stringify(mx.opened[0].settings));
+assert.deepStrictEqual([ms.Line1Field, ms.Line2Field, ms.Line3Field, ms.Line4Field], [3, 6, 17, 9]);
+assert.deepStrictEqual(ms.LineExtra, [0, 9, 0, 8]);
 
 console.log('Radium 2 pkjs tests passed');

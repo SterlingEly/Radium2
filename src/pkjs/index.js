@@ -10,6 +10,7 @@
 //      ('radium2_settings') so the page opens pre-filled next time.
 // ============================================================
 var Settings = require('./config');
+var K = require('./settings_kit');   // SPLIT: the combos that became a value and an extra (migrateExtras)
 
 // ============================================================
 // ENVIRONMENT FETCH -- Open-Meteo (free, no API key required)
@@ -273,7 +274,21 @@ function loadSaved() {
   try { saved = JSON.parse(localStorage.getItem('radium2_settings') || 'null'); } catch (e) { return null; }
   if (!isSettingsObject(saved)) return null;
   migrateInfoLines(saved);
+  migrateExtras(saved);
   return saved;
+}
+
+// Main plus extra (2026-12-24, settings kit 10): a line saved with a combo that now splits becomes its value and an
+// extra (kit SPLIT), once; settings saved since carry LineExtra. The watch still draws the old combo IDs, so a watch
+// whose settings page hasn't been opened since looks the same as before.
+function migrateExtras(saved) {
+  if (saved.LineExtra !== undefined) return;
+  var x = [0, 0, 0, 0], moved = false;
+  ['Line1Field', 'Line2Field', 'Line3Field', 'Line4Field'].forEach(function(k, i) {
+    var pair = K.SPLIT[saved[k]];
+    if (pair) { saved[k] = pair[0]; x[i] = pair[1]; moved = true; }
+  });
+  if (moved) saved.LineExtra = x;   // nothing to move: leave the save as it was (the page starts with no extras)
 }
 
 // v2.4 renumbered the info line options to the list Radium now shares with TallBoy (see FIELD_* in main.c) and

@@ -131,7 +131,8 @@ Bigger overlay, more info, and a pace-aware ring.
 - The face opens with a launch: the ticks and ring fill, the tips run two extra laps, and the info circle grows in as they land
 - On the original Pebble the outer ring is hidden by default; turned on, it shows sunrise & sunset
 - "08:04" or "8:04" for 12-hour time (hidden when the watch is set to 24-hour)
-- Four info lines by default, and two new combos: Day & date · temp, and Steps · pace
+- Four info lines by default
+- The middle lines can add a second reading when there's room, like steps with pace, or the date with the temperature
 - Battery level colors are on by default; Fire & Ice joins the presets
 - On black and white watches in 24-hour mode, each two-hour slot is cut in two, one half per hour, like on color watches
 - Bluetooth loss buzz has a switch (on by default, never during Quiet Time); the floating lost-phone mark is gone, and the Bluetooth info line still shows it

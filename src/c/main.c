@@ -250,6 +250,10 @@ typedef struct {
   bool InvertBW;
   bool ShowRing;
   int  RingMode;
+  // Each line's extra (main plus extra, 2026-12-24; FIELD_NONE: none), in line order. It joins the line's own value
+  // when the pair fits ("12,345 · 112%"); when it doesn't, the line shows its own value alone. Last in the struct, so
+  // settings saved before it existed read back with no extras (persist_read_data stops at the saved size).
+  uint8_t LineExtra[4];
 } RadiumSettings;
 
 static RadiumSettings s_settings;
@@ -325,6 +329,7 @@ static void prv_default_settings(void) {
   s_settings.Line3Field  = FIELD_TYPICAL;
   s_settings.Line4Field  = FIELD_STEPS;
 #endif
+  for (int i = 0; i < 4; i++) s_settings.LineExtra[i] = FIELD_NONE;   // no extras by default
 #if defined(PBL_PLATFORM_GABBRO)
   s_settings.OverlaySize = OVERLAY_LARGE;   // gabbro defaults to Large (Sterling, 2026-10-17); saved settings still win
 #elif defined(PBL_PLATFORM_EMERY)
@@ -1464,14 +1469,28 @@ static LineKind prv_field_forms(FormBuf *fb, int field, InfoIcon *icon) {
   }
 }
 
+// The combos (two or three values in one option). A combo is never an extra: the extra is one more reading.
+static bool prv_field_is_combo(int field) {
+  switch (field) {
+    case FIELD_SUN_TIMES: case FIELD_STEPS_TYPICAL: case FIELD_TYPICAL_PACE: case FIELD_BATT_BT: case FIELD_UV_LIGHT:
+    case FIELD_TEMP_UV: case FIELD_TEMP_UV_AQI: case FIELD_STEPS_DIST: case FIELD_CAL_HEART: case FIELD_CAL_SPLIT:
+    case FIELD_DAY_DATE_TEMP: case FIELD_STEPS_PACE: return true;
+    default: return false;
+  }
+}
+
 // ============================================================
 // INFO LINE DRAWING
 // ============================================================
 // Draws one info line whose text box top is `y`, centered on `cx`. `budget` is the width the overlay circle allows at
 // that line (prv_slot_budget). `bg` is the overlay color, for icons that cut a shape out (the moon).
+// `extra` is the line's extra (main plus extra; FIELD_NONE for none): with the icon, the first pairing of the two
+// values' forms that fits is drawn, the main value shortening first ("12,345 steps · 112%", then "12,345 · 112%"),
+// then the extra. When no pairing fits, or the extra has no data, the line is drawn as without it.
 // The first form that fits with its icon is drawn with it; failing that, the first that fits alone; failing that,
 // the shortest form alone. When the first form fits, the line is drawn exactly as before v2.4.
-static void draw_info_line(GContext *ctx, int field, int y, int w, int cx,
+static bool prv_field_is_combo(int field);
+static void draw_info_line(GContext *ctx, int field, int extra, int y, int w, int cx,
                            GColor col, GColor bg, bool large, int budget) {
   if (field <= FIELD_NONE || field >= FIELD_ID_COUNT) return;
 #ifdef DEBUG_FIELDS
@@ -1508,6 +1527,30 @@ static void draw_info_line(GContext *ctx, int field, int y, int w, int cx,
   bool show_icon = (icon != ICON_NONE);
   const char *pick = NULL, *form = fb.buf, *last = fb.buf;
   int pick_w = 0;
+  // Main plus extra: the pair, with the icon where the line has one. The extra's forms are built only now, and only
+  // for a real extra (not the line's own value, not a combo, not the Bluetooth rune).
+  char pair[INFO_FORM_LEN * 2];
+  if (extra > FIELD_NONE && extra < FIELD_ID_COUNT && extra != field && extra != FIELD_BT && !prv_field_is_combo(extra)
+      && budget > 0) {
+    FormBuf xb; xb.used = 0; xb.n = 0;
+    InfoIcon xicon;
+    if (prv_field_forms(&xb, extra, &xicon) == LINE_TEXT && xb.n > 0) {
+      int dot_w = prv_text_w(DOT, font), room = budget - (show_icon ? icon_space : 0);
+      const char *xf = xb.buf;
+      for (int j = 0; j < xb.n && !pick; j++, xf += strlen(xf) + 1) {
+        int xw = prv_text_w(xf, font);
+        const char *mf = fb.buf;
+        for (int f = 0; f < fb.n; f++, mf += strlen(mf) + 1) {
+          int tw = prv_text_w(mf, font);
+          if (tw + dot_w + xw <= room) {
+            snprintf(pair, sizeof(pair), "%s" DOT "%s", mf, xf);
+            pick = pair; pick_w = tw + dot_w + xw;
+            break;
+          }
+        }
+      }
+    }
+  }
   for (int pass = show_icon ? 0 : 1; pass < 2 && !pick; pass++) {
     int extra = (pass == 0) ? icon_space : 0;
     form = fb.buf;
@@ -2691,6 +2734,8 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     int f2 = s_settings.Line2Field;
     int f3 = s_settings.Line3Field;
     int f4 = s_settings.Line4Field;
+    int x1 = s_settings.LineExtra[0], x2 = s_settings.LineExtra[1];   // each line's extra (main plus extra)
+    int x3 = s_settings.LineExtra[2], x4 = s_settings.LineExtra[3];
     // A lost phone shows only on a Bluetooth or Battery · Bluetooth line, when one is chosen (Sterling, 2026-12-10:
     // "Drop it"). History: 2026-12-06 the rune took a spare line, and a disc showed it with the overlay hidden.
 #ifdef DEBUG_FIELDS
@@ -2710,27 +2755,27 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 
     if (top_count == 1) {
-      int field  = f2 ? f2 : f1;
+      int field  = f2 ? f2 : f1, extra = f2 ? x2 : x1;
       GColor col = f2 ? col_l2 : col_l1;
       int y1 = time_y - single_offset - cap_h + 5 + top1_nudge;
-      draw_info_line(ctx, field, y1, w, cx, col, col_obg, large, prv_slot_budget(cy, overlay_r, y1, large));
+      draw_info_line(ctx, field, extra, y1, w, cx, col, col_obg, large, prv_slot_budget(cy, overlay_r, y1, large));
     } else if (top_count == 2) {
       int inner_y = time_y - font_pad - line_gap + 1 + top2_nudge;
       int outer_y = inner_y - stride;
-      draw_info_line(ctx, f2, inner_y, w, cx, col_l2, col_obg, large, prv_slot_budget(cy, overlay_r, inner_y, large));
-      draw_info_line(ctx, f1, outer_y, w, cx, col_l1, col_obg, large, prv_slot_budget(cy, overlay_r, outer_y, large));
+      draw_info_line(ctx, f2, x2, inner_y, w, cx, col_l2, col_obg, large, prv_slot_budget(cy, overlay_r, inner_y, large));
+      draw_info_line(ctx, f1, x1, outer_y, w, cx, col_l1, col_obg, large, prv_slot_budget(cy, overlay_r, outer_y, large));
     }
 
     if (bot_count == 1) {
-      int field  = f3 ? f3 : f4;
+      int field  = f3 ? f3 : f4, extra = f3 ? x3 : x4;
       GColor col = f3 ? col_l3 : col_l4;
       int y1 = time_y + time_h + single_offset - cap_h + bot1_nudge;
-      draw_info_line(ctx, field, y1, w, cx, col, col_obg, large, prv_slot_budget(cy, overlay_r, y1, large));
+      draw_info_line(ctx, field, extra, y1, w, cx, col, col_obg, large, prv_slot_budget(cy, overlay_r, y1, large));
     } else if (bot_count == 2) {
       int inner_y = time_y + time_h + line_gap - font_pad - 3 + bot2_nudge;
       int outer_y = inner_y + stride;
-      draw_info_line(ctx, f3, inner_y, w, cx, col_l3, col_obg, large, prv_slot_budget(cy, overlay_r, inner_y, large));
-      draw_info_line(ctx, f4, outer_y, w, cx, col_l4, col_obg, large, prv_slot_budget(cy, overlay_r, outer_y, large));
+      draw_info_line(ctx, f3, x3, inner_y, w, cx, col_l3, col_obg, large, prv_slot_budget(cy, overlay_r, inner_y, large));
+      draw_info_line(ctx, f4, x4, outer_y, w, cx, col_l4, col_obg, large, prv_slot_budget(cy, overlay_r, outer_y, large));
     }
 #ifdef DEBUG_FIELDS
     // Outline of the overlay circle (normally invisible: it is the same color as the background).
@@ -2936,6 +2981,13 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
   if (t) { s_settings.Line3Field      = (int)t->value->int32; settings_changed = true; }
   t = dict_find(iter, MESSAGE_KEY_Line4Field);
   if (t) { s_settings.Line4Field      = (int)t->value->int32; settings_changed = true; }
+  // The four extras as one byte array (main plus extra).
+  t = dict_find(iter, MESSAGE_KEY_LineExtra);
+  if (t && t->type == TUPLE_BYTE_ARRAY) {
+    const uint8_t *d = t->value->data;
+    for (int i = 0; i < 4; i++) s_settings.LineExtra[i] = (i < t->length && d[i] < FIELD_ID_COUNT) ? d[i] : FIELD_NONE;
+    settings_changed = true;
+  }
   t = dict_find(iter, MESSAGE_KEY_StepGoal);
   if (t) { s_settings.StepGoal        = (int)t->value->int32; settings_changed = true; }
   // The phone resends every setting at each launch (open item 7), so a mode or size is acted on only when it

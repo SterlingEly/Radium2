@@ -54,7 +54,8 @@
             "DistUnit",
             "LeadingZero",
             "BtBuzz",
-            "Clock24h"
+            "Clock24h",
+            "LineExtra"
         ],
         "projectType": "native",
         "resources": {
