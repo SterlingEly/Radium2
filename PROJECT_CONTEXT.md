@@ -45,7 +45,7 @@ The design originated around 2015 (Sterling Ely). First implemented by Mathew Re
 | 7 | 2026-12-22 | v2.4 / v2.12 | `3b55b69` | Info circle frames copy whole rows instead of single pixels (smoother pop on Round 2). |
 | 8 | 2026-12-22 | v2.4 / v2.13 | `f0c0a34` | Round: each tick drawn once a frame (lighter launch laps; same pixels). |
 | 9 | 2026-12-23 | v2.4 / v2.14 | `b6c42d6` | Preview: info circle frames draw only the circle (about 12 frames a pop instead of 3 or 4). Side branch, not master, until Sterling's go. |
-| 10 | 2026-12-24 | v2.4 / v2.15 | (this commit) | Preview: intro laps at a steady 10 frames a second (slower steady pace where a watch can't keep up). Side branch. |
+| 10 | 2026-12-24 | v2.4 / v2.15 | `7d27bc5` | Preview: intro laps at a steady 10 frames a second (slower steady pace where a watch can't keep up). Side branch. |
 
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
