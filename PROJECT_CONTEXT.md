@@ -48,7 +48,7 @@ The design originated around 2015 (Sterling Ely). First implemented by Mathew Re
 | 10 | 2026-12-24 | v2.4 / v2.15 | `7d27bc5` | Preview: intro laps at a steady 10 frames a second (slower steady pace where a watch can't keep up). Side branch. |
 | 11 | 2026-12-24 | v2.4 / v2.16 | `37a8ebd` | Preview: main plus extra on lines 2 and 3 ("+ if there's room"), settings kit 10; nine combos split into a value and an extra. Side branch. |
 | 12 | 2026-12-24 | v2.4 / v2.17 | `d5c9b37` | Preview: live preview at the top of the settings page, all seven watches (tools/preview, shared with TallBoy and Bar Graph). Side branch. |
-| 13 | 2026-12-25 | v2.4 / v2.18 | (this commit) | Preview: sample weather is clear, so the Weather line's fit matches the watch. Side branch. |
+| 13 | 2026-12-25 | v2.4 / v2.18 | `28b8644` | Preview: sample weather is clear, so the Weather line's fit matches the watch. Side branch. |
 
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
