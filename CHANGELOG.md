@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Preview: sample weather is clear (2026-12-25; internal v2.18; preview, not on master)
+- The settings preview's sample weather is now clear ("72F, clear"), so the Weather line shows its long form where it fits and its short one where it doesn't, as on the watch; "partly cloudy" rarely fit, so Weather looked like Temperature (Sterling, on TallBoy's preview: "Can the live preview use the same truncation rules as the face?"). The shared SDK stand-in also logs the strings it draws, for tests.
+
 ### Live preview on the settings page (2026-12-24; internal v2.17; preview, not on master)
 - **The settings page now shows the face at the top and redraws it as you change things**, as TallBoy's does (Sterling, on TallBoy's: "Wow, the live configurator is awesome!", then "we should roll out live config to all faces"). The preview is Radium's own `src/c/main.c` built as WebAssembly with a small stand-in for the SDK (`tools/preview/`, shared with TallBoy and Bar Graph), so it is the watch's own rings, overlay and text, with fixed sample data, labelled. It stays pinned at the top on black, with a button for 1:1 pixels or half size. All seven watches; each build is about 45 KB in the app (gzipped), and the page carries only its own watch's.
 - **The info overlay shows in the preview whenever it is on** (Shake and 1 min show it at once, as a picture can't wait for a shake).
