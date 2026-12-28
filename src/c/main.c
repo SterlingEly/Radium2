@@ -1723,7 +1723,7 @@ static void prv_hold_arm_safety(void) {
 // visual interest, while the active elements load more slowly"). As the lit parts land, the info circle grows in
 // from the centre, if the overlay mode shows it at launch.
 //
-// Both fills use Bar Graph's cubic ease-out (fast at first, landing gently), so the two faces open alike. Colors stay
+// Both fills use Bar Graph's quadratic ease-out (fast at first, landing gently), so the two faces open alike. Colors stay
 // at their real values throughout. Shakes are ignored until the launch is over, so raising the wrist can't toggle
 // the overlay mid-launch.
 //
@@ -1765,13 +1765,16 @@ static int prv_ease_smoother(int x) {
   return x3 * poly / 100000;                           // 0..1000
 }
 
-// Cubic ease-out, 1 - (1 - x)^3: fast at first, landing gently; the same curve as Bar Graph's launch. x and result
-// in 0..1000; every product stays under 2^31.
+// Quadratic ease-out, 1 - (1 - x)^2: fast at first, landing gently; the same curve as Bar Graph's launch. x and result
+// in 0..1000; every product stays under 2^31. Until 2026-12-28 both faces used the cubic 1 - (1 - x)^3, whose last
+// stretch barely moved: the face sat nearly still, then the last lit hour popped in with the info circle (Sterling,
+// on his Round 2: "there's a slight pause and the l[a]st hour pops in with the info bubble... a slight stutter right
+// at the transition of time fill to info circle"). The quadratic still lands gently but keeps moving to the end.
 static int prv_ease_out(int x) {
   if (x <= 0) return 0;
   if (x >= 1000) return 1000;
   int u = 1000 - x;
-  return 1000 - (u * u / 1000) * u / 1000;
+  return 1000 - u * u / 1000;
 }
 
 // Ease-out with a slight overshoot (about 10%) and settle, for the info circle growing in. x and result 0..1000.
@@ -1824,8 +1827,11 @@ static void prv_launch_frame(LaunchFrame *lf) {
   int tl = tu - LAUNCH_T_LIT_AT;
   lf->sweep      = prv_ease_out(tu <= 0 ? 0 : (tu >= LAUNCH_T_UNLIT ? 1000 : tu * 1000 / LAUNCH_T_UNLIT));
   lf->lit        = prv_ease_out(tl <= 0 ? 0 : (tl >= LAUNCH_T_LIT   ? 1000 : tl * 1000 / LAUNCH_T_LIT));
-  lf->minutes    = min_end  * lf->lit / 1000;
-  lf->hour_units = hour_end * lf->lit / 1000;
+  // Rounded, not truncated: truncated, the last lit hour (or minute) waited for the curve's very end and came in on
+  // the same frame as the info circle; rounded, it lands as the fill reaches its last half step. The unlit sweep is
+  // rounded up and runs ahead, so a lit unit still never shows past it.
+  lf->minutes    = (min_end  * lf->lit + 500) / 1000;
+  lf->hour_units = (hour_end * lf->lit + 500) / 1000;
 
   // Info circle: nothing until everything has landed, then it grows in.
   int g = s_launch_ms - LAUNCH_T_HOLD - LAUNCH_T_FILL;

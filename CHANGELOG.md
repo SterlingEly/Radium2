@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Preview: no stall before the info circle (2026-12-28; internal v2.23; preview, not on master)
+- **The launch no longer seems to pause just before it lands.** Sterling, on his Round 2: "there's a slight pause and the l[a]st hour pops in with the info bubble... a slight stutter right at the transition of time fill to info circle". The fills' curve was so slow at its end that the face barely moved, and the last lit hour was counted down until the curve's very end, so it came in on the same frame as the info circle. Now the curve is a gentler ease-out (quadratic, was cubic), and the lit hours and minutes are rounded, so the last hour lands about 0.2 s before the circle starts. Same timings; Bar Graph uses the same curve.
+
 ### Preview: staggered launch, like Bar Graph's (2026-12-28; internal v2.22; preview, not on master)
 - **The unlit ticks fill first and the lit parts follow**, as on Bar Graph. Sterling picked it from mockups of both faces both ways ("Both staggered"), then: staggered "def looks better and is maybe the proper realization of the extra motion we're were trying to do with the extra laps before. I think make each even longer and overlap less… maybe something like .75 sec each with .25 sec overlap?"
 - After 0.1 s on the empty dial, the unlit ticks and steps track fill from 0.1 to 0.85 s; the lit hours, minutes and steps, and the battery or daylight draining to their level, from 0.6 to 1.35 s; then the info circle grows in over 0.4 s. **1.75 s in all**, all clockwise. Bar Graph's launch uses the same timing.
