@@ -68,7 +68,7 @@ The original is still listed: [Pebble App Store](https://apps.repebble.com/radiu
 | 13 | 2026-12-25 | v2.4 / v2.18 | `28b8644` | Preview: sample weather is clear, so the Weather line's fit matches the watch. Side branch. |
 | 14 | 2026-12-28 | v2.4 / v2.19 | `684f203` | Preview: the launch fills once, unlit with lit, 1.2 s (was 3.25 s with two laps); fixes the Time and Time Round reset when the info lines first draw. Side branch. |
 | 15 | 2026-12-28 | v2.4 / v2.20 | `747e4ff` | Preview: 0.3 s hold on the empty dial (1.5 s in all); battery and daylight drain from full again; every edge moves clockwise. Side branch. |
-| 16 | 2026-12-28 | v2.4 / v2.21 | (this commit) | Preview: 0.1 s on the empty dial, 1 s fill (1.5 s in all); no dark slivers on the empty dial. Side branch. |
+| 16 | 2026-12-28 | v2.4 / v2.21 | `465d2d3` | Preview: 0.1 s on the empty dial, 1 s fill (1.5 s in all); no dark slivers on the empty dial. Side branch. |
 
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
