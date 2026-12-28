@@ -115,7 +115,16 @@ PERMISSIONS (what each one is for):
 - Location: finds your weather, UV, air quality, sunrise and sunset. Only a rounded position (about 1 km) goes to Open-Meteo, about every 30 minutes.
 - Internet: reaches only Open-Meteo, for weather and air quality. No account, no ads, no tracking.
 ```
-- Credits: "Prototype implementation by MathewReiss" becomes "Prototype implementation by Mathew Reiss" (one spelling everywhere)
+- Credits and thanks (Sterling, 2026-12-28: the store pages "should also thank original collaborators and provide links to the old faces"; he was the designer from the start). Replace the credits block and the "still on the store" line with:
+
+```
+2015: Radium designed by Sterling Ely
+2015: Prototype by Mathew Reiss
+2016: Original Radium completed and released by MicroByte
+2026: Radium 2 rebuilt by Sterling Ely & Claude (Anthropic)
+
+Thanks to Mathew Reiss and MicroByte for building the original Radium from my design. It's still on the store: https://apps.repebble.com/radium_584b212dce45dc907d00008f (Rebble: https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f)
+```
 
 ### Draft release notes
 
@@ -128,7 +137,7 @@ Bigger overlay, more info, and a pace-aware ring.
 - Thicker outer ring on Pebble Round 2, and a thinner one on Pebble Time Round and the 144×168 Pebbles
 - In 1 min mode the info also shows for a minute when the face opens
 - Info icons redrawn to match the TallBoy watchface
-- The face opens with a launch: the ticks and ring fill, the tips run two extra laps, and the info circle grows in as they land
+- The face opens with a quick launch: the ticks and ring fill once, lit and unlit together, and the info circle grows in as they land
 - On the original Pebble the outer ring is hidden by default; turned on, it shows sunrise & sunset
 - "08:04" or "8:04" for 12-hour time (hidden when the watch is set to 24-hour)
 - Four info lines by default

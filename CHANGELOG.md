@@ -7,6 +7,11 @@
 
 ## v2.4 (unreleased)
 
+### Preview: the launch fills once (2026-12-28; internal v2.19; preview, not on master)
+- **The face fills once and stops, unlit parts included, as Bar Graph's does.** Sterling, after wearing it: "the initial fill reads well and then the fast lap spins after just kinda read as blinking… So maybe it should just fill once and stop… but much like bar graph, I think the unlit parts should fill the same way." The unlit ticks and ring tracks sweep round fast while the lit hours, minutes and ring grow to the time on the same curve, landing together after 0.8 s; then the info circle grows in over 0.4 s. **1.2 s in all, was 3.25 s** (Sterling asked for 1 to 1.5 s, the fill one to two times the pop).
+- The curve is Bar Graph's cubic ease-out (fast first, landing gently), so the two faces open alike. Battery and daylight now fill from empty like steps (they drained from full). The two extra laps and their lone tips are gone, B&W tip colors included.
+- **Fixed: Pebble Time and Time Round reset when the info circle first drew its lines** (emulator; builds 9 to 13). Drawing an info line went past the end of the app's small stack, a hard fault that restarts the watch. The line's text buffers (about 330 bytes) are now static instead of on the stack. The Round 2 and Time 2 have more stack and didn't fault.
+
 ### Preview: sample weather is clear (2026-12-25; internal v2.18; preview, not on master)
 - The settings preview's sample weather is now clear ("72F, clear"), so the Weather line shows its long form where it fits and its short one where it doesn't, as on the watch; "partly cloudy" rarely fit, so Weather looked like Temperature (Sterling, on TallBoy's preview: "Can the live preview use the same truncation rules as the face?"). The shared SDK stand-in also logs the strings it draws, for tests.
 

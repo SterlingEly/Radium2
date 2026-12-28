@@ -54,7 +54,7 @@ Not yet released; not yet device-tested.
 - **Settings page** — laid out like TallBoy's, from a shared kit, in a radium-dial theme; Show reads On / Off / Shake / 1 min
 - **32 color presets and a new default** — four rows (Dark, Light, Color, Special) in spectrum order. The default is Radium: green hours, cyan minutes, white tips; the old all-green look is the Classic preset. Unlit tracks are kept at strong contrast from lit for e-paper
 - **"1 min" mode** — the full starburst at rest, the time and info lines for a minute after a shake (Shake stays the default)
-- **Launch** — the face opens unlit, the ticks and outer ring fill while the hour and minute tips run two extra laps, then the info circle grows in as they land (3.2 s, timed by the clock, so the same on every watch)
+- **Launch** — the face opens empty and fills once: the unlit ticks and ring tracks sweep round fast while the lit hours, minutes and ring grow to the time on the same curve, all landing together after 0.8 s; then the info circle grows in (0.4 s), 1.2 s in all, timed by the clock, so the same on every watch
 - **Four info lines by default** — temperature, day and date, typical steps and steps (battery and the Bluetooth rune on the original Pebble)
 - **"08:04" or "8:04"** — 12-hour time with or without the leading zero (on by default); the choice is hidden when the watch is set to 24-hour
 - **Black-and-white 24h** — each two-hour slot is cut in two, one half per hour, as on color watches
@@ -127,19 +127,17 @@ The Pebble phone app asks for these when the face is installed. It has no place 
 
 ## History and credits
 
-Radium has a long lineage: Sterling Ely designed it in 2015, other Pebble developers built and released the original, and in 2026 Sterling and Claude rebuilt, updated and improved it.
+Sterling Ely designed Radium in 2015 and has been its designer from the start. Mathew Reiss and MicroByte built the original from his design, and in 2026 Sterling and Claude rebuilt, updated and improved it as Radium 2. Thank you, Mathew and MicroByte.
 
-**December 2015 — Original design (Sterling Ely)**
-The concept was designed for the Pebble Time Round: a radial bar graph where filled wedge segments encode time, battery, and steps — readable as pure geometry without a digital readout. Sterling posted it on the Pebble Forums in December 2015.
+- **December 2015 — design (Sterling Ely):** begun the night of December 3 for the Pebble Time Round, a radial bar graph whose wedges encode time, battery and steps. Posted on December 9 as "Watchface Design Concept: "Radium" Radial Bar Graph" on the Pebble Forums and Reddit, asking developers to help build it. Sterling presented it at the first Pebble LA meetup on December 10.
+- **December 2015 — prototype (Mathew Reiss):** built the same afternoon it was posted, December 9: [MathewReiss/radium](https://github.com/MathewReiss/radium). This repository is a fork of it, and the prototype's seven commits are kept in its history.
+- **December 2015 – December 2016 — implementation (MicroByte):** MicroByte carried the build forward from December 2015, with Sterling reviewing it, and released Radium v1.0 for Pebble Time and Time Round on December 9, 2016, a year to the day after the concept post. MicroByte's source code has not been published; the only public Radium code from that era is Mathew Reiss's prototype.
+- **The original is still listed:** [Pebble App Store](https://apps.repebble.com/radium_584b212dce45dc907d00008f) · [Rebble App Store](https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f).
+- **February–March 2026 — Radium 2 (Sterling Ely and Claude):** the rebuild started on February 28; v2.1, the first public release, came on March 11 for all seven platforms. Sterling designed and directed; Claude implemented.
+- **March–May 2026:** v2.2 (March 31: info lines, weather), v2.3 (April 14: the Sunrise & Sunset ring), v2.3.1 (May 24), the live version.
+- **October–December 2026:** v2.4 work, unreleased: three overlay sizes, UV, air quality and pace, info lines shared with TallBoy, the 32 shared presets, the launch animation, installs from the phone, and a live preview on the settings page.
 
-**December 2015 — Prototype (Mathew Reiss)**
-Mathew Reiss built the first prototype the day the concept was posted. GitHub: [MathewReiss/radium](https://github.com/MathewReiss/radium). This repository is a fork of it, and the prototype's commits are kept in its history.
-
-**2015–2016 — Implementation and v1.0 release (MicroByte)**
-MicroByte carried the implementation forward, and Radium v1.0 was released in December 2016. The original Radium is still listed: [Pebble App Store](https://apps.repebble.com/radium_584b212dce45dc907d00008f) · [Rebble App Store](https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f). MicroByte's v1.0 source code has not been published; the only public Radium code from that era is Mathew Reiss's prototype above.
-
-**March 2026 — Radium 2 (Sterling Ely and Claude)**
-Rebuilt, updated and improved: a full rebuild for all modern Pebble platforms. Adds color customization, 40 presets, 24h mode, 4 configurable info lines, live weather, solar ring, and health metrics.
+The full dated timeline, with where each date comes from, is in [docs/timeline.md](docs/timeline.md).
 
 ---
 
