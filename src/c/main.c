@@ -118,9 +118,9 @@
 // fills once and stops, unlit parts included, as Bar Graph's does (Sterling: "the initial fill reads well and then
 // the fast lap spins after just kinda read as blinking... So maybe it should just fill once and stop… but much like
 // bar graph, I think the unlit parts should fill the same way"). He asked for the fill to be one to two times the
-// info pop, "making the total radium intro 1-1.5 sec": 800 ms of fill and the 400 ms pop, after a 300 ms hold on the
-// empty dial (Sterling, 2026-12-28: "Add the 0.3 s hold"; the watch's opening animation covered part of the fill),
-// make 1.5 s. (Until then:
+// info pop, "making the total radium intro 1-1.5 sec". Then a hold on the empty dial, so the watch's opening animation
+// can't hide the fill (Sterling: "Add the 0.3 s hold"), and after wearing that: "reduce empty time to .2 or .1 and
+// give that time to the spin up". Now 100 ms empty, 1000 ms of fill and the 400 ms pop: 1.5 s. (Until then:
 // 150 ms unlit, 2.7 s of fill with two extra laps of the tips, then the pop: 3.25 s.)
 #define LAUNCH_FRAME_MS   33       // ~30 frames a second (the circle growing in; and the shake pops)
 // The fill runs at a steady pace, 10 frames a second where the watch can draw them that fast (Sterling, 2026-12-24:
@@ -131,14 +131,14 @@
 // for the rest of the launch (up to LAUNCH_PACE_MAX_MS), so a slower watch settles on a pace it can hold rather than
 // skipping now and then. A late frame or two (an extra redraw) doesn't count, and neither does anything in the first
 // LAUNCH_PACE_SETTLE_MS, while the face is still starting up (500 ms while the launch ran 3.25 s; 200 now that the
-// fill is 800 ms, so a slow watch can still settle within it). Sterling, 2026-12-28: "the initial fill reads well",
+// fill is 1 s, so a slow watch can still settle within it). Sterling, 2026-12-28: "the initial fill reads well",
 // so the fill keeps this pace.
 #define LAUNCH_PACE_MS        100
 #define LAUNCH_PACE_STEP_MS    25
 #define LAUNCH_PACE_MAX_MS    200
 #define LAUNCH_PACE_SETTLE_MS 200
-#define LAUNCH_T_HOLD     300      // the empty dial, so the watch's own opening animation can't hide the fill
-#define LAUNCH_T_FILL     800      // everything fills once, lit and unlit landing together
+#define LAUNCH_T_HOLD     100      // the empty dial, so the watch's own opening animation can't hide the fill
+#define LAUNCH_T_FILL     1000     // everything fills once, lit and unlit landing together
 #define LAUNCH_T_GROW     OVERLAY_T_POP   // the info circle growing in, the same as it does on a shake
 #define LAUNCH_T_TOTAL    (LAUNCH_T_HOLD + LAUNCH_T_FILL + LAUNCH_T_GROW)
 
@@ -730,14 +730,14 @@ static void draw_wedge(GContext *ctx, int cx, int cy, int radius,
 }
 
 // Launch only: paints the background over the sector from a0 to a1 degrees (clockwise, 0 = 12 o'clock), from the
-// centre out past the screen corners, so ticks there don't show yet. It is drawn as wedges of at most 20 degrees,
-// since one triangle can't cover a wide sector: at 20 degrees the far edge of each wedge stays within 2% of `reach`.
+// centre out past the screen corners (`reach`), so ticks there don't show yet. One radial fill covers the whole
+// sector. Triangles were tried first, but a filled path leaves out pixels along an edge, and the seams between them
+// let thin radial slivers of tick through, worst near the centre (Sterling, 2026-12-28, on build 15: "when empty
+// there are still some random dark radial slivers").
 static void prv_cover_sector(GContext *ctx, int cx, int cy, int reach, GColor bg, int a0, int a1) {
   graphics_context_set_fill_color(ctx, bg);
-  for (int a = a0; a < a1; a += 20) {
-    int b = (a + 20 < a1) ? a + 20 : a1;
-    draw_wedge(ctx, cx, cy, reach, DEG_TO_TRIGANGLE(a), DEG_TO_TRIGANGLE(b));
-  }
+  graphics_fill_radial(ctx, GRect(cx - reach, cy - reach, 2 * reach, 2 * reach), GOvalScaleModeFitCircle, reach,
+                       DEG_TO_TRIGANGLE(a0), DEG_TO_TRIGANGLE(a1));
 }
 
 // Fills `len` px of one half of the rect ring, a strip `t` px thick around the screen edge (see the rect ring in
@@ -2470,13 +2470,20 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   if (lf.sweep < 1000) {
     int reach = w + h;                                       // past every screen corner
     int dm = (60 * lf.sweep + 999) / 1000;                   // minute ticks reached so far, rounded up
-    if (dm < 60) prv_cover_sector(ctx, cx, cy, reach, col_bg, 3 + 2*dm + 5*(dm/5), 180);
+    // Each sector starts a little before its first tick and ends a little past 6 or 12 o'clock, inside the gaps
+    // there, so no edge of a covering wedge lies along a tick's own edge (a path's edge pixels can be left out).
+    // Back 2 degrees across a group's 5-degree pad, 1 across the 1-degree gap between colour ticks, none on B&W,
+    // whose minute ticks touch.
+    if (dm < 60) {
+      int back = (dm % 5 == 0) ? 2 : PBL_IF_COLOR_ELSE(1, 0);
+      prv_cover_sector(ctx, cx, cy, reach, col_bg, 3 + 2*dm + 5*(dm/5) - back, 181);
+    }
     int lap = is_24h_face ? 24 : 12;                         // hour units round the dial
     int du  = (lap * lf.sweep + 999) / 1000;                 // hour units reached so far, rounded up
     if (du < lap) {
       int a = is_24h_face ? 183 + 15*(du/2) + 6*(du%2)       // 24h: a unit is half a slot (its second half at +6)
                           : 183 + 15*du;
-      prv_cover_sector(ctx, cx, cy, reach, col_bg, a, 360);
+      prv_cover_sector(ctx, cx, cy, reach, col_bg, a - 2, 361);   // slots and halves have 3+ degrees of gap before
     }
   }
 

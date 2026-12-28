@@ -7,6 +7,10 @@
 
 ## v2.4 (unreleased)
 
+### Preview: shorter beat, longer fill, no slivers (2026-12-28; internal v2.21; preview, not on master)
+- **0.1 s on the empty dial and 1.0 s of fill** (was 0.3 and 0.8), still 1.5 s with the 0.4 s pop. Sterling, from the wrist: "reduce empty time to .2 or .1 and give that time to the spin up".
+- **Fixed: thin dark radial slivers on the empty dial** (Sterling: "when empty there are still some random dark radial slivers"). The ticks not yet reached were covered by 20-degree triangles, and a filled path leaves out pixels along an edge, so unlit ticks showed through at every seam, worst near the centre. One radial fill per half now covers them with no seams.
+
 ### Preview: a beat on the empty dial, battery drains again, all clockwise (2026-12-28; internal v2.20; preview, not on master)
 - **The fill waits 0.3 s on the empty dial**, so the watch's own opening animation doesn't hide it (Sterling: "Add the 0.3 s hold"). 1.5 s in all: 0.3 s hold, 0.8 s fill, 0.4 s info pop.
 - **Battery and daylight drain from full again**, as in build 13 (Sterling, of build 14: "The battery fills in the wrong direction now. That was not supposed to change"). Their unlit tracks stay whole under the drain; the steps track still sweeps out with the steps.
