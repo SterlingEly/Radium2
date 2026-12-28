@@ -35,7 +35,7 @@ The original Radium is still listed: [Pebble App Store](https://apps.repebble.co
 | 9–13 December 2026 | Battery colors on by default, B&W 24-hour cuts, the Bluetooth buzz switch, the ring hidden on Pebble Classic, the info circle grows in after the launch, and a pass to wake the watch only once a minute. |
 | 21 December 2026 | Build 1: first build installed on a watch straight from the phone. |
 | 22–25 December 2026 | Builds 2–13: settings kit 8, a 0.4 s info pop with smoother frames, a steadier launch, main plus extra on the middle lines, and a live preview of the face at the top of the settings page for all seven watches. |
-| 28 December 2026 | Build 14 (preview): the launch fills once and stops, unlit parts filling with the lit ones, 1.2 s in all (was 3.25 s with two extra laps). |
+| 28 December 2026 | Builds 14–15 (previews): the launch fills once and stops, unlit parts filling with the lit ones, every edge moving clockwise, after a 0.3 s beat on the empty dial: 1.5 s in all (was 3.25 s with two extra laps). |
 | not yet | Radium 2's next store release (v2.4). |
 
 Build-by-build detail is in [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md) (build table and version history) and [CHANGELOG.md](../CHANGELOG.md).

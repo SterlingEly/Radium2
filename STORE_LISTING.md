@@ -137,7 +137,7 @@ Bigger overlay, more info, and a pace-aware ring.
 - Thicker outer ring on Pebble Round 2, and a thinner one on Pebble Time Round and the 144×168 Pebbles
 - In 1 min mode the info also shows for a minute when the face opens
 - Info icons redrawn to match the TallBoy watchface
-- The face opens with a quick launch: the ticks and ring fill once, lit and unlit together, and the info circle grows in as they land
+- The face opens with a quick launch: the ticks and ring fill once, clockwise, lit and unlit together, and the info circle grows in as they land
 - On the original Pebble the outer ring is hidden by default; turned on, it shows sunrise & sunset
 - "08:04" or "8:04" for 12-hour time (hidden when the watch is set to 24-hour)
 - Four info lines by default

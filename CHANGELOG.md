@@ -7,6 +7,11 @@
 
 ## v2.4 (unreleased)
 
+### Preview: a beat on the empty dial, battery drains again, all clockwise (2026-12-28; internal v2.20; preview, not on master)
+- **The fill waits 0.3 s on the empty dial**, so the watch's own opening animation doesn't hide it (Sterling: "Add the 0.3 s hold"). 1.5 s in all: 0.3 s hold, 0.8 s fill, 0.4 s info pop.
+- **Battery and daylight drain from full again**, as in build 13 (Sterling, of build 14: "The battery fills in the wrong direction now. That was not supposed to change"). Their unlit tracks stay whole under the drain; the steps track still sweeps out with the steps.
+- **Rule (Sterling, 2026-12-28): "All movement should be clockwise."** Every moving edge in the launch now goes clockwise: the minutes from 12, the hours and steps from 6, and the battery, daylight and night edges as they drain.
+
 ### Preview: the launch fills once (2026-12-28; internal v2.19; preview, not on master)
 - **The face fills once and stops, unlit parts included, as Bar Graph's does.** Sterling, after wearing it: "the initial fill reads well and then the fast lap spins after just kinda read as blinking… So maybe it should just fill once and stop… but much like bar graph, I think the unlit parts should fill the same way." The unlit ticks and ring tracks sweep round fast while the lit hours, minutes and ring grow to the time on the same curve, landing together after 0.8 s; then the info circle grows in over 0.4 s. **1.2 s in all, was 3.25 s** (Sterling asked for 1 to 1.5 s, the fill one to two times the pop).
 - The curve is Bar Graph's cubic ease-out (fast first, landing gently), so the two faces open alike. Battery and daylight now fill from empty like steps (they drained from full). The two extra laps and their lone tips are gone, B&W tip colors included.

@@ -118,7 +118,9 @@
 // fills once and stops, unlit parts included, as Bar Graph's does (Sterling: "the initial fill reads well and then
 // the fast lap spins after just kinda read as blinking... So maybe it should just fill once and stop… but much like
 // bar graph, I think the unlit parts should fill the same way"). He asked for the fill to be one to two times the
-// info pop, "making the total radium intro 1-1.5 sec": 800 ms of fill and the 400 ms pop make 1.2 s. (Until then:
+// info pop, "making the total radium intro 1-1.5 sec": 800 ms of fill and the 400 ms pop, after a 300 ms hold on the
+// empty dial (Sterling, 2026-12-28: "Add the 0.3 s hold"; the watch's opening animation covered part of the fill),
+// make 1.5 s. (Until then:
 // 150 ms unlit, 2.7 s of fill with two extra laps of the tips, then the pop: 3.25 s.)
 #define LAUNCH_FRAME_MS   33       // ~30 frames a second (the circle growing in; and the shake pops)
 // The fill runs at a steady pace, 10 frames a second where the watch can draw them that fast (Sterling, 2026-12-24:
@@ -135,9 +137,10 @@
 #define LAUNCH_PACE_STEP_MS    25
 #define LAUNCH_PACE_MAX_MS    200
 #define LAUNCH_PACE_SETTLE_MS 200
+#define LAUNCH_T_HOLD     300      // the empty dial, so the watch's own opening animation can't hide the fill
 #define LAUNCH_T_FILL     800      // everything fills once, lit and unlit landing together
 #define LAUNCH_T_GROW     OVERLAY_T_POP   // the info circle growing in, the same as it does on a shake
-#define LAUNCH_T_TOTAL    (LAUNCH_T_FILL + LAUNCH_T_GROW)
+#define LAUNCH_T_TOTAL    (LAUNCH_T_HOLD + LAUNCH_T_FILL + LAUNCH_T_GROW)
 
 // Overlay sizes. The stored value 1 was called "large" through v2.3.1; it is now "medium" and
 // looks exactly the same, so existing saved settings keep working. The new Large is value 2.
@@ -1792,7 +1795,7 @@ static int prv_pop_scale(void) {
 }
 
 // The launch's last part: the tips have landed and the info circle grows in over a still face.
-static bool prv_launch_growing(void) { return s_launch_ms > LAUNCH_T_FILL; }
+static bool prv_launch_growing(void) { return s_launch_ms > LAUNCH_T_HOLD + LAUNCH_T_FILL; }
 // The circle grows or shrinks over a face that stays still: a pop, or the end of the launch.
 static bool prv_circle_moving(void) {
   return s_launch_on ? prv_launch_growing() : s_pop_dir != 0;
@@ -1806,16 +1809,17 @@ static void prv_launch_frame(LaunchFrame *lf) {
   lf->overlay = (s_pop_dir != 0) ? prv_pop_scale() : 1000;   // mid-pop, the circle's size
   if (!s_launch_on) return;                    // the finished face
 
-  // Motion: one curve over LAUNCH_T_FILL. The lit fills are rounded down, so a lit tick never shows ahead of the
+  // Motion: the empty dial for LAUNCH_T_HOLD, then one curve over LAUNCH_T_FILL. The lit fills are rounded down, so a lit tick never shows ahead of the
   // unlit sweep (which covers the whole half in the same time) and the last one lands with it.
-  int x = s_launch_ms >= LAUNCH_T_FILL ? 1000 : s_launch_ms * 1000 / LAUNCH_T_FILL;
+  int t = s_launch_ms - LAUNCH_T_HOLD;
+  int x = t <= 0 ? 0 : (t >= LAUNCH_T_FILL ? 1000 : t * 1000 / LAUNCH_T_FILL);
   int e = prv_ease_out(x);
   lf->sweep      = e;
   lf->minutes    = min_end  * e / 1000;
   lf->hour_units = hour_end * e / 1000;
 
   // Info circle: nothing until everything has landed, then it grows in.
-  int g = s_launch_ms - LAUNCH_T_FILL;
+  int g = s_launch_ms - LAUNCH_T_HOLD - LAUNCH_T_FILL;
   lf->overlay = (g <= 0) ? 0 : (g >= LAUNCH_T_GROW ? 1000 : prv_ease_back_out(g * 1000 / LAUNCH_T_GROW));
 }
 
@@ -1982,7 +1986,7 @@ static void prv_launch_step(void *unused) {
   time_t sec;  uint16_t ms;
   time_ms(&sec, &ms);
   int now  = (int)(sec - s_launch_sec0) * 1000 + (int)ms - (int)s_launch_ms0;
-  int land = LAUNCH_T_FILL;
+  int land = LAUNCH_T_HOLD + LAUNCH_T_FILL;
   if (now >= LAUNCH_T_TOTAL) {
     s_launch_ms = now;
     s_launch_on = false;                         // the finished face from here on
@@ -2590,30 +2594,34 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       if (marker_pct > 100) marker_pct = 100;
     }
 
-    // Launch: the ring builds with the ticks (see "LAUNCH ANIMATION"). Each half's unlit track sweeps out from where
-    // its fill starts while the fill grows to its value on the same curve, and the pace notch rolls in along the
-    // steps arc (hidden until then). Colors were set above from the real values, so they hold steady. (Until
-    // 2026-12-28 battery and daylight drained from full instead.)
-    int sweep = lf.sweep;
-    right_pct = right_pct * sweep / 1000;
-    left_pct  = left_pct  * sweep / 1000;
+    // Launch: the ring builds with the ticks (see "LAUNCH ANIMATION"), each half on the same curve. Battery, daylight
+    // and night drain from full to their value over their whole unlit track; steps fill from empty while their
+    // unlit track sweeps out with them, and the pace notch rolls in along the steps arc (hidden until then). An arc
+    // that is empty for real stays empty. Colors were set above from the real values, so they hold steady.
+    // Sterling, 2026-12-28, when build 14 had battery filling up from empty: "The battery fills in the wrong
+    // direction now. That was not supposed to change." Keep the draining halves draining.
+    int sweep      = lf.sweep;
+    int step_sweep = solar_active ? 1000 : sweep;          // how much of the left half's unlit track shows
+    if (sweep < 1000) {
+      if (right_pct > 0 || !solar_active) right_pct = 100 - (100 - right_pct) * sweep / 1000;
+      if (solar_active) { if (left_pct > 0) left_pct = 100 - (100 - left_pct) * sweep / 1000; }
+      else              left_pct = left_pct * sweep / 1000;
+    }
     if (marker_pct >= 0) marker_pct = (sweep == 0) ? -1 : marker_pct * sweep / 1000;
 
     if (is_round) {
       // Round ring: right half 3..177 degrees (battery / day), left half 183..357 (steps / night); 174 degrees of
       // travel each, with 3-degree gaps at 12 and 6 o'clock.
-      // Unlit tracks, each swept out from where its fill starts (whole once the launch is over): the right half and
-      // steps from 6 o'clock, night from 12.
-      int span = 174 * sweep / 1000;
+      // Unlit tracks: the right half's always whole (its fill drains from full during the launch); the steps track
+      // sweeps out from 6 o'clock with the steps (whole once the launch is over).
+      graphics_context_set_fill_color(ctx, col_dbatt);
+      graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_THICK,
+                           DEG_TO_TRIGANGLE(3), DEG_TO_TRIGANGLE(177));
+      int span = 174 * step_sweep / 1000;
       if (span > 0) {
-        graphics_context_set_fill_color(ctx, col_dbatt);
-        graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_THICK,
-                             DEG_TO_TRIGANGLE(177 - span), DEG_TO_TRIGANGLE(177));
         graphics_context_set_fill_color(ctx, col_dstep);
-        if (solar_active) graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_THICK,
-                                               DEG_TO_TRIGANGLE(357 - span), DEG_TO_TRIGANGLE(357));
-        else              graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_THICK,
-                                               DEG_TO_TRIGANGLE(183), DEG_TO_TRIGANGLE(183 + span));
+        graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_THICK,
+                             DEG_TO_TRIGANGLE(183), DEG_TO_TRIGANGLE(183 + span));
       }
       if (right_pct > 0) {
         graphics_context_set_fill_color(ctx, col_batt);
@@ -2660,14 +2668,14 @@ static void draw_layer(Layer *layer, GContext *ctx) {
 
       // Each half's unlit track, then its fill, as runs along the half's path (prv_ring_rect_run). The right half
       // (battery or daylight) starts at 6 o'clock and runs counter-clockwise (6 -> 3 -> 12); the left half starts at
-      // 6 for steps (6 -> 9 -> 12) and at 12 for night (12 -> 9 -> 6). During the launch the unlit tracks sweep out
-      // with the fills (see "LAUNCH ANIMATION"); after it they are whole.
+      // 6 for steps (6 -> 9 -> 12) and at 12 for night (12 -> 9 -> 6). During the launch the steps track sweeps out
+      // with the steps (see "LAUNCH ANIMATION"); the draining halves' tracks are whole throughout.
       graphics_context_set_fill_color(ctx, col_dbatt);
-      prv_ring_rect_run(ctx, w, h, t, gap, true,  true,          total * sweep / 1000);
+      prv_ring_rect_run(ctx, w, h, t, gap, true,  true,          total);
       graphics_context_set_fill_color(ctx, col_batt);
       prv_ring_rect_run(ctx, w, h, t, gap, true,  true,          total * right_pct / 100);
       graphics_context_set_fill_color(ctx, col_dstep);
-      prv_ring_rect_run(ctx, w, h, t, gap, false, !solar_active, total * sweep / 1000);
+      prv_ring_rect_run(ctx, w, h, t, gap, false, !solar_active, total * step_sweep / 1000);
       graphics_context_set_fill_color(ctx, col_step_draw);
       prv_ring_rect_run(ctx, w, h, t, gap, false, !solar_active, total * left_pct / 100);
 
