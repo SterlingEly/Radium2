@@ -7,6 +7,10 @@
 
 ## v2.4 (unreleased)
 
+### Preview: staggered launch, like Bar Graph's (2026-12-28; internal v2.22; preview, not on master)
+- **The unlit ticks fill first and the lit parts follow**, as on Bar Graph. Sterling picked it from mockups of both faces both ways ("Both staggered"), then: staggered "def looks better and is maybe the proper realization of the extra motion we're were trying to do with the extra laps before. I think make each even longer and overlap less… maybe something like .75 sec each with .25 sec overlap?"
+- After 0.1 s on the empty dial, the unlit ticks and steps track fill from 0.1 to 0.85 s; the lit hours, minutes and steps, and the battery or daylight draining to their level, from 0.6 to 1.35 s; then the info circle grows in over 0.4 s. **1.75 s in all**, all clockwise. Bar Graph's launch uses the same timing.
+
 ### Preview: shorter beat, longer fill, no slivers (2026-12-28; internal v2.21; preview, not on master)
 - **0.1 s on the empty dial and 1.0 s of fill** (was 0.3 and 0.8), still 1.5 s with the 0.4 s pop. Sterling, from the wrist: "reduce empty time to .2 or .1 and give that time to the spin up".
 - **Fixed: thin dark radial slivers on the empty dial** (Sterling: "when empty there are still some random dark radial slivers"). The ticks not yet reached were covered by 20-degree triangles, and a filled path leaves out pixels along an edge, so unlit ticks showed through at every seam, worst near the centre. One radial fill per half now covers them with no seams.

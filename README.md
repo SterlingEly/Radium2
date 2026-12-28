@@ -54,7 +54,7 @@ Not yet released; not yet device-tested.
 - **Settings page** — laid out like TallBoy's, from a shared kit, in a radium-dial theme; Show reads On / Off / Shake / 1 min
 - **32 color presets and a new default** — four rows (Dark, Light, Color, Special) in spectrum order. The default is Radium: green hours, cyan minutes, white tips; the old all-green look is the Classic preset. Unlit tracks are kept at strong contrast from lit for e-paper
 - **"1 min" mode** — the full starburst at rest, the time and info lines for a minute after a shake (Shake stays the default)
-- **Launch** — the face opens on an empty dial for 0.1 s, then fills once, everything moving clockwise: the unlit ticks sweep round fast while the lit hours, minutes and steps grow to the time and battery or daylight drain from full to their level, all on one curve, landing together after 1 s; then the info circle grows in (0.4 s). 1.5 s in all, timed by the clock, so the same on every watch
+- **Launch** — the face opens on an empty dial for 0.1 s, then fills once, everything moving clockwise and staggered like Bar Graph's: the unlit ticks first (0.1 to 0.85 s), then the lit hours, minutes and steps, with battery or daylight draining from full to their level (0.6 to 1.35 s); then the info circle grows in (0.4 s). 1.75 s in all, timed by the clock, so the same on every watch
 - **Four info lines by default** — temperature, day and date, typical steps and steps (battery and the Bluetooth rune on the original Pebble)
 - **"08:04" or "8:04"** — 12-hour time with or without the leading zero (on by default); the choice is hidden when the watch is set to 24-hour
 - **Black-and-white 24h** — each two-hour slot is cut in two, one half per hour, as on color watches

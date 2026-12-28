@@ -120,8 +120,12 @@
 // bar graph, I think the unlit parts should fill the same way"). He asked for the fill to be one to two times the
 // info pop, "making the total radium intro 1-1.5 sec". Then a hold on the empty dial, so the watch's opening animation
 // can't hide the fill (Sterling: "Add the 0.3 s hold"), and after wearing that: "reduce empty time to .2 or .1 and
-// give that time to the spin up". Now 100 ms empty, 1000 ms of fill and the 400 ms pop: 1.5 s. (Until then:
-// 150 ms unlit, 2.7 s of fill with two extra laps of the tips, then the pop: 3.25 s.)
+// give that time to the spin up". Then, from mockups of both faces both ways, he picked "Both staggered": the unlit
+// parts fill first and the lit parts follow, overlapping, as on Bar Graph (unlit 0-0.5 s, lit 0.3-1.1 s there).
+// Then, of the staggered build: "make each even longer and overlap less… maybe something like .75 sec each with .25
+// sec overlap" (he called it "maybe the proper realization of the extra motion we were trying to do with the extra
+// laps"). Now: 100 ms empty; unlit 100-850 ms; lit 600-1350 ms; then the 400 ms pop: 1.75 s. (Builds 14-16 filled lit and
+// unlit on one curve together; before them, 150 ms unlit, 2.7 s of fill with two extra laps, then the pop: 3.25 s.)
 #define LAUNCH_FRAME_MS   33       // ~30 frames a second (the circle growing in; and the shake pops)
 // The fill runs at a steady pace, 10 frames a second where the watch can draw them that fast (Sterling, 2026-12-24:
 // "Try steady 10 fps"). Redrawing every tick takes 50 to 75 ms a frame on the 144 px emulators but 90 to 160 ms on
@@ -131,14 +135,17 @@
 // for the rest of the launch (up to LAUNCH_PACE_MAX_MS), so a slower watch settles on a pace it can hold rather than
 // skipping now and then. A late frame or two (an extra redraw) doesn't count, and neither does anything in the first
 // LAUNCH_PACE_SETTLE_MS, while the face is still starting up (500 ms while the launch ran 3.25 s; 200 now that the
-// fill is 1 s, so a slow watch can still settle within it). Sterling, 2026-12-28: "the initial fill reads well",
+// fill is about 1.25 s, so a slow watch can still settle within it). Sterling, 2026-12-28: "the initial fill reads well",
 // so the fill keeps this pace.
 #define LAUNCH_PACE_MS        100
 #define LAUNCH_PACE_STEP_MS    25
 #define LAUNCH_PACE_MAX_MS    200
 #define LAUNCH_PACE_SETTLE_MS 200
 #define LAUNCH_T_HOLD     100      // the empty dial, so the watch's own opening animation can't hide the fill
-#define LAUNCH_T_FILL     1000     // everything fills once, lit and unlit landing together
+#define LAUNCH_T_UNLIT    750      // the unlit ticks and tracks fill, from the end of the hold
+#define LAUNCH_T_LIT_AT   500      // the lit parts start, this long after the unlit ones (overlapping them)
+#define LAUNCH_T_LIT      750      // the lit parts fill to the time
+#define LAUNCH_T_FILL     (LAUNCH_T_LIT_AT + LAUNCH_T_LIT)   // from the end of the hold until everything has landed
 #define LAUNCH_T_GROW     OVERLAY_T_POP   // the info circle growing in, the same as it does on a shake
 #define LAUNCH_T_TOTAL    (LAUNCH_T_HOLD + LAUNCH_T_FILL + LAUNCH_T_GROW)
 
@@ -1707,16 +1714,16 @@ static void prv_hold_arm_safety(void) {
 // ============================================================
 // LAUNCH ANIMATION
 // ============================================================
-// When the face opens it builds itself instead of popping in. It starts empty, and everything fills clockwise from
-// where it starts, on one curve, so every part lands on the same frame: the minute ticks and the hour slots, unlit
-// and lit, and the outer ring's halves (steps, battery or daylight), track and fill. The unlit parts always fill the
-// whole dial, so they sweep fast and give the face its shape at once; each lit part covers only its own share in
-// the same time, so a small value fills slowly and still lands with the rest (Sterling, 2026-12-28, of Bar Graph's
-// launch: "because unlit is always there and full, it loads quickly, giving some guaranteed visual interest, while
-// the active elements load more slowly at the same overall animation time to land together"). As everything lands,
-// the info circle grows in from the centre, if the overlay mode shows it at launch.
+// When the face opens it builds itself instead of popping in, staggered like Bar Graph's (Sterling, 2026-12-28: "Both
+// staggered"). After a moment on the empty dial, the unlit parts fill first: the minute ticks clockwise from 12, the
+// hour slots and the steps track clockwise from 6. Partway through, the lit parts follow and fill to the time, the
+// battery, daylight and night arcs draining from full to their level (every moving edge goes clockwise: Sterling,
+// "All movement should be clockwise"). The unlit fill gives the face its shape at once; the lit fill lands last
+// (Sterling, of Bar Graph's launch: "because unlit is always there and full, it loads quickly, giving some guaranteed
+// visual interest, while the active elements load more slowly"). As the lit parts land, the info circle grows in
+// from the centre, if the overlay mode shows it at launch.
 //
-// The curve is Bar Graph's cubic ease-out (fast at first, landing gently), so the two faces open alike. Colors stay
+// Both fills use Bar Graph's cubic ease-out (fast at first, landing gently), so the two faces open alike. Colors stay
 // at their real values throughout. Shakes are ignored until the launch is over, so raising the wrist can't toggle
 // the overlay mid-launch.
 //
@@ -1727,7 +1734,8 @@ static void prv_hold_arm_safety(void) {
 typedef struct {
   int minutes;       // lit minute ticks, 0..60
   int hour_units;    // lit hour units: slots in 12h mode (1..12), half slots in 24h mode (0..23)
-  int sweep;         // how far round its half each unlit part has filled, and the ring's lit share, 0..1000
+  int sweep;         // how far round its half each unlit part has filled, 0..1000
+  int lit;           // how much of its share each lit part of the ring has filled, 0..1000
   int overlay;       // info circle size, per mille of its full radius: 0 = not shown yet, ~1100 at the overshoot
 } LaunchFrame;
 
@@ -1805,18 +1813,19 @@ static void prv_launch_frame(LaunchFrame *lf) {
   int min_end  = s_minute;                     // where each fill lands: the real time
   int hour_end = prv_hour_units_now();
 
-  lf->minutes = min_end;  lf->hour_units = hour_end;  lf->sweep = 1000;
+  lf->minutes = min_end;  lf->hour_units = hour_end;  lf->sweep = lf->lit = 1000;
   lf->overlay = (s_pop_dir != 0) ? prv_pop_scale() : 1000;   // mid-pop, the circle's size
   if (!s_launch_on) return;                    // the finished face
 
-  // Motion: the empty dial for LAUNCH_T_HOLD, then one curve over LAUNCH_T_FILL. The lit fills are rounded down, so a lit tick never shows ahead of the
-  // unlit sweep (which covers the whole half in the same time) and the last one lands with it.
-  int t = s_launch_ms - LAUNCH_T_HOLD;
-  int x = t <= 0 ? 0 : (t >= LAUNCH_T_FILL ? 1000 : t * 1000 / LAUNCH_T_FILL);
-  int e = prv_ease_out(x);
-  lf->sweep      = e;
-  lf->minutes    = min_end  * e / 1000;
-  lf->hour_units = hour_end * e / 1000;
+  // Motion: the empty dial for LAUNCH_T_HOLD, then the unlit fill over LAUNCH_T_UNLIT, and the lit fill over
+  // LAUNCH_T_LIT from LAUNCH_T_LIT_AT after the hold. The lit one starts later and runs no faster round the dial, so a
+  // lit tick never shows ahead of the unlit ones.
+  int tu = s_launch_ms - LAUNCH_T_HOLD;
+  int tl = tu - LAUNCH_T_LIT_AT;
+  lf->sweep      = prv_ease_out(tu <= 0 ? 0 : (tu >= LAUNCH_T_UNLIT ? 1000 : tu * 1000 / LAUNCH_T_UNLIT));
+  lf->lit        = prv_ease_out(tl <= 0 ? 0 : (tl >= LAUNCH_T_LIT   ? 1000 : tl * 1000 / LAUNCH_T_LIT));
+  lf->minutes    = min_end  * lf->lit / 1000;
+  lf->hour_units = hour_end * lf->lit / 1000;
 
   // Info circle: nothing until everything has landed, then it grows in.
   int g = s_launch_ms - LAUNCH_T_HOLD - LAUNCH_T_FILL;
@@ -2463,9 +2472,9 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     }
   }
 
-  // Launch: the unlit ticks sweep in with the lit ones (see "LAUNCH ANIMATION"). Every tick has been drawn above;
-  // here the background goes back over the part of each half the sweep hasn't reached. The lit ticks never reach
-  // past the sweep (each covers only its share of the same curve), so only unlit ticks are covered. The minutes run
+  // Launch: the unlit ticks sweep in ahead of the lit ones (see "LAUNCH ANIMATION"). Every tick has been drawn above;
+  // here the background goes back over the part of each half the unlit sweep hasn't reached. The lit ticks start
+  // later and never pass the unlit sweep, so only unlit ticks are covered. The minutes run
   // clockwise from 12, the hours clockwise from 6; a sector starts where the first tick not yet reached starts.
   if (lf.sweep < 1000) {
     int reach = w + h;                                       // past every screen corner
@@ -2607,14 +2616,14 @@ static void draw_layer(Layer *layer, GContext *ctx) {
     // that is empty for real stays empty. Colors were set above from the real values, so they hold steady.
     // Sterling, 2026-12-28, when build 14 had battery filling up from empty: "The battery fills in the wrong
     // direction now. That was not supposed to change." Keep the draining halves draining.
-    int sweep      = lf.sweep;
-    int step_sweep = solar_active ? 1000 : sweep;          // how much of the left half's unlit track shows
-    if (sweep < 1000) {
-      if (right_pct > 0 || !solar_active) right_pct = 100 - (100 - right_pct) * sweep / 1000;
-      if (solar_active) { if (left_pct > 0) left_pct = 100 - (100 - left_pct) * sweep / 1000; }
-      else              left_pct = left_pct * sweep / 1000;
+    int lit        = lf.lit;
+    int step_sweep = solar_active ? 1000 : lf.sweep;       // how much of the left half's unlit track shows
+    if (lit < 1000) {
+      if (right_pct > 0 || !solar_active) right_pct = 100 - (100 - right_pct) * lit / 1000;
+      if (solar_active) { if (left_pct > 0) left_pct = 100 - (100 - left_pct) * lit / 1000; }
+      else              left_pct = left_pct * lit / 1000;
     }
-    if (marker_pct >= 0) marker_pct = (sweep == 0) ? -1 : marker_pct * sweep / 1000;
+    if (marker_pct >= 0) marker_pct = (lit == 0) ? -1 : marker_pct * lit / 1000;
 
     if (is_round) {
       // Round ring: right half 3..177 degrees (battery / day), left half 183..357 (steps / night); 174 degrees of
