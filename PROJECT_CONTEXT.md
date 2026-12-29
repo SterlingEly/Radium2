@@ -71,7 +71,7 @@ The original is still listed: [Pebble App Store](https://apps.repebble.com/radiu
 | 16 | 2026-12-28 | v2.4 / v2.21 | `465d2d3` | Preview: 0.1 s on the empty dial, 1 s fill (1.5 s in all); no dark slivers on the empty dial. Side branch. |
 | 17 | 2026-12-28 | v2.4 / v2.22 | `e98081e` | Preview: staggered launch, each fill 0.75 s overlapping 0.25 s (unlit 0.1–0.85 s, lit 0.6–1.35 s), 1.75 s with the pop. Side branch. |
 | 18 | 2026-12-28 | v2.4 / v2.23 | `4eda1d3` | Preview: gentler ease-out and rounded lit hours and minutes, so the last hour lands before the info circle, not with it. Side branch. |
-| 19 | 2026-12-29 | v2.4 / v2.24 | (this commit) | Preview: 0.2 s empty dial before the launch (was 0.1 s), so the watch's opening animation no longer hides half the unlit fill. Side branch. |
+| 19 | 2026-12-29 | v2.4 / v2.24 | `1c84e4b` | Preview: 0.2 s empty dial before the launch (was 0.1 s), so the watch's opening animation no longer hides half the unlit fill. Side branch. |
 
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
