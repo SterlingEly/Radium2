@@ -141,7 +141,11 @@
 #define LAUNCH_PACE_STEP_MS    25
 #define LAUNCH_PACE_MAX_MS    200
 #define LAUNCH_PACE_SETTLE_MS 200
-#define LAUNCH_T_HOLD     100      // the empty dial, so the watch's own opening animation can't hide the fill
+// The empty dial at the start was 0.1 s until 2026-12-29. Sterling, from slow-motion video on the watch: "Radium's
+// first visible frame is about halfway through the unlit fill, so I think we need to add .1 sec to the pre-intro
+// pause". The watch's own opening animation (a port hole on round watches, a shutter on rect ones) runs about
+// 0.2 s on top of the face's first frames, so 0.2 s of empty dial now covers it.
+#define LAUNCH_T_HOLD     200      // the empty dial, so the watch's own opening animation can't hide the fill
 #define LAUNCH_T_UNLIT    750      // the unlit ticks and tracks fill, from the end of the hold
 #define LAUNCH_T_LIT_AT   500      // the lit parts start, this long after the unlit ones (overlapping them)
 #define LAUNCH_T_LIT      750      // the lit parts fill to the time

@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Preview: a longer empty dial (2026-12-29; internal v2.24; preview, not on master)
+- **0.2 s on the empty dial before the fill** (was 0.1 s), 1.85 s in all. Sterling, from slow-motion video on the watch: "Radium's first visible frame is about halfway through the unlit fill, so I think we need to add .1 sec to the pre-intro pause". The watch's own opening animation plays over the face's first frames for about 0.2 s.
+
 ### Preview: no stall before the info circle (2026-12-28; internal v2.23; preview, not on master)
 - **The launch no longer seems to pause just before it lands.** Sterling, on his Round 2: "there's a slight pause and the l[a]st hour pops in with the info bubble... a slight stutter right at the transition of time fill to info circle". The fills' curve was so slow at its end that the face barely moved, and the last lit hour was counted down until the curve's very end, so it came in on the same frame as the info circle. Now the curve is a gentler ease-out (quadratic, was cubic), and the lit hours and minutes are rounded, so the last hour lands about 0.2 s before the circle starts. Same timings; Bar Graph uses the same curve.
 
