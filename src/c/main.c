@@ -124,7 +124,8 @@
 // parts fill first and the lit parts follow, overlapping, as on Bar Graph (unlit 0-0.5 s, lit 0.3-1.1 s there).
 // Then, of the staggered build: "make each even longer and overlap less… maybe something like .75 sec each with .25
 // sec overlap" (he called it "maybe the proper realization of the extra motion we were trying to do with the extra
-// laps"). Now: 100 ms empty; unlit 100-850 ms; lit 600-1350 ms; then the 400 ms pop: 1.75 s. (Builds 14-16 filled lit and
+// laps"). Then 100 ms empty; unlit 100-850 ms; lit 600-1350 ms; then the 400 ms pop: 1.75 s. The empty dial then grew
+// to 200 ms and, on 2026-12-30, to 250 ms (see LAUNCH_T_HOLD): unlit 250-1000 ms, lit 750-1500 ms, pop to 1.9 s. (Builds 14-16 filled lit and
 // unlit on one curve together; before them, 150 ms unlit, 2.7 s of fill with two extra laps, then the pop: 3.25 s.)
 #define LAUNCH_FRAME_MS   33       // ~30 frames a second (the circle growing in; and the shake pops)
 // The fill runs at a steady pace, 10 frames a second where the watch can draw them that fast (Sterling, 2026-12-24:
@@ -144,12 +145,25 @@
 // The empty dial at the start was 0.1 s until 2026-12-29. Sterling, from slow-motion video on the watch: "Radium's
 // first visible frame is about halfway through the unlit fill, so I think we need to add .1 sec to the pre-intro
 // pause". The watch's own opening animation (a port hole on round watches, a shutter on rect ones) runs about
-// 0.2 s on top of the face's first frames, so 0.2 s of empty dial now covers it.
-#define LAUNCH_T_HOLD     200      // the empty dial, so the watch's own opening animation can't hide the fill
+// 0.2 s on top of the face's first frames, so 0.2 s of empty dial covered it in theory. On the watch, filmed in slow
+// motion again (2026-12-30), the face still appeared with three unlit hours in: "another .1 second hold should cover
+// it… But think that takes us to .3 total which may be a bit much… and a tiny bit of overlap is probably good… so
+// maybe another .05 sec of pre-hold?" So 0.25 s.
+// Another way to try (Sterling, 2026-12-30): "pre-load all the unlit parts of the face so they slide in on load and
+// then only draw in the lit parts after landing". With LAUNCH_PRELOAD_UNLIT 1 the unlit ticks and tracks are whole
+// from the first frame, so they ride in with the watch's own opening animation, the face holds still for
+// LAUNCH_T_HOLD while it lands, and then only the lit parts fill (LAUNCH_T_LIT), then the info circle grows in.
+// With 0, the empty dial holds and then the unlit and lit parts fill staggered, as since 2026-12-28.
+#define LAUNCH_PRELOAD_UNLIT 0
+#define LAUNCH_T_HOLD     250      // the empty dial, so the watch's own opening animation can't hide the fill
 #define LAUNCH_T_UNLIT    750      // the unlit ticks and tracks fill, from the end of the hold
 #define LAUNCH_T_LIT_AT   500      // the lit parts start, this long after the unlit ones (overlapping them)
 #define LAUNCH_T_LIT      750      // the lit parts fill to the time
+#if LAUNCH_PRELOAD_UNLIT
+#define LAUNCH_T_FILL     LAUNCH_T_LIT                       // from the end of the hold: only the lit parts fill
+#else
 #define LAUNCH_T_FILL     (LAUNCH_T_LIT_AT + LAUNCH_T_LIT)   // from the end of the hold until everything has landed
+#endif
 #define LAUNCH_T_GROW     OVERLAY_T_POP   // the info circle growing in, the same as it does on a shake
 #define LAUNCH_T_TOTAL    (LAUNCH_T_HOLD + LAUNCH_T_FILL + LAUNCH_T_GROW)
 
@@ -1827,9 +1841,15 @@ static void prv_launch_frame(LaunchFrame *lf) {
   // Motion: the empty dial for LAUNCH_T_HOLD, then the unlit fill over LAUNCH_T_UNLIT, and the lit fill over
   // LAUNCH_T_LIT from LAUNCH_T_LIT_AT after the hold. The lit one starts later and runs no faster round the dial, so a
   // lit tick never shows ahead of the unlit ones.
+  // With LAUNCH_PRELOAD_UNLIT the unlit parts are whole from the start and the lit fill begins right after the hold.
   int tu = s_launch_ms - LAUNCH_T_HOLD;
+#if LAUNCH_PRELOAD_UNLIT
+  int tl = tu;
+  lf->sweep      = 1000;
+#else
   int tl = tu - LAUNCH_T_LIT_AT;
   lf->sweep      = prv_ease_out(tu <= 0 ? 0 : (tu >= LAUNCH_T_UNLIT ? 1000 : tu * 1000 / LAUNCH_T_UNLIT));
+#endif
   lf->lit        = prv_ease_out(tl <= 0 ? 0 : (tl >= LAUNCH_T_LIT   ? 1000 : tl * 1000 / LAUNCH_T_LIT));
   // Rounded, not truncated: truncated, the last lit hour (or minute) waited for the curve's very end and came in on
   // the same frame as the info circle; rounded, it lands as the fill reaches its last half step. The unlit sweep is

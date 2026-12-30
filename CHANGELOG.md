@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Preview: 0.25 s empty dial (2026-12-30; internal v2.25; preview, not on master)
+- **0.25 s on the empty dial before the fill** (was 0.2 s), 1.9 s in all. Sterling, from slow-motion video: the face still appeared with three unlit hours in; "maybe another .05 sec of pre-hold?"
+
 ### Preview: a longer empty dial (2026-12-29; internal v2.24; preview, not on master)
 - **0.2 s on the empty dial before the fill** (was 0.1 s), 1.85 s in all. Sterling, from slow-motion video on the watch: "Radium's first visible frame is about halfway through the unlit fill, so I think we need to add .1 sec to the pre-intro pause". The watch's own opening animation plays over the face's first frames for about 0.2 s.
 
