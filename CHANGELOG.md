@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Preview: unlit parts ride in with the watch (2026-12-30; internal v2.26; preview, not on master; to compare with v2.25)
+- **The unlit ticks and tracks are whole from the first frame**, so they slide in with the watch's own opening animation; the face holds still for 0.25 s while it lands, then only the lit hours, minutes and steps fill (0.25 to 1.0 s, battery or daylight draining from full), then the info circle grows in: 1.4 s in all. Sterling: "I'm still interested in seeing what it looks like if we pre-load all the unlit parts of the face so they slide in on load and then only draw in the lit parts after landing." `LAUNCH_PRELOAD_UNLIT` switches between the two.
+
 ### Preview: 0.25 s empty dial (2026-12-30; internal v2.25; preview, not on master)
 - **0.25 s on the empty dial before the fill** (was 0.2 s), 1.9 s in all. Sterling, from slow-motion video: the face still appeared with three unlit hours in; "maybe another .05 sec of pre-hold?"
 

@@ -154,7 +154,7 @@
 // from the first frame, so they ride in with the watch's own opening animation, the face holds still for
 // LAUNCH_T_HOLD while it lands, and then only the lit parts fill (LAUNCH_T_LIT), then the info circle grows in.
 // With 0, the empty dial holds and then the unlit and lit parts fill staggered, as since 2026-12-28.
-#define LAUNCH_PRELOAD_UNLIT 0
+#define LAUNCH_PRELOAD_UNLIT 1
 #define LAUNCH_T_HOLD     250      // the empty dial, so the watch's own opening animation can't hide the fill
 #define LAUNCH_T_UNLIT    750      // the unlit ticks and tracks fill, from the end of the hold
 #define LAUNCH_T_LIT_AT   500      // the lit parts start, this long after the unlit ones (overlapping them)
