@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Preview: smaller package (2026-12-31; internal v2.34; preview, not on master)
+- **The .pbw no longer carries `pebble-js-app.js.map`**, the source map the SDK writes next to the phone code. It only maps phone-side error traces back to source lines, and since the live settings preview it was about 360 KB, close to half the package; the package is now about 0.67 MB, was 1.1 MB. `wscript` drops it from the bundle (`leave_out_js_source_map`); the map is still written to `build/` for debugging. The watch code is unchanged, and the build installs and runs on the Classic and Time Round emulators (Pebble's 2016 firmware). One variable in the info line fit that shadowed a parameter of the same name (`extra`) is now `icon_w`; nothing it draws changes.
+
 ### Preview: 20 frames a second (2026-12-31; internal v2.33; preview, not on master)
 - **The fill's frames come every 50 ms (20 a second), still drawing only what changed**, and a frame counts as late only when it is more than half a step late, so small hiccups no longer slow the pace partway through. Every hour still gets its own frame at 0.6 s a lap, and each frame has more than twice the time it needs. Sterling, of build 27 at 30 a second: "Sometimes it stutters or slips like it's buffering/loading/catching up… perhaps we need to cap the fps lower to 20 or 15?" On the Round 2 and Time 2 emulators every 50 ms step was drawn on time.
 

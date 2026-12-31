@@ -1732,11 +1732,11 @@ static void draw_info_line(GContext *ctx, int field, int extra, int y, int w, in
     }
   }
   for (int pass = show_icon ? 0 : 1; pass < 2 && !pick; pass++) {
-    int extra = (pass == 0) ? icon_space : 0;
+    int icon_w = (pass == 0) ? icon_space : 0;   // room the icon takes in this pass
     form = fb.buf;
     for (int f = 0; f < fb.n; f++) {
       int tw = prv_text_w(form, font);
-      if (budget <= 0 || extra + tw <= budget) { pick = form; pick_w = tw; show_icon = (pass == 0); break; }
+      if (budget <= 0 || icon_w + tw <= budget) { pick = form; pick_w = tw; show_icon = (pass == 0); break; }
       last = form;
       form += strlen(form) + 1;
     }
