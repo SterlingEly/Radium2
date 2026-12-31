@@ -79,7 +79,7 @@ The original is still listed: [Pebble App Store](https://apps.repebble.com/radiu
 | 24 | 2026-12-31 | v2.4 / v2.29 | `84a361e` | Preview: intro split by launch reason. Fresh (watchface list, phone): from black, unlit 0-0.8 s, lit 0.6-1.4 s, pop, 1.8 s. Otherwise: unlit pre-loaded, lit 0-0.8 s, pop, 1.2 s. Both start on the landed signal. Side branch. |
 | 25 | 2026-12-31 | v2.4 / v2.30 | `5acf44a` | Preview: build 24's split intro with flat-speed fills (no ease-out). Side branch. |
 | 26 | 2026-12-31 | v2.4 / v2.31 | `4651bb8` | Preview: 0.6 s laps with 0.2 s overlap at flat speed; fresh launch 1.4 s, coming back 1.0 s. Side branch. |
-| 27 | 2026-12-31 | v2.4 / v2.32 | (this commit) | Preview: each launch fill frame draws only what changed (IncrState in main.c), 30 fps pace; Round 2 emulator 15-30 ms a frame (was 80-170). Same timing as build 26. Side branch. |
+| 27 | 2026-12-31 | v2.4 / v2.32 | `603681a` | Preview: each launch fill frame draws only what changed (IncrState in main.c), 30 fps pace; Round 2 emulator 15-30 ms a frame (was 80-170). Same timing as build 26. Side branch. |
 
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
