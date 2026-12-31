@@ -162,7 +162,7 @@
 // from the first frame, so they ride in with the watch's own opening animation, and once it lands only the lit parts
 // fill (LAUNCH_T_LIT), then the info circle grows in.
 // With 0, the empty dial rides in and then the unlit and lit parts fill staggered, as since 2026-12-28.
-#define LAUNCH_PRELOAD_UNLIT 0
+#define LAUNCH_PRELOAD_UNLIT 1
 #define LAUNCH_T_HOLD     0        // extra still time after the face has landed (none: the clock starts on landing)
 #define LAUNCH_LAND_SAFETY_MS 1500 // start anyway if the "landed" signal hasn't come by then
 #define LAUNCH_T_UNLIT    750      // the unlit ticks and tracks fill, from the end of the hold
