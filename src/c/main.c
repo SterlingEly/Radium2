@@ -125,7 +125,9 @@
 // Then, of the staggered build: "make each even longer and overlap less… maybe something like .75 sec each with .25
 // sec overlap" (he called it "maybe the proper realization of the extra motion we were trying to do with the extra
 // laps"). Then 100 ms empty; unlit 100-850 ms; lit 600-1350 ms; then the 400 ms pop: 1.75 s. The empty dial then grew
-// to 200 ms and, on 2026-12-30, to 250 ms (see LAUNCH_T_HOLD): unlit 250-1000 ms, lit 750-1500 ms, pop to 1.9 s. (Builds 14-16 filled lit and
+// to 200 ms and, on 2026-12-30, to 250 ms (see LAUNCH_T_HOLD): unlit 250-1000 ms, lit 750-1500 ms, pop to 1.9 s.
+// Since 2026-12-31 there is no hold (the clock starts when the face has landed) and the intro depends on how the face
+// was opened: fresh, unlit 0-0.8 s, lit 0.6-1.4 s, pop to 1.8 s; otherwise unlit pre-loaded, lit 0-0.8 s, pop to 1.2 s. (Builds 14-16 filled lit and
 // unlit on one curve together; before them, 150 ms unlit, 2.7 s of fill with two extra laps, then the pop: 3.25 s.)
 #define LAUNCH_FRAME_MS   33       // ~30 frames a second (the circle growing in; and the shake pops)
 // The fill runs at a steady pace, 10 frames a second where the watch can draw them that fast (Sterling, 2026-12-24:
@@ -158,23 +160,28 @@
 // the use of the start signal you found: 2 builds with each animation for all, but using the pebble load signal
 // instead of .25 sec of dead frames".
 // Another way to try (Sterling, 2026-12-30): "pre-load all the unlit parts of the face so they slide in on load and
-// then only draw in the lit parts after landing". With LAUNCH_PRELOAD_UNLIT 1 the unlit ticks and tracks are whole
-// from the first frame, so they ride in with the watch's own opening animation, and once it lands only the lit parts
-// fill (LAUNCH_T_LIT), then the info circle grows in.
-// With 0, the empty dial rides in and then the unlit and lit parts fill staggered, as since 2026-12-28.
-#define LAUNCH_PRELOAD_UNLIT 1
+// then only draw in the lit parts after landing". After wearing both (2026-12-31): "Let's try the split
+// implementation. Full two cycle animation for fresh launches, lit only for menu resumes. And let's make each cycle
+// .8 sec with .2 sec overlap on the 2 cycle one." So the launch reason picks the intro (see prv_launch_start), and it
+// is known before the first frame is drawn:
+//  - fresh (picked in the watchface list, or opened from the phone; neither has an opening animation): the empty
+//    dial, then the unlit parts fill (0-0.8 s) and the lit parts follow (0.6-1.4 s), then the info circle: 1.8 s.
+//  - every other way (back from the menu, Timeline or an app, a timeout, and also start-up and a crash relaunch,
+//    which share that launch reason): the unlit ticks and tracks are whole in the first frame, so they ride in with
+//    the watch's own opening animation where there is one, then only the lit parts fill (0-0.8 s), then the circle:
+//    1.2 s.
 #define LAUNCH_T_HOLD     0        // extra still time after the face has landed (none: the clock starts on landing)
 #define LAUNCH_LAND_SAFETY_MS 1500 // start anyway if the "landed" signal hasn't come by then
-#define LAUNCH_T_UNLIT    750      // the unlit ticks and tracks fill, from the end of the hold
-#define LAUNCH_T_LIT_AT   500      // the lit parts start, this long after the unlit ones (overlapping them)
-#define LAUNCH_T_LIT      750      // the lit parts fill to the time
-#if LAUNCH_PRELOAD_UNLIT
-#define LAUNCH_T_FILL     LAUNCH_T_LIT                       // from the end of the hold: only the lit parts fill
-#else
-#define LAUNCH_T_FILL     (LAUNCH_T_LIT_AT + LAUNCH_T_LIT)   // from the end of the hold until everything has landed
-#endif
+#define LAUNCH_T_UNLIT    800      // fresh launch: the unlit ticks and tracks fill, from the end of the hold
+#define LAUNCH_T_LIT_AT   600      // fresh launch: the lit parts start this long after the unlit ones (0.2 s overlap)
+#define LAUNCH_T_LIT      800      // the lit parts fill to the time (on every launch)
 #define LAUNCH_T_GROW     OVERLAY_T_POP   // the info circle growing in, the same as it does on a shake
+// From the end of the hold until everything has landed (only the lit parts fill when the unlit ones are pre-loaded),
+// and the whole launch. s_launch_preload is set in prv_launch_start.
+#define LAUNCH_T_FILL     (s_launch_preload ? LAUNCH_T_LIT : LAUNCH_T_LIT_AT + LAUNCH_T_LIT)
 #define LAUNCH_T_TOTAL    (LAUNCH_T_HOLD + LAUNCH_T_FILL + LAUNCH_T_GROW)
+#define LAUNCH_T_TOTAL_MAX (LAUNCH_T_HOLD + LAUNCH_T_LIT_AT + LAUNCH_T_LIT + LAUNCH_T_GROW)   // the fresh launch
+static bool s_launch_preload = false;   // this launch starts with the unlit parts whole (see above)
 
 // Overlay sizes. The stored value 1 was called "large" through v2.3.1; it is now "medium" and
 // looks exactly the same, so existing saved settings keep working. The new Large is value 2.
@@ -1860,15 +1867,17 @@ static void prv_launch_frame(LaunchFrame *lf) {
   // Motion: the empty dial for LAUNCH_T_HOLD, then the unlit fill over LAUNCH_T_UNLIT, and the lit fill over
   // LAUNCH_T_LIT from LAUNCH_T_LIT_AT after the hold. The lit one starts later and runs no faster round the dial, so a
   // lit tick never shows ahead of the unlit ones.
-  // With LAUNCH_PRELOAD_UNLIT the unlit parts are whole from the start and the lit fill begins right after the hold.
+  // With the unlit parts pre-loaded (s_launch_preload) they are whole from the start and the lit fill begins right
+  // after the hold.
   int tu = s_launch_ms - LAUNCH_T_HOLD;
-#if LAUNCH_PRELOAD_UNLIT
-  int tl = tu;
-  lf->sweep      = 1000;
-#else
-  int tl = tu - LAUNCH_T_LIT_AT;
-  lf->sweep      = prv_ease_out(tu <= 0 ? 0 : (tu >= LAUNCH_T_UNLIT ? 1000 : tu * 1000 / LAUNCH_T_UNLIT));
-#endif
+  int tl;
+  if (s_launch_preload) {
+    tl = tu;
+    lf->sweep = 1000;
+  } else {
+    tl = tu - LAUNCH_T_LIT_AT;
+    lf->sweep = prv_ease_out(tu <= 0 ? 0 : (tu >= LAUNCH_T_UNLIT ? 1000 : tu * 1000 / LAUNCH_T_UNLIT));
+  }
   lf->lit        = prv_ease_out(tl <= 0 ? 0 : (tl >= LAUNCH_T_LIT   ? 1000 : tl * 1000 / LAUNCH_T_LIT));
   // Rounded, not truncated: truncated, the last lit hour (or minute) waited for the curve's very end and came in on
   // the same frame as the info circle; rounded, it lands as the fill reaches its last half step. The unlit sweep is
@@ -2084,6 +2093,10 @@ static void prv_launch_go(void *unused) {
 }
 
 static void prv_launch_start(void) {
+  // Fresh launch (picked in the watchface list, or opened from the phone): the whole intro from the empty dial.
+  // Every other way in: the unlit parts are pre-loaded. See the timing notes at LAUNCH_T_HOLD.
+  AppLaunchReason why = launch_reason();
+  s_launch_preload = !(why == APP_LAUNCH_USER || why == APP_LAUNCH_PHONE);
   s_launch_ms   = 0;
   s_launch_on   = true;
   s_launch_wait = true;
@@ -3271,7 +3284,7 @@ static void init(void) {
   if (s_settings.OverlayMode == OVERLAY_AUTO) {
     // The minute counts from when the info circle has grown in at the end of the launch.
     s_show_overlay  = true;
-    s_overlay_timer = app_timer_register(OVERLAY_AUTO_HIDE_MS + LAUNCH_T_TOTAL, prv_overlay_auto_hide, NULL);
+    s_overlay_timer = app_timer_register(OVERLAY_AUTO_HIDE_MS + LAUNCH_T_TOTAL_MAX, prv_overlay_auto_hide, NULL);
   } else {
     s_show_overlay = (s_settings.OverlayMode != OVERLAY_OFF);
   }

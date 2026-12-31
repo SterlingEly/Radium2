@@ -397,6 +397,11 @@ bool quiet_time_is_active(void) { return false; }
 // Focus: the preview opens like a face with no system animation, so the face is told it has focus right after it
 // starts (sh_boot), as the watch does right after the first frame. Radium starts its launch on that signal.
 static AppFocusHandlers sh_focus;
+// Launch reason: the preview opens like a face picked in the watchface list (a fresh launch); a test can ask for
+// another before sh_boot, such as APP_LAUNCH_SYSTEM for a return from the menu.
+static AppLaunchReason sh_reason = APP_LAUNCH_USER;
+AppLaunchReason launch_reason(void) { return sh_reason; }
+__attribute__((export_name("sh_set_launch_reason"))) void sh_set_launch_reason(int r) { sh_reason = (AppLaunchReason)r; }
 void app_focus_service_subscribe_handlers(AppFocusHandlers h) { sh_focus = h; }
 void app_focus_service_unsubscribe(void) { sh_focus = (AppFocusHandlers){0}; }
 bool connection_service_peek_pebble_app_connection(void) { return true; }
