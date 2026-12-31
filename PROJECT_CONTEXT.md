@@ -41,7 +41,7 @@ The original is still listed: [Pebble App Store](https://apps.repebble.com/radiu
 | Store (Rebble App Store) | https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926 |
 | Predecessor: original Radium (MicroByte, 2016) | Pebble App Store https://apps.repebble.com/radium_584b212dce45dc907d00008f · Rebble App Store https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f · source not public (see Related Projects) |
 | Repo | https://github.com/SterlingEly/Radium2 (branch: `master`) |
-| Next public version | **v2.4** — unreleased; `master` holds internal v2.13, and v2.14 onward (newest: v2.34, build 29) is on the side branch `claude/project-thread-30dkkr` until Sterling's go (below) |
+| Next public version | **v2.4** — unreleased; `master` holds internal v2.34 (build 29). Builds 9 to 29 were made on the side branch `claude/project-thread-30dkkr` and merged into `master` on 2026-12-31 on Sterling's word ("Yes, merge all three"); the build table's "Side branch" notes describe where each was built. |
 | GitHub releases | v2.1, v2.2, v2.3, v2.3.1 (v2.3.1 release created 2026-09-28 on commit `91eda9f`) |
 
 ### Versions and test builds (Sterling's rule, 2026-12-21)
