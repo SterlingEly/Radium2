@@ -7,6 +7,10 @@
 
 ## v2.4 (unreleased)
 
+### Preview: the launch starts when the face lands (2026-12-31; internal v2.27; preview, not on master)
+- **No more guessed hold.** While the watch's own opening animation plays, it moves the face's first frame in and the face can't draw again until it lands, though its clock keeps running; so the launch used to show already partway through. Now the launch waits on its first frame until the watch says the face has landed (the focus signal), then runs. With no opening animation (picked from the watchface list, opened from the phone, start-up) that's right away. Unlit and lit staggered from black, 1.65 s after landing. On the emulator the signal came 0.15 to 0.2 s after a return from the menu.
+- The settings page's live preview gets the same signal right away, like an opening with no animation.
+
 ### Preview: unlit parts ride in with the watch (2026-12-30; internal v2.26; preview, not on master; to compare with v2.25)
 - **The unlit ticks and tracks are whole from the first frame**, so they slide in with the watch's own opening animation; the face holds still for 0.25 s while it lands, then only the lit hours, minutes and steps fill (0.25 to 1.0 s, battery or daylight draining from full), then the info circle grows in: 1.4 s in all. Sterling: "I'm still interested in seeing what it looks like if we pre-load all the unlit parts of the face so they slide in on load and then only draw in the lit parts after landing." `LAUNCH_PRELOAD_UNLIT` switches between the two.
 

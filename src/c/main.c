@@ -149,13 +149,22 @@
 // motion again (2026-12-30), the face still appeared with three unlit hours in: "another .1 second hold should cover
 // it… But think that takes us to .3 total which may be a bit much… and a tiny bit of overlap is probably good… so
 // maybe another .05 sec of pre-hold?" So 0.25 s.
+// Then the real cause turned up in the PebbleOS source (2026-12-31): while the system's opening animation plays, it
+// holds the face's first frame and moves that picture in, and the face can't draw again until it lands, though its
+// code and timers keep running. So a launch timed from window load had already run on by the time anything showed,
+// and a hold could only guess at the animation's length (it differs by how the face was opened, and some ways have
+// none). When the animation is over, the system tells the app it has focus (did_focus); with no animation, right after
+// the first frame. The launch clock now starts there (see prv_launch_go), so LAUNCH_T_HOLD is 0. Sterling: "let's test
+// the use of the start signal you found: 2 builds with each animation for all, but using the pebble load signal
+// instead of .25 sec of dead frames".
 // Another way to try (Sterling, 2026-12-30): "pre-load all the unlit parts of the face so they slide in on load and
 // then only draw in the lit parts after landing". With LAUNCH_PRELOAD_UNLIT 1 the unlit ticks and tracks are whole
-// from the first frame, so they ride in with the watch's own opening animation, the face holds still for
-// LAUNCH_T_HOLD while it lands, and then only the lit parts fill (LAUNCH_T_LIT), then the info circle grows in.
-// With 0, the empty dial holds and then the unlit and lit parts fill staggered, as since 2026-12-28.
-#define LAUNCH_PRELOAD_UNLIT 1
-#define LAUNCH_T_HOLD     250      // the empty dial, so the watch's own opening animation can't hide the fill
+// from the first frame, so they ride in with the watch's own opening animation, and once it lands only the lit parts
+// fill (LAUNCH_T_LIT), then the info circle grows in.
+// With 0, the empty dial rides in and then the unlit and lit parts fill staggered, as since 2026-12-28.
+#define LAUNCH_PRELOAD_UNLIT 0
+#define LAUNCH_T_HOLD     0        // extra still time after the face has landed (none: the clock starts on landing)
+#define LAUNCH_LAND_SAFETY_MS 1500 // start anyway if the "landed" signal hasn't come by then
 #define LAUNCH_T_UNLIT    750      // the unlit ticks and tracks fill, from the end of the hold
 #define LAUNCH_T_LIT_AT   500      // the lit parts start, this long after the unlit ones (overlapping them)
 #define LAUNCH_T_LIT      750      // the lit parts fill to the time
@@ -1716,9 +1725,19 @@ static void prv_will_focus(bool in_focus) {
   if (!in_focus) s_hold_frame = true;
 }
 
-// Focus has fully changed, which happens after the system's animation has finished. Gaining it ends the hold.
+// Launch: the first frame waits for the face to land (see prv_launch_go in "LAUNCH ANIMATION").
+static void      prv_launch_go(void *unused);
+static bool      s_launch_wait = false;   // first frame shown, waiting for the face to land
+static AppTimer *s_land_safety = NULL;    // starts the launch anyway if the landed signal never comes
+
+// Focus has fully changed, which happens after the system's animation has finished. Gaining it ends the hold, and
+// at launch it is the signal that the face has landed, so the launch's clock starts.
 static void prv_did_focus(bool in_focus) {
   if (!in_focus) return;
+  if (s_launch_wait) {
+    if (s_land_safety) { app_timer_cancel(s_land_safety); s_land_safety = NULL; }
+    prv_launch_go(NULL);
+  }
   if (s_hold_safety) { app_timer_cancel(s_hold_safety); s_hold_safety = NULL; }
   prv_hold_end(NULL);
 }
@@ -2049,18 +2068,32 @@ static void prv_launch_step(void *unused) {
   layer_mark_dirty(s_canvas_layer);
 }
 
-static void prv_launch_start(void) {
+// The launch's first frame (s_launch_ms 0) is drawn when the window loads and is the picture the system's opening
+// animation moves in. The clock waits on it until the face has landed: prv_did_focus calls prv_launch_go, or, if that
+// signal never comes (a system window up at launch, say), the safety timer does after LAUNCH_LAND_SAFETY_MS.
+// (s_launch_wait and s_land_safety are declared above prv_did_focus, which uses them.)
+static void prv_launch_go(void *unused) {
+  s_land_safety = NULL;
+  if (!s_launch_wait) return;
+  s_launch_wait = false;
   time_ms(&s_launch_sec0, &s_launch_ms0);
-  s_launch_ms = 0;
-  s_launch_on = true;
   s_fill_slot  = 0;
   s_fill_pace  = LAUNCH_PACE_MS;
   s_fill_late  = 0;
   s_launch_timer = app_timer_register(LAUNCH_PACE_MS, prv_launch_step, NULL);
 }
 
+static void prv_launch_start(void) {
+  s_launch_ms   = 0;
+  s_launch_on   = true;
+  s_launch_wait = true;
+  s_land_safety = app_timer_register(LAUNCH_LAND_SAFETY_MS, prv_launch_go, NULL);
+}
+
 static void prv_launch_stop(void) {
   if (s_launch_timer) { app_timer_cancel(s_launch_timer); s_launch_timer = NULL; }
+  if (s_land_safety)  { app_timer_cancel(s_land_safety);  s_land_safety  = NULL; }
+  s_launch_wait = false;
   s_launch_on = false;
   prv_iris_free();
 }

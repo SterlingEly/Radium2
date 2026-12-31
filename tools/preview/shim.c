@@ -394,8 +394,11 @@ const char *i18n_get_system_locale(void) { return "en_US"; }
 #if !defined(PBL_PLATFORM_APLITE)   // a macro on aplite
 bool quiet_time_is_active(void) { return false; }
 #endif
-void app_focus_service_subscribe_handlers(AppFocusHandlers h) {}
-void app_focus_service_unsubscribe(void) {}
+// Focus: the preview opens like a face with no system animation, so the face is told it has focus right after it
+// starts (sh_boot), as the watch does right after the first frame. Radium starts its launch on that signal.
+static AppFocusHandlers sh_focus;
+void app_focus_service_subscribe_handlers(AppFocusHandlers h) { sh_focus = h; }
+void app_focus_service_unsubscribe(void) { sh_focus = (AppFocusHandlers){0}; }
 bool connection_service_peek_pebble_app_connection(void) { return true; }
 void connection_service_subscribe(ConnectionHandlers h) {}
 void connection_service_unsubscribe(void) {}
@@ -503,7 +506,7 @@ void graphics_draw_text(GContext *c, const char *text, GFont const font, const G
 }
 
 // ---- driving the face ----------------------------------------------------------------------------------------
-__attribute__((export_name("sh_boot"))) void sh_boot(void) { init(); }
+__attribute__((export_name("sh_boot"))) void sh_boot(void) { init(); if (sh_focus.did_focus) sh_focus.did_focus(true); }
 // Redraws the whole face into sh_fb, as the watch would on its next frame.
 __attribute__((export_name("sh_draw"))) void sh_draw(void) {
   struct Window *w = sh_top; if (!w) return;
