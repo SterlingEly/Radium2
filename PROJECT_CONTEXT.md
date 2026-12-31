@@ -75,7 +75,7 @@ The original is still listed: [Pebble App Store](https://apps.repebble.com/radiu
 | 20 | 2026-12-30 | v2.4 / v2.25 | `fb80930` | Preview: 0.25 s empty dial before the launch (was 0.2 s); 1.9 s launch. Side branch. |
 | 21 | 2026-12-30 | v2.4 / v2.26 | `0e07779` | Preview to compare with build 20: unlit parts whole from the first frame (they ride in with the watch's opening animation), 0.25 s still, then only the lit parts fill; 1.4 s launch (`LAUNCH_PRELOAD_UNLIT 1`). Side branch. |
 | 22 | 2026-12-31 | v2.4 / v2.27 | `429c048` | Preview: launch clock starts when the watch says the face has landed (focus signal), no hold; everything from black, staggered, 1.65 s after landing. Side branch. |
-| 23 | 2026-12-31 | v2.4 / v2.28 | (this commit) | Preview to compare with build 22: started on the landed signal, unlit parts pre-loaded (they ride in with the watch's opening animation), then only the lit parts fill; 1.15 s from landing (`LAUNCH_PRELOAD_UNLIT 1`). Side branch. |
+| 23 | 2026-12-31 | v2.4 / v2.28 | `a75cd51` | Preview to compare with build 22: started on the landed signal, unlit parts pre-loaded (they ride in with the watch's opening animation), then only the lit parts fill; 1.15 s from landing (`LAUNCH_PRELOAD_UNLIT 1`). Side branch. |
 
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
