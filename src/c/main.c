@@ -142,9 +142,16 @@
 // skipping now and then. A late frame or two (an extra redraw) doesn't count, and neither does anything in the first
 // LAUNCH_PACE_SETTLE_MS, while the face is still starting up (500 ms while the launch ran 3.25 s; 200 now that the
 // fill is about 1.25 s, so a slow watch can still settle within it). Sterling, 2026-12-28: "the initial fill reads well",
-// so the fill keeps this pace.
-#define LAUNCH_PACE_MS        100
-#define LAUNCH_PACE_STEP_MS    25
+// so the fill kept this pace.
+// Since 2026-12-31 the fill's frames draw only what changed since the frame before (see "Drawing only what changed"
+// in draw_layer), a few radial fills instead of about eighty, so the pace is the system's own 30 frames a second
+// (33 ms), the rate Pebble's animations aim for. Sterling's slow-motion video of build 23 showed the whole-face
+// frames at about 7 a second on his Round 2 (the pace had slowed itself to about 150 ms); at 0.6 s a lap every hour
+// needs 20 a second to get a frame of its own. His words: "let's try to optimize the animation (and battery use) as
+// much as possible while making the animations as smooth as possible. Exact methods and fps is up to you." The same
+// late-frame rule still slows the pace on a watch that can't keep up.
+#define LAUNCH_PACE_MS         33
+#define LAUNCH_PACE_STEP_MS    17
 #define LAUNCH_PACE_MAX_MS    200
 #define LAUNCH_PACE_SETTLE_MS 200
 // The empty dial at the start was 0.1 s until 2026-12-29. Sterling, from slow-motion video on the watch: "Radium's
@@ -783,6 +790,67 @@ static void prv_cover_sector(GContext *ctx, int cx, int cy, int reach, GColor bg
   graphics_fill_radial(ctx, GRect(cx - reach, cy - reach, 2 * reach, 2 * reach), GOvalScaleModeFitCircle, reach,
                        DEG_TO_TRIGANGLE(a0), DEG_TO_TRIGANGLE(a1));
 }
+
+// ---- Drawing only what changed (launch fill frames) -------------------------------------------------------------
+// One tick or slot, by its angles in degrees, in one color: a radial band on round screens, a wedge from the centre
+// on rect ones, the same calls draw_layer's full drawing makes. TickGeo carries the shape of this frame's dial.
+typedef struct {
+  bool  round;
+  GRect tick_rect;    // round: the band the ticks fill
+  int   tick_thick;   // round: its thickness
+  int   cx, cy, radius;   // rect: the wedges' centre and length
+} TickGeo;
+
+static void prv_tick_span(GContext *ctx, const TickGeo *tg, int a0, int a1, GColor c) {
+  graphics_context_set_fill_color(ctx, c);
+  if (tg->round) {
+    graphics_fill_radial(ctx, tg->tick_rect, GOvalScaleModeFitCircle, tg->tick_thick,
+                         DEG_TO_TRIGANGLE(a0), DEG_TO_TRIGANGLE(a1));
+  } else {
+    draw_wedge(ctx, tg->cx, tg->cy, tg->radius, DEG_TO_TRIGANGLE(a0), DEG_TO_TRIGANGLE(a1));
+  }
+}
+
+// Minute tick i (0..59): 1 degree wide, at 3 + 2i + 5 * (i / 5), so groups of five with a 5-degree pad. On B&W rect
+// screens a tick is 2 degrees (they touch), but no wider than its group (the group ends 9 degrees after it starts).
+static void prv_tick_minute(GContext *ctx, const TickGeo *tg, int i, GColor c) {
+  int a = 3 + 2 * i + 5 * (i / 5);
+  int a1 = a + (tg->round ? 1 : PBL_IF_COLOR_ELSE(1, 2));
+  int group_end = 3 + 15 * (i / 5) + 9;
+  if (a1 > group_end) a1 = group_end;
+  prv_tick_span(ctx, tg, a, a1, c);
+}
+
+// Hour unit u: in 12h mode a whole slot (slot u spans 183 + 15u .. +9 degrees); in 24h mode half a slot, an even unit
+// the slot's first 3 degrees and an odd one its last 3. On color rect screens a 12h slot is followed by its 1-degree
+// background cut, as in the full drawing.
+static void prv_tick_hour(GContext *ctx, const TickGeo *tg, bool is_24h, int u, GColor c, GColor bg) {
+  int slot = is_24h ? u / 2 : u;
+  int a = 183 + 15 * slot;
+  if (!is_24h)       prv_tick_span(ctx, tg, a, a + 9, c);
+  else if (u % 2 == 0) prv_tick_span(ctx, tg, a, a + 3, c);
+  else                 prv_tick_span(ctx, tg, a + 6, a + 9, c);
+#if defined(PBL_COLOR)
+  if (!tg->round && !is_24h) prv_tick_span(ctx, tg, a + 9, a + 10, bg);
+#endif
+}
+
+// What the last launch frame drew, so the next one can draw only the difference. The screen keeps the last frame
+// (the window background is clear, see "HOLD THE LAST FRAME"), so each fill frame of the launch only adds: ticks the
+// unlit sweep has newly reached, ticks newly lit, and the tip moved on one; the ring is cheap and redrawn whole. Any
+// redraw during the fill can do this, the system's own included, unless the time, the clock style or the face's size
+// has changed or new settings came in (inbox_received); those, the circle and the launch's end draw the whole face.
+typedef struct {
+  bool valid;
+  int  lit_m, lit_h;     // lit minutes and hour units drawn
+  int  rev_m, rev_h;     // minutes and hour units the unlit sweep had reached
+  int  minute, hour;     // the time they were drawn for
+  bool is_24h;
+  bool circle;           // the info circle was drawn over it
+  int  w, h;             // the face's size (Quick View shrinks it on rect screens)
+} IncrState;
+static IncrState s_incr;
+static bool      s_incr_drawing = false;   // the frame being drawn draws only the difference
 
 // Fills `len` px of one half of the rect ring, a strip `t` px thick around the screen edge (see the rect ring in
 // draw_layer). Each half is a path of three straight runs: half the bottom edge, one side and half the top edge,
@@ -2213,6 +2281,19 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   LaunchFrame lf;
   prv_launch_frame(&lf);
   bool is_24h_face = clock_is_24h_style();
+
+  // Drawing only what changed (see IncrState): a launch frame after a launch frame of the same time, clock style and
+  // size, with every count at or past the last frame's and no circle on screen. Anything else draws the whole face.
+  int lap_units = is_24h_face ? 24 : 12;                     // hour units round the dial
+  int rev_m = (lf.sweep >= 1000) ? 60 : (60 * lf.sweep + 999) / 1000;               // minutes the sweep reached
+  int rev_h = (lf.sweep >= 1000) ? lap_units : (lap_units * lf.sweep + 999) / 1000;  // hour units it reached
+  bool incr = s_incr.valid && s_launch_on && !circle_only && s_incr.w == w && s_incr.h == h
+              && s_incr.minute == s_minute && s_incr.hour == s_hour && s_incr.is_24h == is_24h_face
+              && lf.minutes >= s_incr.lit_m && lf.hour_units >= s_incr.lit_h
+              && rev_m >= s_incr.rev_m && rev_h >= s_incr.rev_h
+              && !s_incr.circle;   // no circle on screen: the grow's first frame saves the face under it (the iris)
+  s_incr_drawing = incr;
+
   // Hour fill from lit hour units: 12h, one slot per unit; 24h, two units (hours) per slot, the odd one a half slot.
   int hour_slots = is_24h_face ? lf.hour_units / 2 : lf.hour_units;
   int hour_half  = is_24h_face ? lf.hour_units % 2 : 0;
@@ -2278,10 +2359,57 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   // FRAME"), so on rect screens the strip under Quick View is ours to paint too.
   graphics_context_set_stroke_width(ctx, 0);
   graphics_context_set_fill_color(ctx, col_bg);
-  if (!circle_only) graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
+  if (!circle_only && !incr) graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
 
   if (circle_only) {
     // Repainting only the info circle over the held frame (see the top of draw_layer): no ticks.
+  } else if (incr) {
+    // ---- A LAUNCH FRAME: ONLY WHAT CHANGED ---- (see IncrState). The last frame is still on screen; add the ticks
+    // the unlit sweep has newly reached (those not lit this frame), the newly lit ones, then move the tip: the old tip
+    // back to the lit color, the new one in the tip color. Lit never runs ahead of the sweep, so nothing goes back.
+    TickGeo tg = { is_round, tick_rect, tick_thick, cx, cy, radius };
+#if defined(PBL_BW)
+    if (!is_round) {
+      // B&W rect: the full drawing fills a minute group as one wedge, unlit or lit (its 2-degree ticks touch), and
+      // only a partly lit group as separate lit ticks over its unlit wedge. Separate wedges leave thin seams between
+      // them, so here a group's unlit part is one wedge from its first unlit tick to the newest one reached, and a
+      // group that is now wholly lit is one wedge too.
+      for (int i = s_incr.rev_m; i < rev_m; i++) {
+        if (i < lf.minutes) continue;
+        int g = i / 5, first = (g * 5 > lf.minutes) ? g * 5 : lf.minutes;
+        int a0 = 3 + 2 * first + 5 * g, a1 = 3 + 2 * i + 5 * g + 2, ge = 3 + 15 * g + 9;
+        prv_tick_span(ctx, &tg, a0, a1 > ge ? ge : a1, col_dmin);
+      }
+      for (int i = s_incr.lit_m; i < lf.minutes; i++) {
+        int g = i / 5;
+        if (lf.minutes >= g * 5 + 5) prv_tick_span(ctx, &tg, 3 + 15 * g, 3 + 15 * g + 9, col_min);   // group done
+        else                         prv_tick_minute(ctx, &tg, i, col_min);
+      }
+    } else
+#endif
+    {
+      for (int i = s_incr.rev_m; i < rev_m; i++) if (i >= lf.minutes) prv_tick_minute(ctx, &tg, i, col_dmin);
+      for (int i = s_incr.lit_m; i < lf.minutes; i++)                prv_tick_minute(ctx, &tg, i, col_min);
+    }
+    for (int u = s_incr.rev_h; u < rev_h; u++)
+      if (u >= lf.hour_units) prv_tick_hour(ctx, &tg, is_24h_face, u, col_dhour, col_bg);
+    for (int u = s_incr.lit_h; u < lf.hour_units; u++) prv_tick_hour(ctx, &tg, is_24h_face, u, col_hour, col_bg);
+    // Tips: round screens are all color; rect screens show a tip on B&W too, the lit color, so moving it is harmless.
+    if (lf.minutes != s_incr.lit_m) {
+      if (s_incr.lit_m > 0) prv_tick_minute(ctx, &tg, s_incr.lit_m - 1, col_min);
+      if (min_tip >= 0) {
+        if (is_round) prv_tick_minute(ctx, &tg, min_tip, col_min_tip);
+        else {
+          // As the full drawing, but no wider than its group: a B&W tip on a group's last tick would leave its extra
+          // degree in the pad behind it, which a whole frame would clear and a difference doesn't.
+          prv_tick_minute(ctx, &tg, min_tip, col_min_tip);
+        }
+      }
+    }
+    if (lf.hour_units != s_incr.lit_h) {
+      if (s_incr.lit_h > 0) prv_tick_hour(ctx, &tg, is_24h_face, s_incr.lit_h - 1, col_hour, col_bg);
+      if (hour_tip >= 0)    prv_tick_hour(ctx, &tg, is_24h_face, hour_tip, col_hour_tip, col_bg);
+    }
   } else if (!is_round) {
     // ---- RECT ----
     // Ticks are triangles from the screen center (draw_wedge) cut long enough to reach the corners; the overlay,
@@ -2555,7 +2683,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
   // here the background goes back over the part of each half the unlit sweep hasn't reached. The lit ticks start
   // later and never pass the unlit sweep, so only unlit ticks are covered. The minutes run
   // clockwise from 12, the hours clockwise from 6; a sector starts where the first tick not yet reached starts.
-  if (lf.sweep < 1000) {
+  if (lf.sweep < 1000 && !incr && !circle_only) {
     int reach = w + h;                                       // past every screen corner
     int dm = (60 * lf.sweep + 999) / 1000;                   // minute ticks reached so far, rounded up
     // Each sector starts a little before its first tick and ends a little past 6 or 12 o'clock, inside the gaps
@@ -2573,6 +2701,12 @@ static void draw_layer(Layer *layer, GContext *ctx) {
                           : 183 + 15*du;
       prv_cover_sector(ctx, cx, cy, reach, col_bg, a - 2, 361);   // slots and halves have 3+ degrees of gap before
     }
+  }
+
+  // What this frame's dial shows, for the next launch frame to draw only the difference (see IncrState).
+  if (!circle_only) {
+    s_incr = (IncrState){ s_launch_on, lf.minutes, lf.hour_units, rev_m, rev_h, s_minute, s_hour, is_24h_face, false,
+                          w, h };
   }
 
   int overlay_r = xl ? OVERLAY_LARGE_R : (large ? OVERLAY_MEDIUM_R : OVERLAY_SMALL_R);
@@ -2605,6 +2739,7 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       overlay_on = (lf.overlay >= 1000);                     // no room for the iris: it appears whole once grown
     }
   }
+  if (overlay_on && !circle_only) s_incr.circle = true;   // the next frame can't be drawn as a difference
   if (overlay_on) {
     graphics_context_set_fill_color(ctx, col_obg);
     graphics_fill_circle(ctx, GPoint(cx, cy), overlay_r);
@@ -2709,6 +2844,12 @@ static void draw_layer(Layer *layer, GContext *ctx) {
       // travel each, with 3-degree gaps at 12 and 6 o'clock.
       // Unlit tracks: the right half's always whole (its fill drains from full during the launch); the steps track
       // sweeps out from 6 o'clock with the steps (whole once the launch is over).
+      // A launch frame drawn as a difference (see IncrState) clears the ring's band first, so the pace notch, which
+      // rolls in and reaches into the gap, leaves no trail.
+      if (s_incr_drawing) {
+        graphics_context_set_fill_color(ctx, col_bg);
+        graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_THICK + MARKER_EXTRA, 0, TRIG_MAX_ANGLE);
+      }
       graphics_context_set_fill_color(ctx, col_dbatt);
       graphics_fill_radial(ctx, bounds, GOvalScaleModeFitCircle, RING_THICK,
                            DEG_TO_TRIGANGLE(3), DEG_TO_TRIGANGLE(177));
@@ -3062,6 +3203,7 @@ static void prv_report_clock_style(void) {
 }
 
 static void inbox_received(DictionaryIterator *iter, void *context) {
+  s_incr.valid = false;   // new settings may change colors: the next frame draws the whole face (see IncrState)
   prv_report_clock_style();
   Tuple *t;
   // Set when any key of the main settings blob arrives (the config page sends them all; the weather fetch none).

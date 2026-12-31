@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Preview: 30 frames a second, drawing only what changed (2026-12-31; internal v2.32; preview, not on master)
+- **Each fill frame of the launch draws only what changed since the frame before**: the ticks the unlit sweep newly reached, the newly lit ones and the moved tip, plus the ring, over the frame still on screen. About 15 to 30 ms a frame on the Round 2 emulator instead of 80 to 170, so the fill runs at the system's own 30 frames a second (it ran at about 7 on Sterling's Round 2, from his slow-motion video). Same timing as build 26. A frame after new settings, a changed time or a resized face, the info circle and the finished face still draw everything. Checked in the preview on all seven watches against whole-face frames: the same finished face, and the in-between frames the same on color watches (a few pixels at the moving tip on black-and-white ones). Sterling: "let's try to optimize the animation (and battery use) as much as possible while making the animations as smooth as possible. Exact methods and fps is up to you."
+
 ### Preview: quicker laps (2026-12-31; internal v2.31; preview, not on master)
 - **Each fill now takes 0.6 s (was 0.8 s), still overlapping 0.2 s, at a flat speed**: fresh launch 1.4 s (unlit 0 to 0.6 s, lit 0.4 to 1.0 s, then the circle), coming back 1.0 s (lit 0 to 0.6 s, then the circle). Sterling: "Flat is the right call but feels a bit sluggish: can we try .6 sec for each lap, keeping the .2 sec overlap".
 
