@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Preview: flat speed (2026-12-31; internal v2.30; preview, not on master)
+- **The launch's fills move at a flat speed** instead of easing out, on both the fresh-launch and the coming-back intros; timings unchanged (1.8 s and 1.2 s). Sterling, after side-by-side GIFs of flat, a softer curve and the current one: "Flat". The eased curve moved fastest at the start, so at the watch's 10 frames a second the first frame already showed two or three lit hours.
+
 ### Preview: one intro for a fresh launch, another for coming back (2026-12-31; internal v2.29; preview, not on master)
 - **The launch reason picks the intro.** Picked in the watchface list or opened from the phone (no opening animation): the empty dial, then the unlit parts fill (0 to 0.8 s) and the lit parts follow (0.6 to 1.4 s), then the info circle grows in: 1.8 s from landing. Every other way in (back from the menu, Timeline or an app, a timeout; also start-up and a crash relaunch, which report the same reason): the unlit parts are whole in the first frame and ride in with the watch's opening animation, then only the lit parts fill (0 to 0.8 s), then the circle: 1.2 s. Sterling: "Full two cycle animation for fresh launches, lit only for menu resumes. And let's make each cycle .8 sec with .2 sec overlap on the 2 cycle one." Checked on the emulator: a return from the menu reported the system reason, an install the phone reason.
 - The settings page's live preview plays the fresh launch.
