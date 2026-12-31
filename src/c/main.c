@@ -150,8 +150,13 @@
 // needs 20 a second to get a frame of its own. His words: "let's try to optimize the animation (and battery use) as
 // much as possible while making the animations as smooth as possible. Exact methods and fps is up to you." The same
 // late-frame rule still slows the pace on a watch that can't keep up.
-#define LAUNCH_PACE_MS         33
-#define LAUNCH_PACE_STEP_MS    17
+// On his wrist, build 27 (30 a second) looked great when it held but at times stuttered "like it's buffering/loading/
+// catching up", and he suggested a cap of 20 or 15. So 20 a second (50 ms): every hour still gets a frame of its own
+// at 0.6 s a lap, and a frame has more than twice the time the difference takes to draw (15 to 30 ms on the Round 2
+// emulator). A frame now counts as late only when it is more than half a step late; at 30 a second the margin was
+// 8 ms, so small hiccups slowed the pace partway through and the steps changed size, which read as a stutter.
+#define LAUNCH_PACE_MS         50
+#define LAUNCH_PACE_STEP_MS    25
 #define LAUNCH_PACE_MAX_MS    200
 #define LAUNCH_PACE_SETTLE_MS 200
 // The empty dial at the start was 0.1 s until 2026-12-29. Sterling, from slow-motion video on the watch: "Radium's
@@ -2131,7 +2136,7 @@ static void prv_launch_step(void *unused) {
     prv_iris_free();
   } else if (now < land) {
     int due = s_fill_slot + s_fill_pace;          // the slot this step was timed for
-    bool late = due >= LAUNCH_PACE_SETTLE_MS && now - due > LAUNCH_PACE_STEP_MS / 2;
+    bool late = due >= LAUNCH_PACE_SETTLE_MS && now - due > s_fill_pace / 2;   // more than half a step late
     s_fill_late = late ? s_fill_late + 1 : 0;
     if (s_fill_late >= 3 && s_fill_pace < LAUNCH_PACE_MAX_MS) { s_fill_pace += LAUNCH_PACE_STEP_MS;  s_fill_late = 0; }
     int slot = due;

@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Preview: 20 frames a second (2026-12-31; internal v2.33; preview, not on master)
+- **The fill's frames come every 50 ms (20 a second), still drawing only what changed**, and a frame counts as late only when it is more than half a step late, so small hiccups no longer slow the pace partway through. Every hour still gets its own frame at 0.6 s a lap, and each frame has more than twice the time it needs. Sterling, of build 27 at 30 a second: "Sometimes it stutters or slips like it's buffering/loading/catching up… perhaps we need to cap the fps lower to 20 or 15?" On the Round 2 and Time 2 emulators every 50 ms step was drawn on time.
+
 ### Preview: 30 frames a second, drawing only what changed (2026-12-31; internal v2.32; preview, not on master)
 - **Each fill frame of the launch draws only what changed since the frame before**: the ticks the unlit sweep newly reached, the newly lit ones and the moved tip, plus the ring, over the frame still on screen. About 15 to 30 ms a frame on the Round 2 emulator instead of 80 to 170, so the fill runs at the system's own 30 frames a second (it ran at about 7 on Sterling's Round 2, from his slow-motion video). Same timing as build 26. A frame after new settings, a changed time or a resized face, the info circle and the finished face still draw everything. Checked in the preview on all seven watches against whole-face frames: the same finished face, and the in-between frames the same on color watches (a few pixels at the moving tip on black-and-white ones). Sterling: "let's try to optimize the animation (and battery use) as much as possible while making the animations as smooth as possible. Exact methods and fps is up to you."
 
