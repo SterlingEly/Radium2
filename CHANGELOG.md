@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Preview: quicker laps (2026-12-31; internal v2.31; preview, not on master)
+- **Each fill now takes 0.6 s (was 0.8 s), still overlapping 0.2 s, at a flat speed**: fresh launch 1.4 s (unlit 0 to 0.6 s, lit 0.4 to 1.0 s, then the circle), coming back 1.0 s (lit 0 to 0.6 s, then the circle). Sterling: "Flat is the right call but feels a bit sluggish: can we try .6 sec for each lap, keeping the .2 sec overlap".
+
 ### Preview: flat speed (2026-12-31; internal v2.30; preview, not on master)
 - **The launch's fills move at a flat speed** instead of easing out, on both the fresh-launch and the coming-back intros; timings unchanged (1.8 s and 1.2 s). Sterling, after side-by-side GIFs of flat, a softer curve and the current one: "Flat". The eased curve moved fastest at the start, so at the watch's 10 frames a second the first frame already showed two or three lit hours.
 

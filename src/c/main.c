@@ -127,7 +127,10 @@
 // laps"). Then 100 ms empty; unlit 100-850 ms; lit 600-1350 ms; then the 400 ms pop: 1.75 s. The empty dial then grew
 // to 200 ms and, on 2026-12-30, to 250 ms (see LAUNCH_T_HOLD): unlit 250-1000 ms, lit 750-1500 ms, pop to 1.9 s.
 // Since 2026-12-31 there is no hold (the clock starts when the face has landed) and the intro depends on how the face
-// was opened: fresh, unlit 0-0.8 s, lit 0.6-1.4 s, pop to 1.8 s; otherwise unlit pre-loaded, lit 0-0.8 s, pop to 1.2 s. (Builds 14-16 filled lit and
+// was opened: fresh, unlit 0-0.8 s, lit 0.6-1.4 s, pop to 1.8 s; otherwise unlit pre-loaded, lit 0-0.8 s, pop to 1.2 s.
+// Then at flat speed (see prv_launch_linear), Sterling: "Flat is the right call but feels a bit sluggish: can we try .6
+// sec for each lap, keeping the .2 sec overlap". So: fresh, unlit 0-0.6 s, lit 0.4-1.0 s, pop to 1.4 s; otherwise lit
+// 0-0.6 s, pop to 1.0 s. (Builds 14-16 filled lit and
 // unlit on one curve together; before them, 150 ms unlit, 2.7 s of fill with two extra laps, then the pop: 3.25 s.)
 #define LAUNCH_FRAME_MS   33       // ~30 frames a second (the circle growing in; and the shake pops)
 // The fill runs at a steady pace, 10 frames a second where the watch can draw them that fast (Sterling, 2026-12-24:
@@ -165,16 +168,16 @@
 // .8 sec with .2 sec overlap on the 2 cycle one." So the launch reason picks the intro (see prv_launch_start), and it
 // is known before the first frame is drawn:
 //  - fresh (picked in the watchface list, or opened from the phone; neither has an opening animation): the empty
-//    dial, then the unlit parts fill (0-0.8 s) and the lit parts follow (0.6-1.4 s), then the info circle: 1.8 s.
+//    dial, then the unlit parts fill (0-0.6 s) and the lit parts follow (0.4-1.0 s), then the info circle: 1.4 s.
 //  - every other way (back from the menu, Timeline or an app, a timeout, and also start-up and a crash relaunch,
 //    which share that launch reason): the unlit ticks and tracks are whole in the first frame, so they ride in with
-//    the watch's own opening animation where there is one, then only the lit parts fill (0-0.8 s), then the circle:
-//    1.2 s.
+//    the watch's own opening animation where there is one, then only the lit parts fill (0-0.6 s), then the circle:
+//    1.0 s. (0.8 s cycles with 0.2 s overlap at first, 1.8 s and 1.2 s; then 0.6 s, as below.)
 #define LAUNCH_T_HOLD     0        // extra still time after the face has landed (none: the clock starts on landing)
 #define LAUNCH_LAND_SAFETY_MS 1500 // start anyway if the "landed" signal hasn't come by then
-#define LAUNCH_T_UNLIT    800      // fresh launch: the unlit ticks and tracks fill, from the end of the hold
-#define LAUNCH_T_LIT_AT   600      // fresh launch: the lit parts start this long after the unlit ones (0.2 s overlap)
-#define LAUNCH_T_LIT      800      // the lit parts fill to the time (on every launch)
+#define LAUNCH_T_UNLIT    600      // fresh launch: the unlit ticks and tracks fill, from the end of the hold
+#define LAUNCH_T_LIT_AT   400      // fresh launch: the lit parts start this long after the unlit ones (0.2 s overlap)
+#define LAUNCH_T_LIT      600      // the lit parts fill to the time (on every launch)
 #define LAUNCH_T_GROW     OVERLAY_T_POP   // the info circle growing in, the same as it does on a shake
 // From the end of the hold until everything has landed (only the lit parts fill when the unlit ones are pre-loaded),
 // and the whole launch. s_launch_preload is set in prv_launch_start.
