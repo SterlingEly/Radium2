@@ -155,6 +155,10 @@ The original Radium (MicroByte, 2016):
 
 ---
 
+## Releasing
+
+How a release is made: [`docs/RELEASING.md`](docs/RELEASING.md).
+
 ## Building
 
 Built with the Pebble SDK or CloudPebble. No external dependencies. The December 2026 build fix (`wscript`, manifest permissions) was checked on SDK 4.47.3 (source-built) for all seven platforms; see `PROJECT_CONTEXT.md` for what has and has not been run on a device.
