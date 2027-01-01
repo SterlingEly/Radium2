@@ -83,7 +83,7 @@ The original is still listed: [Pebble App Store](https://apps.repebble.com/radiu
 | 28 | 2026-12-31 | v2.4 / v2.33 | `f61c379` | Preview: launch fill at 20 fps (50 ms), late only past half a step; still drawing only what changed. Side branch. |
 | 29 | 2026-12-31 | v2.4 / v2.34 | `d0a712f` | Preview: the .pbw leaves out the phone code's source map (0.67 MB, was 1.1); one shadowed name renamed in the info line fit. Same face. Side branch. |
 | 30 | 2027-01-01 | v2.4 / v2.36 | `26409df` | Self review before round 3 and the settings page's line under the name (kit 11). Watch face unchanged apart from the cleanup in the CHANGELOG. |
-| 31 | 2027-01-01 | v2.4 / v2.37 | (this commit) | Settings page: switches keep their 44 px size (kit 12). Watch face unchanged. |
+| 31 | 2027-01-01 | v2.4 / v2.37 | `255774f` | Settings page: switches keep their 44 px size (kit 12). Watch face unchanged. |
 
 ### Versioning rule
 Sterling increments the version number **only on official store releases.** Everything on `main` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
