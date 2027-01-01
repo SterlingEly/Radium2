@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Settings page: switches keep their size (2027-01-01; internal v2.37; build 31)
+- **Every on/off switch on the settings page had stretched across its row**, with the knob left near the middle whether it was on or off: a row label's style (`flex:1`) outranked the switch's own. Found by rendering the pages in a real browser during the round 3 self test; fixed in settings kit 12, the copy all three faces ship.
+
 ### Settings page: a line under the name (2027-01-01; internal v2.36; build 30)
 - **Every settings page now has a full-width line between the name and the preview**, the same 3 px line on all three faces, each in its own color and treatment (Sterling: "let's do the full width lines for all… keep them simple with the same size line for all and differentiate by color / treatment"). Here it is mint with the lume glow the 2 already has. It comes from settings kit 11, the copy all three faces ship.
 
