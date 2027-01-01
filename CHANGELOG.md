@@ -7,6 +7,10 @@
 
 ## v2.4 (unreleased)
 
+### Self review before round 3 (2027-01-01; internal v2.35)
+- **Settings page: Temperature and Distance have their own Units section**, after Info Lines, as on TallBoy's page (they sat at the foot of Info Lines). It hides with the info lines when the info display is off.
+- **Tidier code, same face:** the launch notes in `main.c` now say what the intro does (the two intros, flat speed, the landed signal, the 20 fps pace) and leave the step-by-step history to this file; the always-zero `LAUNCH_T_HOLD` is gone. The preview build of `main.c` came out byte for byte the same, which shows nothing the watch draws changed. A variable that shadowed another in the info line fit has a name of its own (`pass_icon`).
+
 ### Preview: smaller package (2026-12-31; internal v2.34; preview, side branch until 2026-12-31)
 - **The .pbw no longer carries `pebble-js-app.js.map`**, the source map the SDK writes next to the phone code. It only maps phone-side error traces back to source lines, and since the live settings preview it was about 360 KB, close to half the package; the package is now about 0.67 MB, was 1.1 MB. `wscript` drops it from the bundle (`leave_out_js_source_map`); the map is still written to `build/` for debugging. The watch code is unchanged, and the build installs and runs on the Classic and Time Round emulators (Pebble's 2016 firmware). One variable in the info line fit that shadowed a parameter of the same name (`extra`) is now `icon_w`; nothing it draws changes.
 

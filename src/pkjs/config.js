@@ -87,7 +87,7 @@ module.exports = {
 
     // ----------------------------------------------------------------
     // INFO LINES: four lines, outer top, inner top, inner bottom, outer bottom. Combos only fit the inner two.
-    // Units: temperature defaults to °F (as before v2.4); distance, until it is saved, follows the phone's language
+    // UNITS: temperature defaults to °F (as before v2.4); distance, until it is saved, follows the phone's language
     // (miles for US English, km otherwise). That is only a guess at the watch's own default, which comes from the
     // watch's locale, and the two can differ (a phone in en-GB, a watch in en_US). So an unsaved, untouched distance
     // choice is left out of the save and the watch keeps its own (round 2 review, 2026-12-13: AR2-RAD-06).
@@ -112,7 +112,9 @@ module.exports = {
                                                      { platform: infoPlatform, combos: inner, split: inner }))
         + (inner ? '<div id="xrow' + n + '">' + K.field('+ if there\'s room', K.extraSelect('x' + n, main, lineX[n - 1] || 0, infoPlatform)) + '</div>' : '');
     }
-    infoLines += K.caption('Temperature')
+    // Units get their own section after the lines, as on TallBoy's page (2027-01-01 self review: both pages list
+    // them the same way).
+    var units = K.caption('Temperature')
       + K.radios('tunit', [{ label: '°F', value: 0 }, { label: '°C', value: 1 }], saved('TempUnit', 0))
       + (isAplite ? ''
           : K.caption('Distance')
@@ -208,6 +210,7 @@ module.exports = {
       + (pv ? pv.html : '')
       + K.section('Info Display', infoDisplay)
       + K.section('Info Lines', infoLines, 'info-lines')
+      + K.section('Units', units, 'units-sect')
       + (isColorWatch
           ? K.section('Presets', K.presetGrid(presetRows)) + K.section('Colors', colorTree)
           : K.section('Display', K.caption('Theme') + K.radios('inv', [{ label: 'White on black', value: 0 }, { label: 'Black on white', value: 1 }], saved('InvertBW', 0) ? 1 : 0)))
@@ -294,7 +297,7 @@ module.exports = {
       +   'for(var k=0;k<list.length;k++)x.add(new Option(list[k][1],String(list[k][0])));'
       +   'x.value=cur;if(x.value!==cur)x.value="0";}'
       + 'function relevance(){var info=rad("overlay")!==1,ring=tog("ShowRing")===1,steps=ring&&rad("ringmode")===0;'
-      +   'vis("osize-wrap",info);vis("info-lines",info);vis("ring-opts",ring);vis("steps-ring-opts",steps);vis("health",steps);'
+      +   'vis("osize-wrap",info);vis("info-lines",info);vis("units-sect",info);vis("ring-opts",ring);vis("steps-ring-opts",steps);vis("health",steps);'
       +   'vis("xrow2",!!EXTRAS[sel("Line2Field")]);vis("xrow3",!!EXTRAS[sel("Line3Field")]);}'
       + '[2,3].forEach(function(n){var e=document.getElementById("Line"+n+"Field");if(e)e.addEventListener("change",function(){fillExtra(n);relevance();});});'
       + 'Array.prototype.forEach.call(document.querySelectorAll(\'input[name="overlay"],input[name="ringmode"],#ShowRing\'),'

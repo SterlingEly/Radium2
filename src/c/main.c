@@ -114,88 +114,42 @@
 // so 350 ms; then, from the wrist (Dec 22): "Radium info pop could be slower… maybe .4?", so 400 ms.
 #define OVERLAY_T_POP     400
 
-// Launch animation (see "LAUNCH ANIMATION"). Times in ms from the moment the face opens. Since 2026-12-28 the face
-// fills once and stops, unlit parts included, as Bar Graph's does (Sterling: "the initial fill reads well and then
-// the fast lap spins after just kinda read as blinking... So maybe it should just fill once and stop… but much like
-// bar graph, I think the unlit parts should fill the same way"). He asked for the fill to be one to two times the
-// info pop, "making the total radium intro 1-1.5 sec". Then a hold on the empty dial, so the watch's opening animation
-// can't hide the fill (Sterling: "Add the 0.3 s hold"), and after wearing that: "reduce empty time to .2 or .1 and
-// give that time to the spin up". Then, from mockups of both faces both ways, he picked "Both staggered": the unlit
-// parts fill first and the lit parts follow, overlapping, as on Bar Graph (unlit 0-0.5 s, lit 0.3-1.1 s there).
-// Then, of the staggered build: "make each even longer and overlap less… maybe something like .75 sec each with .25
-// sec overlap" (he called it "maybe the proper realization of the extra motion we were trying to do with the extra
-// laps"). Then 100 ms empty; unlit 100-850 ms; lit 600-1350 ms; then the 400 ms pop: 1.75 s. The empty dial then grew
-// to 200 ms and, on 2026-12-30, to 250 ms (see LAUNCH_T_HOLD): unlit 250-1000 ms, lit 750-1500 ms, pop to 1.9 s.
-// Since 2026-12-31 there is no hold (the clock starts when the face has landed) and the intro depends on how the face
-// was opened: fresh, unlit 0-0.8 s, lit 0.6-1.4 s, pop to 1.8 s; otherwise unlit pre-loaded, lit 0-0.8 s, pop to 1.2 s.
-// Then at flat speed (see prv_launch_linear), Sterling: "Flat is the right call but feels a bit sluggish: can we try .6
-// sec for each lap, keeping the .2 sec overlap". So: fresh, unlit 0-0.6 s, lit 0.4-1.0 s, pop to 1.4 s; otherwise lit
-// 0-0.6 s, pop to 1.0 s. (Builds 14-16 filled lit and
-// unlit on one curve together; before them, 150 ms unlit, 2.7 s of fill with two extra laps, then the pop: 3.25 s.)
+// Launch animation (see "LAUNCH ANIMATION"). Times in ms from the moment the face has landed. How the face was
+// opened picks one of two intros (prv_launch_start reads the launch reason, known before the first frame):
+//  - Fresh (picked in the watchface list, or opened from the phone; neither has a system opening animation): from the
+//    empty dial, the unlit ticks and tracks fill (0-0.6 s), the lit parts follow (0.4-1.0 s), then the info circle
+//    grows in: 1.4 s.
+//  - Any other way in (back from the menu, Timeline or an app, a timeout, start-up, a crash relaunch): the unlit parts
+//    are whole in the first frame, so they ride in with the system's opening animation, then only the lit parts fill
+//    (0-0.6 s), then the circle: 1.0 s.
+// Fills move at a flat speed (prv_launch_linear), clockwise. The system holds the face's first frame while its opening
+// animation plays and says when the face has landed (did_focus); the clock starts then (prv_launch_go), or after
+// LAUNCH_LAND_SAFETY_MS if the signal never comes. The timing is Sterling's, tuned on the wrist (2026-12-28 to
+// 2026-12-31: "Both staggered", "Flat", ".6 sec for each lap, keeping the .2 sec overlap"); CHANGELOG.md has each step
+// and the approaches it replaced (extra laps, eased curves, a guessed hold before the fill).
 #define LAUNCH_FRAME_MS   33       // ~30 frames a second (the circle growing in; and the shake pops)
-// The fill runs at a steady pace, 10 frames a second where the watch can draw them that fast (Sterling, 2026-12-24:
-// "Try steady 10 fps"). Redrawing every tick takes 50 to 75 ms a frame on the 144 px emulators but 90 to 160 ms on
-// the Time 2 and Round 2 ones, so asking for 30 a second gave frames at uneven times, which read as jitter. Each fill
-// frame shows the motion at its own slot, an exact step of the pace after the last, and the next frame is timed to
-// the next slot, so every step moves the same amount. Three late frames in a row slow the pace by LAUNCH_PACE_STEP_MS
-// for the rest of the launch (up to LAUNCH_PACE_MAX_MS), so a slower watch settles on a pace it can hold rather than
-// skipping now and then. A late frame or two (an extra redraw) doesn't count, and neither does anything in the first
-// LAUNCH_PACE_SETTLE_MS, while the face is still starting up (500 ms while the launch ran 3.25 s; 200 now that the
-// fill is about 1.25 s, so a slow watch can still settle within it). Sterling, 2026-12-28: "the initial fill reads well",
-// so the fill kept this pace.
-// Since 2026-12-31 the fill's frames draw only what changed since the frame before (see "Drawing only what changed"
-// in draw_layer), a few radial fills instead of about eighty, so the pace is the system's own 30 frames a second
-// (33 ms), the rate Pebble's animations aim for. Sterling's slow-motion video of build 23 showed the whole-face
-// frames at about 7 a second on his Round 2 (the pace had slowed itself to about 150 ms); at 0.6 s a lap every hour
-// needs 20 a second to get a frame of its own. His words: "let's try to optimize the animation (and battery use) as
-// much as possible while making the animations as smooth as possible. Exact methods and fps is up to you." The same
-// late-frame rule still slows the pace on a watch that can't keep up.
-// On his wrist, build 27 (30 a second) looked great when it held but at times stuttered "like it's buffering/loading/
-// catching up", and he suggested a cap of 20 or 15. So 20 a second (50 ms): every hour still gets a frame of its own
-// at 0.6 s a lap, and a frame has more than twice the time the difference takes to draw (15 to 30 ms on the Round 2
-// emulator). A frame now counts as late only when it is more than half a step late; at 30 a second the margin was
-// 8 ms, so small hiccups slowed the pace partway through and the steps changed size, which read as a stutter.
+// Fill frames come at a steady pace of LAUNCH_PACE_MS (20 a second) and draw only what changed since the frame before
+// (see "Drawing only what changed" in draw_layer): 15 to 30 ms a frame on the Round 2 emulator, against 80 to 170 ms
+// for a whole-face redraw. Each frame shows the motion at its own slot, an exact step after the last, so every step
+// moves the same amount. At 0.6 s a lap every hour still gets a frame of its own. A frame is late when it comes more
+// than half a step after its slot; three late frames in a row slow the pace by LAUNCH_PACE_STEP_MS for the rest of the
+// launch (up to LAUNCH_PACE_MAX_MS), so a slower watch settles on a pace it can hold. Nothing counts in the first
+// LAUNCH_PACE_SETTLE_MS, while the face is still starting up. (30 a second stuttered on the wrist at times, Sterling,
+// 2026-12-31: "like it's buffering/loading/catching up"; 20 "feels right".)
 #define LAUNCH_PACE_MS         50
 #define LAUNCH_PACE_STEP_MS    25
 #define LAUNCH_PACE_MAX_MS    200
 #define LAUNCH_PACE_SETTLE_MS 200
-// The empty dial at the start was 0.1 s until 2026-12-29. Sterling, from slow-motion video on the watch: "Radium's
-// first visible frame is about halfway through the unlit fill, so I think we need to add .1 sec to the pre-intro
-// pause". The watch's own opening animation (a port hole on round watches, a shutter on rect ones) runs about
-// 0.2 s on top of the face's first frames, so 0.2 s of empty dial covered it in theory. On the watch, filmed in slow
-// motion again (2026-12-30), the face still appeared with three unlit hours in: "another .1 second hold should cover
-// it… But think that takes us to .3 total which may be a bit much… and a tiny bit of overlap is probably good… so
-// maybe another .05 sec of pre-hold?" So 0.25 s.
-// Then the real cause turned up in the PebbleOS source (2026-12-31): while the system's opening animation plays, it
-// holds the face's first frame and moves that picture in, and the face can't draw again until it lands, though its
-// code and timers keep running. So a launch timed from window load had already run on by the time anything showed,
-// and a hold could only guess at the animation's length (it differs by how the face was opened, and some ways have
-// none). When the animation is over, the system tells the app it has focus (did_focus); with no animation, right after
-// the first frame. The launch clock now starts there (see prv_launch_go), so LAUNCH_T_HOLD is 0. Sterling: "let's test
-// the use of the start signal you found: 2 builds with each animation for all, but using the pebble load signal
-// instead of .25 sec of dead frames".
-// Another way to try (Sterling, 2026-12-30): "pre-load all the unlit parts of the face so they slide in on load and
-// then only draw in the lit parts after landing". After wearing both (2026-12-31): "Let's try the split
-// implementation. Full two cycle animation for fresh launches, lit only for menu resumes. And let's make each cycle
-// .8 sec with .2 sec overlap on the 2 cycle one." So the launch reason picks the intro (see prv_launch_start), and it
-// is known before the first frame is drawn:
-//  - fresh (picked in the watchface list, or opened from the phone; neither has an opening animation): the empty
-//    dial, then the unlit parts fill (0-0.6 s) and the lit parts follow (0.4-1.0 s), then the info circle: 1.4 s.
-//  - every other way (back from the menu, Timeline or an app, a timeout, and also start-up and a crash relaunch,
-//    which share that launch reason): the unlit ticks and tracks are whole in the first frame, so they ride in with
-//    the watch's own opening animation where there is one, then only the lit parts fill (0-0.6 s), then the circle:
-//    1.0 s. (0.8 s cycles with 0.2 s overlap at first, 1.8 s and 1.2 s; then 0.6 s, as below.)
-#define LAUNCH_T_HOLD     0        // extra still time after the face has landed (none: the clock starts on landing)
 #define LAUNCH_LAND_SAFETY_MS 1500 // start anyway if the "landed" signal hasn't come by then
-#define LAUNCH_T_UNLIT    600      // fresh launch: the unlit ticks and tracks fill, from the end of the hold
+#define LAUNCH_T_UNLIT    600      // fresh launch: the unlit ticks and tracks fill, from the moment the face lands
 #define LAUNCH_T_LIT_AT   400      // fresh launch: the lit parts start this long after the unlit ones (0.2 s overlap)
 #define LAUNCH_T_LIT      600      // the lit parts fill to the time (on every launch)
 #define LAUNCH_T_GROW     OVERLAY_T_POP   // the info circle growing in, the same as it does on a shake
-// From the end of the hold until everything has landed (only the lit parts fill when the unlit ones are pre-loaded),
-// and the whole launch. s_launch_preload is set in prv_launch_start.
+// From the moment the face lands until everything has filled (only the lit parts fill when the unlit ones are
+// pre-loaded), and the whole launch. s_launch_preload is set in prv_launch_start.
 #define LAUNCH_T_FILL     (s_launch_preload ? LAUNCH_T_LIT : LAUNCH_T_LIT_AT + LAUNCH_T_LIT)
-#define LAUNCH_T_TOTAL    (LAUNCH_T_HOLD + LAUNCH_T_FILL + LAUNCH_T_GROW)
-#define LAUNCH_T_TOTAL_MAX (LAUNCH_T_HOLD + LAUNCH_T_LIT_AT + LAUNCH_T_LIT + LAUNCH_T_GROW)   // the fresh launch
+#define LAUNCH_T_TOTAL    (LAUNCH_T_FILL + LAUNCH_T_GROW)
+#define LAUNCH_T_TOTAL_MAX (LAUNCH_T_LIT_AT + LAUNCH_T_LIT + LAUNCH_T_GROW)   // the fresh launch
 static bool s_launch_preload = false;   // this launch starts with the unlit parts whole (see above)
 
 // Overlay sizes. The stored value 1 was called "large" through v2.3.1; it is now "medium" and
@@ -1732,11 +1686,11 @@ static void draw_info_line(GContext *ctx, int field, int extra, int y, int w, in
     }
   }
   for (int pass = show_icon ? 0 : 1; pass < 2 && !pick; pass++) {
-    int icon_w = (pass == 0) ? icon_space : 0;   // room the icon takes in this pass
+    int pass_icon = (pass == 0) ? icon_space : 0;   // room the icon takes in this pass
     form = fb.buf;
     for (int f = 0; f < fb.n; f++) {
       int tw = prv_text_w(form, font);
-      if (budget <= 0 || icon_w + tw <= budget) { pick = form; pick_w = tw; show_icon = (pass == 0); break; }
+      if (budget <= 0 || pass_icon + tw <= budget) { pick = form; pick_w = tw; show_icon = (pass == 0); break; }
       last = form;
       form += strlen(form) + 1;
     }
@@ -1835,16 +1789,16 @@ static void prv_hold_arm_safety(void) {
 // LAUNCH ANIMATION
 // ============================================================
 // When the face opens it builds itself instead of popping in, staggered like Bar Graph's (Sterling, 2026-12-28: "Both
-// staggered"). After a moment on the empty dial, the unlit parts fill first: the minute ticks clockwise from 12, the
+// staggered"). On a fresh launch the unlit parts fill first from the empty dial: the minute ticks clockwise from 12, the
 // hour slots and the steps track clockwise from 6. Partway through, the lit parts follow and fill to the time, the
 // battery, daylight and night arcs draining from full to their level (every moving edge goes clockwise: Sterling,
 // "All movement should be clockwise"). The unlit fill gives the face its shape at once; the lit fill lands last
 // (Sterling, of Bar Graph's launch: "because unlit is always there and full, it loads quickly, giving some guaranteed
 // visual interest, while the active elements load more slowly"). As the lit parts land, the info circle grows in
-// from the centre, if the overlay mode shows it at launch.
+// from the centre, if the overlay mode shows it at launch. On any other way in the unlit parts are already whole and
+// only the lit fill and the circle play (the two intros are timed at LAUNCH_T_UNLIT).
 //
-// Both fills move at a flat speed (prv_launch_linear; Bar Graph is to follow). Colors stay
-// at their real values throughout. Shakes are ignored until the launch is over, so raising the wrist can't toggle
+// Both fills move at a flat speed (prv_launch_linear), as Bar Graph's do. Colors stay at their real values throughout. Shakes are ignored until the launch is over, so raising the wrist can't toggle
 // the overlay mid-launch.
 //
 // Each frame is placed by the real time since launch, not by a frame count, so a slow draw drops a frame instead
@@ -1926,7 +1880,7 @@ static int prv_pop_scale(void) {
 }
 
 // The launch's last part: the tips have landed and the info circle grows in over a still face.
-static bool prv_launch_growing(void) { return s_launch_ms > LAUNCH_T_HOLD + LAUNCH_T_FILL; }
+static bool prv_launch_growing(void) { return s_launch_ms > LAUNCH_T_FILL; }
 // The circle grows or shrinks over a face that stays still: a pop, or the end of the launch.
 static bool prv_circle_moving(void) {
   return s_launch_on ? prv_launch_growing() : s_pop_dir != 0;
@@ -1940,12 +1894,10 @@ static void prv_launch_frame(LaunchFrame *lf) {
   lf->overlay = (s_pop_dir != 0) ? prv_pop_scale() : 1000;   // mid-pop, the circle's size
   if (!s_launch_on) return;                    // the finished face
 
-  // Motion: the empty dial for LAUNCH_T_HOLD, then the unlit fill over LAUNCH_T_UNLIT, and the lit fill over
-  // LAUNCH_T_LIT from LAUNCH_T_LIT_AT after the hold. The lit one starts later and runs no faster round the dial, so a
-  // lit tick never shows ahead of the unlit ones.
-  // With the unlit parts pre-loaded (s_launch_preload) they are whole from the start and the lit fill begins right
-  // after the hold.
-  int tu = s_launch_ms - LAUNCH_T_HOLD;
+  // Motion: the unlit fill over LAUNCH_T_UNLIT, and the lit fill over LAUNCH_T_LIT from LAUNCH_T_LIT_AT. The lit one
+  // starts later and runs no faster round the dial, so a lit tick never shows ahead of the unlit ones.
+  // With the unlit parts pre-loaded (s_launch_preload) they are whole from the start and the lit fill begins at once.
+  int tu = s_launch_ms;
   int tl;
   if (s_launch_preload) {
     tl = tu;
@@ -1962,7 +1914,7 @@ static void prv_launch_frame(LaunchFrame *lf) {
   lf->hour_units = (hour_end * lf->lit + 500) / 1000;
 
   // Info circle: nothing until everything has landed, then it grows in.
-  int g = s_launch_ms - LAUNCH_T_HOLD - LAUNCH_T_FILL;
+  int g = s_launch_ms - LAUNCH_T_FILL;
   lf->overlay = (g <= 0) ? 0 : (g >= LAUNCH_T_GROW ? 1000 : prv_ease_back_out(g * 1000 / LAUNCH_T_GROW));
 }
 
@@ -2129,7 +2081,7 @@ static void prv_launch_step(void *unused) {
   time_t sec;  uint16_t ms;
   time_ms(&sec, &ms);
   int now  = (int)(sec - s_launch_sec0) * 1000 + (int)ms - (int)s_launch_ms0;
-  int land = LAUNCH_T_HOLD + LAUNCH_T_FILL;
+  int land = LAUNCH_T_FILL;
   if (now >= LAUNCH_T_TOTAL) {
     s_launch_ms = now;
     s_launch_on = false;                         // the finished face from here on
@@ -2170,7 +2122,7 @@ static void prv_launch_go(void *unused) {
 
 static void prv_launch_start(void) {
   // Fresh launch (picked in the watchface list, or opened from the phone): the whole intro from the empty dial.
-  // Every other way in: the unlit parts are pre-loaded. See the timing notes at LAUNCH_T_HOLD.
+  // Every other way in: the unlit parts are pre-loaded. See the timing notes at LAUNCH_T_UNLIT.
   AppLaunchReason why = launch_reason();
   s_launch_preload = !(why == APP_LAUNCH_USER || why == APP_LAUNCH_PHONE);
   s_launch_ms   = 0;
