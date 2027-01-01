@@ -32,14 +32,14 @@
 - **Radium 2 is LIVE on the Rebble app store as v2.1**
 - Store URL: https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926
 - Rebble portal: https://apps.repebble.com/en_US/application/69a6531826cc4f0009c65926
-- GitHub repo: https://github.com/SterlingEly/Radium2 (branch: `master`)
+- GitHub repo: https://github.com/SterlingEly/Radium2 (branch: `main`)
 
 ---
 
 ## 4. REPO STRUCTURE
 
 ```
-SterlingEly/Radium2 (master)
+SterlingEly/Radium2 (main)
 ├── CHANGELOG.md
 ├── README.md
 ├── STORE_LISTING.md
@@ -257,7 +257,7 @@ All presets define all 17 color slots. Radium (green hours, cyan minutes, white 
 
 ```
 Repo:           https://github.com/SterlingEly/Radium2
-Branch:         master
+Branch:         main
 Live store:     https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926
 UUID:           2609e817-f8f2-4ad2-8846-cb05bb67d047
 Version:        2.1.0

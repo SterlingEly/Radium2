@@ -25,4 +25,4 @@ Instructions for AI coding agents working on this Pebble watchface. This file fo
 - Keep PROJECT_CONTEXT.md, CHANGELOG.md, README.md and STORE_LISTING.md in step with any change that affects them.
 - This is a public repository and its docs must stand alone. Link only to public pages: this repository, its sibling repositories, the store listings and credited upstream work.
 - Keep the design lineage and credits in the README intact.
-- Changes land on `master` in small commits that can each be reverted. Leave other contributors' branches alone.
+- Changes land on `main` in small commits that can each be reverted. Leave other contributors' branches alone.

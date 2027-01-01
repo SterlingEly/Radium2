@@ -6,7 +6,7 @@
 
 > **Technical contributors and AI collaborators:** Read [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) before making any code changes. It contains the authoritative architecture, constants, platform table, build rules, and known traps for this project.
 
-**Status:** v2.3.1 is live on the Pebble App Store and the Rebble App Store (links under [Store](#store)). v2.4 is in development on `master` (see [In development](#in-development-v24)).
+**Status:** v2.3.1 is live on the Pebble App Store and the Rebble App Store (links under [Store](#store)). v2.4 is in development on `main` (see [In development](#in-development-v24)).
 
 ---
 

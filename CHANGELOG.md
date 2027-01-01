@@ -1,87 +1,87 @@
 # Radium 2 — Changelog
 
-> Version numbers here are **public release** numbers. `master` can be ahead of the last release;
+> Version numbers here are **public release** numbers. `main` can be ahead of the last release;
 > everything after the latest published version is listed under "unreleased" until it ships.
 
 ---
 
 ## v2.4 (unreleased)
 
-### Preview: smaller package (2026-12-31; internal v2.34; preview, not on master)
+### Preview: smaller package (2026-12-31; internal v2.34; preview, side branch until 2026-12-31)
 - **The .pbw no longer carries `pebble-js-app.js.map`**, the source map the SDK writes next to the phone code. It only maps phone-side error traces back to source lines, and since the live settings preview it was about 360 KB, close to half the package; the package is now about 0.67 MB, was 1.1 MB. `wscript` drops it from the bundle (`leave_out_js_source_map`); the map is still written to `build/` for debugging. The watch code is unchanged, and the build installs and runs on the Classic and Time Round emulators (Pebble's 2016 firmware). One variable in the info line fit that shadowed a parameter of the same name (`extra`) is now `icon_w`; nothing it draws changes.
 
-### Preview: 20 frames a second (2026-12-31; internal v2.33; preview, not on master)
+### Preview: 20 frames a second (2026-12-31; internal v2.33; preview, side branch until 2026-12-31)
 - **The fill's frames come every 50 ms (20 a second), still drawing only what changed**, and a frame counts as late only when it is more than half a step late, so small hiccups no longer slow the pace partway through. Every hour still gets its own frame at 0.6 s a lap, and each frame has more than twice the time it needs. Sterling, of build 27 at 30 a second: "Sometimes it stutters or slips like it's buffering/loading/catching up… perhaps we need to cap the fps lower to 20 or 15?" On the Round 2 and Time 2 emulators every 50 ms step was drawn on time.
 
-### Preview: 30 frames a second, drawing only what changed (2026-12-31; internal v2.32; preview, not on master)
+### Preview: 30 frames a second, drawing only what changed (2026-12-31; internal v2.32; preview, side branch until 2026-12-31)
 - **Each fill frame of the launch draws only what changed since the frame before**: the ticks the unlit sweep newly reached, the newly lit ones and the moved tip, plus the ring, over the frame still on screen. About 15 to 30 ms a frame on the Round 2 emulator instead of 80 to 170, so the fill runs at the system's own 30 frames a second (it ran at about 7 on Sterling's Round 2, from his slow-motion video). Same timing as build 26. A frame after new settings, a changed time or a resized face, the info circle and the finished face still draw everything. Checked in the preview on all seven watches against whole-face frames: the same finished face, and the in-between frames the same on color watches (a few pixels at the moving tip on black-and-white ones). Sterling: "let's try to optimize the animation (and battery use) as much as possible while making the animations as smooth as possible. Exact methods and fps is up to you."
 
-### Preview: quicker laps (2026-12-31; internal v2.31; preview, not on master)
+### Preview: quicker laps (2026-12-31; internal v2.31; preview, side branch until 2026-12-31)
 - **Each fill now takes 0.6 s (was 0.8 s), still overlapping 0.2 s, at a flat speed**: fresh launch 1.4 s (unlit 0 to 0.6 s, lit 0.4 to 1.0 s, then the circle), coming back 1.0 s (lit 0 to 0.6 s, then the circle). Sterling: "Flat is the right call but feels a bit sluggish: can we try .6 sec for each lap, keeping the .2 sec overlap".
 
-### Preview: flat speed (2026-12-31; internal v2.30; preview, not on master)
+### Preview: flat speed (2026-12-31; internal v2.30; preview, side branch until 2026-12-31)
 - **The launch's fills move at a flat speed** instead of easing out, on both the fresh-launch and the coming-back intros; timings unchanged (1.8 s and 1.2 s). Sterling, after side-by-side GIFs of flat, a softer curve and the current one: "Flat". The eased curve moved fastest at the start, so at the watch's 10 frames a second the first frame already showed two or three lit hours.
 
-### Preview: one intro for a fresh launch, another for coming back (2026-12-31; internal v2.29; preview, not on master)
+### Preview: one intro for a fresh launch, another for coming back (2026-12-31; internal v2.29; preview, side branch until 2026-12-31)
 - **The launch reason picks the intro.** Picked in the watchface list or opened from the phone (no opening animation): the empty dial, then the unlit parts fill (0 to 0.8 s) and the lit parts follow (0.6 to 1.4 s), then the info circle grows in: 1.8 s from landing. Every other way in (back from the menu, Timeline or an app, a timeout; also start-up and a crash relaunch, which report the same reason): the unlit parts are whole in the first frame and ride in with the watch's opening animation, then only the lit parts fill (0 to 0.8 s), then the circle: 1.2 s. Sterling: "Full two cycle animation for fresh launches, lit only for menu resumes. And let's make each cycle .8 sec with .2 sec overlap on the 2 cycle one." Checked on the emulator: a return from the menu reported the system reason, an install the phone reason.
 - The settings page's live preview plays the fresh launch.
 
 ### Preview: unlit pre-loaded, started on landing (2026-12-31; internal v2.28; preview to compare with v2.27)
 - Same landed-signal start as v2.27, with `LAUNCH_PRELOAD_UNLIT 1`: the unlit ticks and tracks are whole in the first frame and ride in with the watch's opening animation; once it lands, the lit parts fill (0 to 0.75 s) and the info circle grows in: 1.15 s from landing.
 
-### Preview: the launch starts when the face lands (2026-12-31; internal v2.27; preview, not on master)
+### Preview: the launch starts when the face lands (2026-12-31; internal v2.27; preview, side branch until 2026-12-31)
 - **No more guessed hold.** While the watch's own opening animation plays, it moves the face's first frame in and the face can't draw again until it lands, though its clock keeps running; so the launch used to show already partway through. Now the launch waits on its first frame until the watch says the face has landed (the focus signal), then runs. With no opening animation (picked from the watchface list, opened from the phone, start-up) that's right away. Unlit and lit staggered from black, 1.65 s after landing. On the emulator the signal came 0.15 to 0.2 s after a return from the menu.
 - The settings page's live preview gets the same signal right away, like an opening with no animation.
 
-### Preview: unlit parts ride in with the watch (2026-12-30; internal v2.26; preview, not on master; to compare with v2.25)
+### Preview: unlit parts ride in with the watch (2026-12-30; internal v2.26; preview, side branch until 2026-12-31; to compare with v2.25)
 - **The unlit ticks and tracks are whole from the first frame**, so they slide in with the watch's own opening animation; the face holds still for 0.25 s while it lands, then only the lit hours, minutes and steps fill (0.25 to 1.0 s, battery or daylight draining from full), then the info circle grows in: 1.4 s in all. Sterling: "I'm still interested in seeing what it looks like if we pre-load all the unlit parts of the face so they slide in on load and then only draw in the lit parts after landing." `LAUNCH_PRELOAD_UNLIT` switches between the two.
 
-### Preview: 0.25 s empty dial (2026-12-30; internal v2.25; preview, not on master)
+### Preview: 0.25 s empty dial (2026-12-30; internal v2.25; preview, side branch until 2026-12-31)
 - **0.25 s on the empty dial before the fill** (was 0.2 s), 1.9 s in all. Sterling, from slow-motion video: the face still appeared with three unlit hours in; "maybe another .05 sec of pre-hold?"
 
-### Preview: a longer empty dial (2026-12-29; internal v2.24; preview, not on master)
+### Preview: a longer empty dial (2026-12-29; internal v2.24; preview, side branch until 2026-12-31)
 - **0.2 s on the empty dial before the fill** (was 0.1 s), 1.85 s in all. Sterling, from slow-motion video on the watch: "Radium's first visible frame is about halfway through the unlit fill, so I think we need to add .1 sec to the pre-intro pause". The watch's own opening animation plays over the face's first frames for about 0.2 s.
 
-### Preview: no stall before the info circle (2026-12-28; internal v2.23; preview, not on master)
+### Preview: no stall before the info circle (2026-12-28; internal v2.23; preview, side branch until 2026-12-31)
 - **The launch no longer seems to pause just before it lands.** Sterling, on his Round 2: "there's a slight pause and the l[a]st hour pops in with the info bubble... a slight stutter right at the transition of time fill to info circle". The fills' curve was so slow at its end that the face barely moved, and the last lit hour was counted down until the curve's very end, so it came in on the same frame as the info circle. Now the curve is a gentler ease-out (quadratic, was cubic), and the lit hours and minutes are rounded, so the last hour lands about 0.2 s before the circle starts. Same timings; Bar Graph uses the same curve.
 
-### Preview: staggered launch, like Bar Graph's (2026-12-28; internal v2.22; preview, not on master)
+### Preview: staggered launch, like Bar Graph's (2026-12-28; internal v2.22; preview, side branch until 2026-12-31)
 - **The unlit ticks fill first and the lit parts follow**, as on Bar Graph. Sterling picked it from mockups of both faces both ways ("Both staggered"), then: staggered "def looks better and is maybe the proper realization of the extra motion we're were trying to do with the extra laps before. I think make each even longer and overlap less… maybe something like .75 sec each with .25 sec overlap?"
 - After 0.1 s on the empty dial, the unlit ticks and steps track fill from 0.1 to 0.85 s; the lit hours, minutes and steps, and the battery or daylight draining to their level, from 0.6 to 1.35 s; then the info circle grows in over 0.4 s. **1.75 s in all**, all clockwise. Bar Graph's launch uses the same timing.
 
-### Preview: shorter beat, longer fill, no slivers (2026-12-28; internal v2.21; preview, not on master)
+### Preview: shorter beat, longer fill, no slivers (2026-12-28; internal v2.21; preview, side branch until 2026-12-31)
 - **0.1 s on the empty dial and 1.0 s of fill** (was 0.3 and 0.8), still 1.5 s with the 0.4 s pop. Sterling, from the wrist: "reduce empty time to .2 or .1 and give that time to the spin up".
 - **Fixed: thin dark radial slivers on the empty dial** (Sterling: "when empty there are still some random dark radial slivers"). The ticks not yet reached were covered by 20-degree triangles, and a filled path leaves out pixels along an edge, so unlit ticks showed through at every seam, worst near the centre. One radial fill per half now covers them with no seams.
 
-### Preview: a beat on the empty dial, battery drains again, all clockwise (2026-12-28; internal v2.20; preview, not on master)
+### Preview: a beat on the empty dial, battery drains again, all clockwise (2026-12-28; internal v2.20; preview, side branch until 2026-12-31)
 - **The fill waits 0.3 s on the empty dial**, so the watch's own opening animation doesn't hide it (Sterling: "Add the 0.3 s hold"). 1.5 s in all: 0.3 s hold, 0.8 s fill, 0.4 s info pop.
 - **Battery and daylight drain from full again**, as in build 13 (Sterling, of build 14: "The battery fills in the wrong direction now. That was not supposed to change"). Their unlit tracks stay whole under the drain; the steps track still sweeps out with the steps.
 - **Rule (Sterling, 2026-12-28): "All movement should be clockwise."** Every moving edge in the launch now goes clockwise: the minutes from 12, the hours and steps from 6, and the battery, daylight and night edges as they drain.
 
-### Preview: the launch fills once (2026-12-28; internal v2.19; preview, not on master)
+### Preview: the launch fills once (2026-12-28; internal v2.19; preview, side branch until 2026-12-31)
 - **The face fills once and stops, unlit parts included, as Bar Graph's does.** Sterling, after wearing it: "the initial fill reads well and then the fast lap spins after just kinda read as blinking… So maybe it should just fill once and stop… but much like bar graph, I think the unlit parts should fill the same way." The unlit ticks and ring tracks sweep round fast while the lit hours, minutes and ring grow to the time on the same curve, landing together after 0.8 s; then the info circle grows in over 0.4 s. **1.2 s in all, was 3.25 s** (Sterling asked for 1 to 1.5 s, the fill one to two times the pop).
 - The curve is Bar Graph's cubic ease-out (fast first, landing gently), so the two faces open alike. Battery and daylight now fill from empty like steps (they drained from full). The two extra laps and their lone tips are gone, B&W tip colors included.
 - **Fixed: Pebble Time and Time Round reset when the info circle first drew its lines** (emulator; builds 9 to 13). Drawing an info line went past the end of the app's small stack, a hard fault that restarts the watch. The line's text buffers (about 330 bytes) are now static instead of on the stack. The Round 2 and Time 2 have more stack and didn't fault.
 
-### Preview: sample weather is clear (2026-12-25; internal v2.18; preview, not on master)
+### Preview: sample weather is clear (2026-12-25; internal v2.18; preview, side branch until 2026-12-31)
 - The settings preview's sample weather is now clear ("72F, clear"), so the Weather line shows its long form where it fits and its short one where it doesn't, as on the watch; "partly cloudy" rarely fit, so Weather looked like Temperature (Sterling, on TallBoy's preview: "Can the live preview use the same truncation rules as the face?"). The shared SDK stand-in also logs the strings it draws, for tests.
 
-### Live preview on the settings page (2026-12-24; internal v2.17; preview, not on master)
+### Live preview on the settings page (2026-12-24; internal v2.17; preview, side branch until 2026-12-31)
 - **The settings page now shows the face at the top and redraws it as you change things**, as TallBoy's does (Sterling, on TallBoy's: "Wow, the live configurator is awesome!", then "we should roll out live config to all faces"). The preview is Radium's own `src/c/main.c` built as WebAssembly with a small stand-in for the SDK (`tools/preview/`, shared with TallBoy and Bar Graph), so it is the watch's own rings, overlay and text, with fixed sample data, labelled. It stays pinned at the top on black, with a button for 1:1 pixels or half size. All seven watches; each build is about 45 KB in the app (gzipped), and the page carries only its own watch's.
 - **The info overlay shows in the preview whenever it is on** (Shake and 1 min show it at once, as a picture can't wait for a shake).
 - `src/pkjs/message.js`: the settings-to-watch message (a copy of the settings object, whose keys are the watch's), shared by `index.js` and the preview. `config.js`: `save()` is split into `collect()` and `save()`.
 
-### Main plus extra on the inner lines (2026-12-24; internal v2.16; preview, not on master)
+### Main plus extra on the inner lines (2026-12-24; internal v2.16; preview, side branch until 2026-12-31)
 - **Lines 2 and 3 (the inner, widest lines) now take an extra**, "+ if there's room": a second, related reading that joins the line's value, "12,345 · 112%", only when the pair fits the circle; when it doesn't, the line shows its own value alone. Shared with TallBoy through settings kit 10 (`EXTRA_PAIRS`: two-way pairs from related categories; Sterling: "It also allows us more combos without a huge picker").
 - **Nine combos split into a value and an extra** and leave the line 2 and 3 pickers (kit `SPLIT`); a saved one moves over when the settings page opens (`migrateExtras` in index.js). Sunrise · sunset, Active · resting cal and Temp · UV · AQI stay single options. The watch still draws the old combo IDs, so nothing changes until the page is saved.
 - **Watch:** `RadiumSettings.LineExtra[4]` (last in the struct, so older saves read back with no extras), message key `LineExtra` (a 4-byte array). `draw_info_line(..., extra, ...)` builds the extra's forms only when there is one and tries each pairing, the line's own value shortening first. An extra never shows as a bare number (it has no icon next to another value): steps read "12,345 steps" as an extra, and another bare form is skipped. On every watch, Classic included (its free heap drops 582 B to 5,326 B, the code for the pairing; Classic still has room).
 
-### Intro laps at a steady pace (2026-12-24; internal v2.15; preview, not on master)
+### Intro laps at a steady pace (2026-12-24; internal v2.15; preview, side branch until 2026-12-31)
 - **The laps now step evenly, at 10 frames a second where the watch can draw them that fast** (Sterling: "Try steady 10 fps", after the intro still looked "a bit jittery" on the wrist). Before, the launch asked for a frame every 33 ms, but each lap frame redraws every tick (about 50 to 160 ms in the emulators), so frames came whenever the last one finished and each showed the motion at that moment: uneven steps whenever the drawing time varied. Now each lap frame shows the motion at its own slot, 100 ms after the last, and the next frame is timed to the next slot.
 - **A watch that can't keep 10 a second settles on a slower steady pace** (125, 150 ms...; up to 200) after three late frames in a row, ignoring the first half second while the face starts up. In the emulators the Time and Round 2 hold 10 a second; the Time 2 eases to about 7 late in the laps, when most ticks are lit.
 - The info circle still grows in at the landing on real time, about 30 frames a second, as in v2.14.
 
-### Smoother info circle (2026-12-23; internal v2.14; preview, not on master)
+### Smoother info circle (2026-12-23; internal v2.14; preview, side branch until 2026-12-31)
 - **The info circle now draws every frame of its 0.4 s pop.** Sterling (wrist, 2026-12-23): the bubble "seems to just appear and then we see 1 frame as it sizes down from the over extension", and on the way out "just seems to show 1 frame". The cause: every frame redrew the whole face (60 minute ticks, the hour slots and the ring) under the circle, about 100 ms a frame on the Round 2 emulator, so a pop showed three or four frames. Now the first frame saves the face under the circle and later frames put it back and draw only the circle: 2 to 10 ms a frame, twelve or thirteen frames a pop on the Round 2 and Time 2 emulators, nine or ten on the Time. The same goes for the circle growing in at the end of the launch.
 - **A pop's clock starts once its first frame is on screen**, so that slower first frame no longer eats the start of the animation.
 - Timing and curves are unchanged (0.4 s; ease-out with a slight overshoot in, slow-fast-slow out). Not on the Classic, where it would cost about 600 bytes of memory; the clock change costs it about 260.

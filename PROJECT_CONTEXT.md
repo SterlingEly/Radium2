@@ -40,8 +40,8 @@ The original is still listed: [Pebble App Store](https://apps.repebble.com/radiu
 | Store (Pebble App Store) | https://apps.repebble.com/radium-2-radial-bar-graph_69a6531826cc4f0009c65926 (older routes that reach the same listing: https://apps.repebble.com/radium-2_69a6531826cc4f0009c65926 and https://apps.repebble.com/69a6531826cc4f0009c65926) |
 | Store (Rebble App Store) | https://apps.rebble.io/en_US/application/69a6531826cc4f0009c65926 |
 | Predecessor: original Radium (MicroByte, 2016) | Pebble App Store https://apps.repebble.com/radium_584b212dce45dc907d00008f · Rebble App Store https://apps.rebble.io/en_US/application/584b212dce45dc907d00008f · source not public (see Related Projects) |
-| Repo | https://github.com/SterlingEly/Radium2 (branch: `master`) |
-| Next public version | **v2.4** — unreleased; `master` holds internal v2.34 (build 29). Builds 9 to 29 were made on the side branch `claude/project-thread-30dkkr` and merged into `master` on 2026-12-31 on Sterling's word ("Yes, merge all three"); the build table's "Side branch" notes describe where each was built. |
+| Repo | https://github.com/SterlingEly/Radium2 (branch: `main`; renamed from `master` by Sterling on 2026-12-31, so older entries below say `master`) |
+| Next public version | **v2.4** — unreleased; `main` holds internal v2.34 (build 29). Builds 9 to 29 were made on the side branch `claude/project-thread-30dkkr` and merged into the default branch (then `master`, now `main`) on 2026-12-31 on Sterling's word ("Yes, merge all three"); the build table's "Side branch" notes describe where each was built. |
 | GitHub releases | v2.1, v2.2, v2.3, v2.3.1 (v2.3.1 release created 2026-09-28 on commit `91eda9f`) |
 
 ### Versions and test builds (Sterling's rule, 2026-12-21)
@@ -84,10 +84,10 @@ The original is still listed: [Pebble App Store](https://apps.repebble.com/radiu
 | 29 | 2026-12-31 | v2.4 / v2.34 | `d0a712f` | Preview: the .pbw leaves out the phone code's source map (0.67 MB, was 1.1); one shadowed name renamed in the info line fit. Same face. Side branch. |
 
 ### Versioning rule
-Sterling increments the version number **only on official store releases.** Everything on `master` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
+Sterling increments the version number **only on official store releases.** Everything on `main` after v2.3.1 is "v2.4 (unreleased)" regardless of how many internal iterations it took. `package.json` still says `2.3.0` (it lags the live v2.3.1) — set it to the real number when v2.4 ships.
 
-### v2.4 (unreleased) — on master; built, not fully device-tested
-`master` builds for all seven platforms with SDK 4.47.3 and renders correctly in the emulator, with and without Timeline Quick View (2026-12-03). The items below were written 2026-10-13 and 2026-10-14 without a build; treat each item as unverified until Sterling has run it on a watch. (Sterling began testing the Round 2 / Time 2 builds on the evening of 2026-10-13; results not yet recorded here, except where noted.)
+### v2.4 (unreleased) — on main; built, not fully device-tested
+`main` builds for all seven platforms with SDK 4.47.3 and renders correctly in the emulator, with and without Timeline Quick View (2026-12-03). The items below were written 2026-10-13 and 2026-10-14 without a build; treat each item as unverified until Sterling has run it on a watch. (Sterling began testing the Round 2 / Time 2 builds on the evening of 2026-10-13; results not yet recorded here, except where noted.)
 
 **Settings page and default (2026-12-04, at Sterling's request).** Sterling (2026-12-04): the faces' settings pages should share layout and options "like the siblings they are", themed per face ("radium's settings pages echo the namesake of old school radium watches"); the default for all faces is "the '1 min' setting that defaults to the art/full time at rest and then pulls up the detailed info line views for 1 min upon a shake".
 - `config.js` is built on `src/pkjs/settings_kit.js` (shared with TallBoy, Bar Graph 2 and Monogram; identical copies, kit version in its header, now 2). The kit holds the info-line catalog and picker, the page building blocks, the color picker with its cascading group swatches, and the 32 color presets every face shares (`THEMES`, named for Radium's slots); `config.js` takes the presets from it as they are, and keeps the color tree and the Radium sections. Section order: Info Display, Info Lines (+ units), Presets, Colors (Display on black & white), Outer Ring, Health. Theme: dark dial, pale green lume (#aaffaa), aged-lume headings.
@@ -181,7 +181,7 @@ Sterling increments the version number **only on official store releases.** Ever
 ## Repository Structure
 
 ```
-SterlingEly/Radium2 (branch: master)
+SterlingEly/Radium2 (branch: main)
 ├── PROJECT_CONTEXT.md   ← this file — read before making changes
 ├── README.md            ← human-facing overview
 ├── STORE_LISTING.md     ← store copy and release notes
@@ -518,7 +518,7 @@ History: the first version (2026-11-08, `10b3ebd`) gave four fields a second, sh
 
 **Revert point** (before any fitting). Branch `revert-pre-infoline-fit` points at `e02a1e3` (the last commit before the cascade, debug rulers on). `13d4303` is the same code with debug off.
 
-## Debug tooling (compile-time; off in `master`)
+## Debug tooling (compile-time; off in `main`)
 
 Added 2026-11-05/08 to measure what fits. All three are commented-out defines near the field IDs in `main.c`; **release builds leave them off**.
 
@@ -589,7 +589,7 @@ Start here when continuing the face.
 **Pending device checks.** Fit-or-shrink switch points (Wednesday in an outer slot, a two-digit sunrise hour, 5-digit typical steps); Medium outer lines within 1–3 px of the edge (calories, heart rate, daylight, sleep); Quick View on rect watches; ring/gap 4/3 and marker widths on chalk and the 144 × 168 watches; emery marker width 5.
 
 **Next step, in order.**
-1. Build and run the current `master` on emulators for all seven platforms, then on a watch, and check the switch points above.
+1. Build and run the current `main` on emulators for all seven platforms, then on a watch, and check the switch points above.
 2. ~~Build the combo fields (new IDs from 22, inner or Large slots only, dropping trailing parts rather than overflowing) and the grouped, filtered pickers.~~ Done 2026-12-04 (`ec8711b`).
 3. Release prep for v2.4: release notes, version number (the CAMS/Open-Meteo credit is in the listing since 2026-12-12).
 
@@ -608,7 +608,7 @@ Start here when continuing the face.
 ## Known issues (2026-12-12)
 
 Brought current in the 2026-12-09 docs pass and checked again in the 2026-12-12 cleanup pass (lint with `-Wshadow -Wunused-macros` on all seven platforms is clean; the only unused macros name settings values the phone sends); review ids in brackets point to the review sections at the end of this file.
-- **Not yet on a watch.** Everything on `master` since v2.3.1 runs in the emulator only, apart from the overlay and ring looks on a Pebble Round 2. The wrist test is deferred until the review rounds settle.
+- **Not yet on a watch.** Everything on `main` since v2.3.1 runs in the emulator only, apart from the overlay and ring looks on a Pebble Round 2. The wrist test is deferred until the review rounds settle.
 - **After a notification, if the minute changed under it:** the time and info in the center slide in current, but the ticks and ring show the old minute until the slide ends (about half a second). Accepted trade-off of the 2026-12-09 fix (RAD-CD-18; see CHANGELOG).
 - ~~**Aplite ring name** (RAD-CD-14, design)~~ Settled 2026-12-12 (Sterling: "let's change phrasing of that mode to just battery (and I guess steps stay unlit). Default to the sunrise/sunset mode"). The page already calls it "Battery" on aplite. Later the same day: "maybe just hide ring by default for classic too", so the Classic's ring is hidden by default and, turned on, opens in Sunrise & Sunset mode.
 - **Icon-line measuring** (2026-12-03 code pass): `DRAW_ICON_TEXT` measures in a 200 × 20 box while `prv_fit` uses 400 × 40. Works on device; watch it if an icon line ever measures 0 wide.
