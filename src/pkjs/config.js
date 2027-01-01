@@ -308,11 +308,12 @@ module.exports = {
     return K.dataUrl(K.page({
       title: 'Radium 2',
       // Radium's theme echoes the old radium-dial watches it is named after: a near-black dial, mint lume green,
-      // a soft glow on the name, and aged-lume section titles.
+      // a soft glow on the 2 and on the line under the name, like lume, and aged-lume section titles.
       theme: { accent: '#aaffaa', ink: '#000000',
                css: 'body{background:#0b0d0b}'
                   + 'h1{text-transform:uppercase;letter-spacing:3px;font-weight:800}'
                   + 'h1 span{text-shadow:0 0 6px rgba(170,255,170,.75),0 0 14px rgba(0,255,0,.35)}'
+                  + '.rule{box-shadow:0 0 6px rgba(170,255,170,.75),0 0 14px rgba(0,255,0,.35)}'
                   + 'h2{color:#7f9a7f}'
                   + '.card{background:#151915;box-shadow:inset 0 0 0 1px #1f2a1f}'
                   + '.row,.field,.tr{border-bottom-color:#1d241d}' + (pv ? pv.css : '') },

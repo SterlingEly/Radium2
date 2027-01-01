@@ -7,6 +7,9 @@
 
 ## v2.4 (unreleased)
 
+### Settings page: a line under the name (2027-01-01; internal v2.36; build 30)
+- **Every settings page now has a full-width line between the name and the preview**, the same 3 px line on all three faces, each in its own color and treatment (Sterling: "let's do the full width lines for all… keep them simple with the same size line for all and differentiate by color / treatment"). Here it is mint with the lume glow the 2 already has. It comes from settings kit 11, the copy all three faces ship.
+
 ### Self review before round 3 (2027-01-01; internal v2.35)
 - **Settings page: Temperature and Distance have their own Units section**, after Info Lines, as on TallBoy's page (they sat at the foot of Info Lines). It hides with the info lines when the info display is off.
 - **Tidier code, same face:** the launch notes in `main.c` now say what the intro does (the two intros, flat speed, the landed signal, the 20 fps pace) and leave the step-by-step history to this file; the always-zero `LAUNCH_T_HOLD` is gone. The preview build of `main.c` came out byte for byte the same, which shows nothing the watch draws changed. A variable that shadowed another in the info line fit has a name of its own (`pass_icon`).
