@@ -608,7 +608,7 @@ Start here when continuing the face.
 ## Known issues (2026-12-12)
 
 Brought current in the 2026-12-09 docs pass and checked again in the 2026-12-12 cleanup pass (lint with `-Wshadow -Wunused-macros` on all seven platforms is clean; the only unused macros name settings values the phone sends); review ids in brackets point to the review sections at the end of this file.
-- **Not yet on a watch.** Everything on `main` since v2.3.1 runs in the emulator only, apart from the overlay and ring looks on a Pebble Round 2. The wrist test is deferred until the review rounds settle.
+- **Wrist tests** (updated 2027-01-01): Sterling has worn v2.4 builds installed from his phone since 2026-12-21 (the launch and info pop were tuned that way, through build 28). Each new build is checked in the emulator on all 7 platforms first; anything not yet seen on a watch is named in its CHANGELOG entry.
 - **After a notification, if the minute changed under it:** the time and info in the center slide in current, but the ticks and ring show the old minute until the slide ends (about half a second). Accepted trade-off of the 2026-12-09 fix (RAD-CD-18; see CHANGELOG).
 - ~~**Aplite ring name** (RAD-CD-14, design)~~ Settled 2026-12-12 (Sterling: "let's change phrasing of that mode to just battery (and I guess steps stay unlit). Default to the sunrise/sunset mode"). The page already calls it "Battery" on aplite. Later the same day: "maybe just hide ring by default for classic too", so the Classic's ring is hidden by default and, turned on, opens in Sunrise & Sunset mode.
 - **Icon-line measuring** (2026-12-03 code pass): `DRAW_ICON_TEXT` measures in a 200 × 20 box while `prv_fit` uses 400 × 40. Works on device; watch it if an icon line ever measures 0 wide.
