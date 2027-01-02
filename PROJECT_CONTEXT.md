@@ -706,7 +706,7 @@ Before shipping any new version:
 | Repository | URL | Relationship |
 |------------|-----|-------------|
 | TallBoy | https://github.com/SterlingEly/TallBoy | Sibling watchface; the pace color, UV/AQI/sleep/typical-steps data types and the 3-hour hide-when-stale rule were ported from here. TallBoy's round wide mode later followed Radium's few-short-lines approach |
-| BarGraph2 | https://github.com/SterlingEly/BarGraph2 | Sibling watchface; rebuilds Sterling's original 2013 bar graph design |
+| BarGraph2 | https://github.com/SterlingEly/BarGraph2 | Sibling watchface; rebuilds Sterling's original 2013 bar graph design. Released as v2.0 on 2027-01-01: Pebble App Store https://apps.repebble.com/6b37cae1efe9a20009ea2d26 · Rebble https://apps.rebble.io/en_US/application/6b37cae1efe9a20009ea2d26 |
 | Monogram | https://github.com/SterlingEly/Monogram | Sibling watchface scaffolded from this repo; custom monogram-style digits. **Deferred 2026-10-24** (TallBoy on round covers about 90% of the intent; repo kept; revival only by branching off TallBoy) |
 | PixelSampler | https://github.com/SterlingEly/PixelSampler | Developer reference tool for Pebble fonts, colors and hardware capabilities (its hardware table is the best-sourced platform reference) |
 | radium (prototype) | https://github.com/MathewReiss/radium | Mathew Reiss's December 2015 prototype; this repo's fork parent. MicroByte's 2016 v1.0, the version that shipped, was never published as source |
